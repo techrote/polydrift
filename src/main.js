@@ -29,6 +29,7 @@ import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { DRIFT, freshDrift, localBest } from './game/drift.js';
+import { rocketBasin } from './game/ice-kart.js';
 import { NITRO } from './game/ice-kart.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
@@ -293,8 +294,9 @@ function startRun() {
   game.state = makeRace({ route, mode: mode === 'drift' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
   if (mode === 'drift') {
     game.state.drift = freshDrift();
+    game.state.route = rocketBasin(game.state.route);
     game.state.laps = 1;
-    game.state.clock = 180;
+    game.state.clock = 360;
     game.state.lights = 60;
     const kart=player(game.state);
     kart.s=0;kart.lap=0;kart.x=0;

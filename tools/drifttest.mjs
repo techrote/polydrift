@@ -3,11 +3,11 @@ import { DRIFT, freshDrift, tickDriftScore } from '../src/game/drift.js';
 import { makeRace, step } from '../src/game/sim.js';
 import { player,worldOf } from '../src/game/state.js';
 import { BTN } from '../src/constants.js';
-import { NITRO,basinHalf } from '../src/game/ice-kart.js';
+import { NITRO,basinHalf,rocketBasin } from '../src/game/ice-kart.js';
 import { ocean } from '../src/game/plasma-ocean.js';
 function scenario() {
  const s=makeRace({route:'pass',mode:'qual',seed:9});
- s.drift=freshDrift();s.lights=0;s.clock=180;s.laps=1;
+ s.drift=freshDrift();s.route=rocketBasin(s.route);s.lights=0;s.clock=180;s.laps=1;
  const c=player(s);c.s=0;c.lap=0;c.x=0;return s;
 }
 function steerCase(turn,hand) {
@@ -26,7 +26,7 @@ function steerCase(turn,hand) {
   peak=Math.max(peak,s.drift.angle);
   if(s.drift.angle<5&&catchTime===null)catchTime=(i+1)/60;
  }
- assert.ok(Math.abs(c.x)<basinHalf(worldOf(s.route,c.s,c.x).node));
+ assert.ok(Math.abs(c.x)<basinHalf(worldOf(s.route,c.s,c.x).node,s.route));
  return {entry,peak,catchTime,fittedSteering,points:s.drift.banked,x:c.x};
 }
 const left=steerCase(BTN.LEFT,true),right=steerCase(BTN.RIGHT,true),normal=steerCase(BTN.RIGHT,false);
@@ -44,12 +44,12 @@ step(charged,BTN.UP|NITRO);
 const first=player(charged);
 assert.ok(first.jet>0&&first.ice.charge<start);
 assert.ok(first.speed>player(plain).speed+.30);
-for(let i=0;i<57;i++){step(plain,0);step(charged,NITRO);}
+for(let i=0;i<69;i++){step(plain,0);step(charged,NITRO);}
 assert.ok(player(charged).speed>player(plain).speed+4);
 assert.ok(first.jet===0&&first.ice.charge>.65, 'holding X does not auto-fire');
-const wall=scenario(),outside=player(wall);outside.x=basinHalf(worldOf(wall.route,0,0).node)-1.0;
+const wall=scenario(),outside=player(wall);outside.x=basinHalf(worldOf(wall.route,0,0).node,wall.route)-1.0;
 for(let i=0;i<45;i++)step(wall,BTN.UP|BTN.RIGHT|DRIFT);
-assert.ok(Math.abs(outside.x)<=basinHalf(worldOf(wall.route,outside.s,outside.x).node)+.01);
+assert.ok(Math.abs(outside.x)<=basinHalf(worldOf(wall.route,outside.s,outside.x).node,wall.route)+.01);
 assert.notEqual(ocean(10,13,0).y,ocean(10,13,2).y);
 const d=freshDrift(),c={vx:-2,yaw:.37,speed:22,outside:0,spinT:0};
 for(let i=0;i<40;i++)tickDriftScore(d,c,[],1/60);

@@ -1,11 +1,15 @@
 // Shared travelling-wave modes for visible geometry and the contact model.
 // Units: metre, radian/metre, radian/second. No FFT readback or visual-only collisions.
 export const PLASMA_MODES=Object.freeze([
-  Object.freeze([.46,.141,.205,.82,0]),
-  Object.freeze([.255,-.337,.160,-1.19,1.6]),
-  Object.freeze([.124,.428,.268,1.53,2.3]),
-  Object.freeze([.082,.221,-.483,-1.66,.5]),
-]);
+  Object.freeze([.125,.141,.205,.82,0]),
+  Object.freeze([.064,-.337,.160,-1.19,1.6]),
+  Object.freeze([.032,.428,.268,1.53,2.3]),
+  Object.freeze([.019,.221,-.483,-1.66,.5]),
+  // Short, crossing wave bands: identical phase in contact and mesh.
+  Object.freeze([.014,.49,.53,1.42,2.77]),
+  Object.freeze([.010,-.65,.26,-1.64,3.8]),
+  Object.freeze([.009,.19,-.71,1.89,1.1]),
+].map(([a,kx,kz,w,p])=>Object.freeze([a,kx*.66,kz*.66,w,p])));
 export function ocean(x,z,t){
   let y=0,dx=0,dz=0,dy=0;
   for(const [amp,kx,kz,w,p] of PLASMA_MODES){

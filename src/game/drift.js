@@ -32,7 +32,7 @@ export function tickDriftScore(d,c,events,dt,finished=false){
 }
 
 export function localBest(route,score){
-  const key='polydrift.ice.best.'+route;
+  const key='polydrift.rocket-basin.best.'+route;
   try {
     const best=Math.max(score,Number(globalThis.localStorage?.getItem(key))||0);
     globalThis.localStorage?.setItem(key,String(best));return best;

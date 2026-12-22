@@ -1,19 +1,31 @@
-
 import { BTN, SEG } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT } from './drift.js';
 import { ocean } from './plasma-ocean.js';
 export const NITRO = 128;
-const maxBase=28,maxJet=40;
-const driveAcceleration=42; // Was 14 m/s² at launch; speed ceilings and the jet are independent.
+export const ICE_SPEED_LIMITS=Object.freeze({drive:130,jet:600/3.6});
+const {drive:maxBase,jet:maxJet}=ICE_SPEED_LIMITS;
+const driveAcceleration=42, jetDuration=.68;
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export const wrapAngle=(x)=>Math.atan2(Math.sin(x),Math.cos(x));
 
 // The entire basin is one handling surface. On very tight geometry, narrow
 // only the outer wall to avoid a folded offset polygon. Same function in draw.
-export function basinHalf(node){
+export function rocketBasin(route){
+  if(route.basinScale)return route;
+  const scale=3.4;
+  // Real world metres, not a multiplied HUD. Enlarge the racing line while
+  // retaining its turn order and existing route landmarks.
+  const origin=route.nodes[0];
+  const nodes=route.nodes.map(n=>({...n,x:origin.x+(n.x-origin.x)*scale,
+    z:origin.z+(n.z-origin.z)*scale,slope:n.slope/scale,dish:n.dish/scale}));
+  return {...route,nodes,metres:route.metres*scale,seg:SEG*scale,basinScale:scale};
+}
+
+export function basinHalf(node,route){
+  const scale=route?.basinScale??1;
   const bend=Math.max(Math.abs(node.curve||0),Math.abs(node.felt||0))/SEG;
-  return clamp(.70/Math.max(.023,bend),13,29);
+  return clamp(.70/Math.max(.023,bend),13,29)*(1+(scale-1)*.82);
 }
 
 export function iceStep(state,car,mask,dt){
@@ -27,15 +39,15 @@ export function iceStep(state,car,mask,dt){
   k.wheel+=(target-k.wheel)*(1-Math.exp(-15*dt));
   k.brake+=(Number(hand)-k.brake)*(1-Math.exp(-(hand?17:8)*dt));
   const surface=ocean(road.x,road.z,state.tick*dt);
-  k.vx-=surface.dx*4.8*dt;
-  k.vz-=surface.dz*4.8*dt;
+  k.vx-=surface.dx*2.0*dt;
+  k.vz-=surface.dz*2.0*dt;
   const vx0=k.vx,vz0=k.vz;
   const v=Math.hypot(vx0,vz0);
   const fx0=Math.sin(k.heading),fz0=Math.cos(k.heading);
   const oldSlip=Math.atan2(vx0*fz0-vz0*fx0,Math.max(.1,vx0*fx0+vz0*fz0));
   k.jetLock=Math.max(0,k.jetLock-dt);
   if(pressed&&k.jetLock<=0&&k.charge>=.34){
-    k.charge-=.34;k.boost=.46;k.jetLock=.84;
+    k.charge-=.34;k.boost=jetDuration;k.jetLock=1.04;
     state.events.push({t:'nitro',mine:true});
   }
   const lit=k.boost>0;
@@ -53,30 +65,31 @@ export function iceStep(state,car,mask,dt){
   const fx=Math.sin(k.heading),fz=Math.cos(k.heading),rx=fz,rz=-fx;
   let forward=k.vx*fx+k.vz*fz;
   let lateral=k.vx*rx+k.vz*rz;
-  const available=power ? driveAcceleration*Math.max(.10,1-Math.max(0,forward)/maxBase) : 0;
-  const slow=brake ? Math.sign(forward)*Math.min(21,Math.abs(forward)/dt) : 0;
+  const fast=clamp((forward-21)/49,0,1);
+  const available=power ? (driveAcceleration+66*fast)*Math.max(.12,1-Math.max(0,forward)/maxBase) : 0;
+  const slow=brake ? Math.sign(forward)*Math.min(21+54*fast,Math.abs(forward)/dt) : 0;
   const handDrag=Math.sign(forward)*k.brake*4.7;
-  forward+=(available+(lit?28:0)-slow-handDrag)*dt;
+  forward+=(available+(lit?28+82*fast:0)-slow-handDrag)*dt;
   forward*=Math.exp(-(power?.082:.34)*dt);
   // Finite tyre impulse leaves a full, readable sideways slide at large slip.
-  const slopeGrip=1-.30*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
+  const slopeGrip=1-.12*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
   const sidewaysRate=(2.15-1.60*k.brake)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip;
   lateral*=Math.exp(-sidewaysRate*dt);
   k.vx=fx*forward+rx*lateral;
   k.vz=fz*forward+rz*lateral;
-  const nextV=Math.hypot(k.vx,k.vz), limit=lit?maxJet:Math.max(maxBase,v-7.3*dt);
+  const nextV=Math.hypot(k.vx,k.vz), limit=lit?maxJet:Math.max(maxBase,v-(10+.09*v)*dt);
   if(nextV>limit){k.vx*=limit/nextV;k.vz*=limit/nextV;}
 
   const along=k.vx*Math.sin(road.a)+k.vz*Math.cos(road.a);
   const across=k.vx*Math.cos(road.a)-k.vz*Math.sin(road.a);
-  const metric=clamp(1-(road.curve/SEG)*car.x,.47,1.65);
+  const metric=clamp(1-(road.curve/(state.route.seg??SEG))*car.x,.47,1.65);
   car.s+=along*dt/metric;
   car.x+=across*dt;
   const next=worldOf(state.route,car.s,car.x);
   const {i}=nodeAt(state.route,car.s);
   const end=state.route.nodes[(i+1)%state.route.nodes.length];
   const f=nodeAt(state.route,car.s).t;
-  const bound=basinHalf(next.node)*(1-f)+basinHalf(end)*f-.95;
+  const bound=basinHalf(next.node,state.route)*(1-f)+basinHalf(end,state.route)*f-.95;
   if(Math.abs(car.x)>bound){
     const sign=Math.sign(car.x);
     car.x=sign*bound;
@@ -95,13 +108,16 @@ export function iceStep(state,car,mask,dt){
   const rear=ocean(next.x-fx*1.25,next.z-fz*1.25,state.tick*dt).y;
   const right=ocean(next.x+rx*.78,next.z+rz*.78,state.tick*dt).y;
   const left=ocean(next.x-rx*.78,next.z-rz*.78,state.tick*dt).y;
-  car.icePitch=-Math.atan2(front-rear,2.5);
-  car.roll=-k.wheel*.052+Math.atan2(right-left,1.56);
+  const lean=1-Math.exp(-8*dt);
+  k.wavePitch=(k.wavePitch??0)+(-.48*Math.atan2(front-rear,2.5)-(k.wavePitch??0))*lean;
+  k.waveRoll=(k.waveRoll??0)+(.48*Math.atan2(right-left,1.56)-(k.waveRoll??0))*lean;
+  car.icePitch=k.wavePitch;
+  car.roll=-k.wheel*.052+k.waveRoll;
   const bodyAlong=k.vx*Math.sin(k.heading)+k.vz*Math.cos(k.heading);
   const bodyCross=k.vx*Math.cos(k.heading)-k.vz*Math.sin(k.heading);
   car.slipAngle=Math.abs(Math.atan2(bodyCross,bodyAlong));
   car.driftCharge=clamp(Math.abs(bodyCross)/10 + k.brake*.38,0,1);
   car.slide=Math.abs(bodyCross)*.67+k.brake;car.outside=0;car.surf='road';car.dirt=0;
-  car.jet=lit ? Math.max(.16,k.boost/.46) : 0;
+  car.jet=lit ? Math.max(.16,k.boost/jetDuration) : 0;
   if(!lit)k.charge=Math.min(1,k.charge+dt*(.07+(car.slipAngle>.24&&car.speed>9&&bodyAlong>0?.19:0)));
 }

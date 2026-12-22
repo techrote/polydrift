@@ -5,6 +5,7 @@ import {player} from '../src/game/state.js';
 import {BTN} from '../src/constants.js';
 import {Renderer} from '../src/render/renderer.js';
 import {ocean} from '../src/game/plasma-ocean.js';
+import {ICE_SPEED_LIMITS,NITRO,rocketBasin} from '../src/game/ice-kart.js';
 function launch(make,advance,playerOf,driftOf){
  const s=make({route:'pass',mode:'qual',seed:9}),p=playerOf(s);
  s.drift=driftOf();s.lights=0;s.clock=180;s.laps=1;p.s=0;p.x=0;p.speed=0;
@@ -20,7 +21,14 @@ function launch(make,advance,playerOf,driftOf){
 const latest=launch(makeRace,step,player,freshDrift);
 assert.ok(latest.one>.66&&latest.one<.74);
 assert.ok(latest.hit<1);
-assert.ok(latest.peak<=28.01&&latest.peak>27);
+const boosted=makeRace({route:'pass',mode:'qual',seed:9}),b=player(boosted);
+boosted.drift=freshDrift();boosted.route=rocketBasin(boosted.route);boosted.lights=0;boosted.clock=180;b.s=0;b.x=0;b.speed=0;
+while(b.speed<36.5&&boosted.tick<400)step(boosted,BTN.UP);
+assert.ok(b.speed>36);
+const preBoost=b.speed;let peak=b.speed;
+for(let i=0;i<26;i++){step(boosted,BTN.UP|(i===0?NITRO:0));peak=Math.max(peak,b.speed);}
+assert.ok(peak>preBoost+7&&peak<=ICE_SPEED_LIMITS.jet+.01);
+console.log('early jet', {preBoost,peak});
 if(process.env.POLY_BASELINE){
  const url=new URL(process.env.POLY_BASELINE);
  const old=await import(new URL('src/game/sim.js',url));

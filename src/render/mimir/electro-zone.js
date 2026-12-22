@@ -47,9 +47,9 @@ export function electroZone(g,state,car){
 
   // Three-dimensional spines, gauze folds and filaments. They are spaced over the course,
   // use track coordinates, and are naturally occluded by mesh depth, never HUD overlays.
-  const cell=Math.floor(origin/82);
+  const stride=state.drift?170:82,cell=Math.floor(origin/stride);
   for(let j=-1;j<6;j++){
-    const id=cell+j,s=id*82+47,node=worldOf(route,s,0).node,span=state.drift?basinHalf(node)+7:node.half+16;
+    const id=cell+j,s=id*stride+47,node=worldOf(route,s,0).node,span=state.drift?basinHalf(node,route)+7:node.half+16;
     for(const side of [-1,1]){
       const foot=worldOf(route,s,side*span);
       const tower=7+4*Math.sin(id*2.4+side);
@@ -82,16 +82,17 @@ export function electroZone(g,state,car){
   }
 }
 export function plasmaWake(g,state,car,pose,yaw){
-  const charge=Math.max(car.driftCharge||0, Math.min(.4,car.slide*.052));
+  const plane=state.drift?Math.min(1,Math.max(0,(car.speed-35)/76)):0;
+  const charge=Math.max(plane*.38,car.driftCharge||0,Math.min(.4,car.slide*.052));
   if((!g.waves||charge<.07||car.speed<9)&&!car.jet)return;
   const t=(state.tick+(state.alpha||0))/60,n=16;
   const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   const point=(u,side)=>{
-    const span=(2+Math.min(17,car.speed*.24)+(car.jet||0)*9)*u;
-    const twist=side*(.68+.72*u)+Math.sin(u*9.7-t*6.7+side)*(.28+.8*u)
+    const span=(2+Math.min(32,car.speed*.29)+(car.jet||0)*18)*u;
+    const twist=side*(.68+(.72+3.5*plane)*u)+Math.sin(u*9.7-t*6.7+side)*(.28+.8*u)
        -car.vx*.045*u*u;
     return {x:pose.x-fx*(2.3+span)+rx*twist,z:pose.z-fz*(2.3+span)+rz*twist,
-      y:pose.y+.24+u*.62+Math.sin(u*12-t*6.1+side)*.21};
+      y:pose.y+.24+u*.62+Math.sin(Math.PI*u)*(.58*plane+.75*(car.jet||0))+Math.sin(u*12-t*6.1+side)*.21};
   };
   for(const side of [-1,1]){
     let a=point(0,side);

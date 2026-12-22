@@ -8,8 +8,8 @@ const mesh = MIMIR_ATMOSPHERE_VIEW + OCEAN_WGSL + /* wgsl */`
 @group(0) @binding(0) var<uniform> o:OpticalView;
 struct FFTCell {a:vec4f,b:vec4f};
 @group(0) @binding(1) var<storage,read> waveFFT:array<FFTCell>;
-fn fftChassis(p:vec2f)->f32{
- let c=fract(p*.067+.5)*128.;
+fn fftWave(p:vec2f,scale:f32)->f32{
+ let c=fract(p*scale+.5)*128.;
  let lo=vec2u(floor(c)); let hi=(lo+vec2u(1))%128u; let f=fract(c);
  return mix(mix(waveFFT[lo.y*128u+lo.x].a.y,waveFFT[lo.y*128u+hi.x].a.y,f.x),
    mix(waveFFT[hi.y*128u+lo.x].a.y,waveFFT[hi.y*128u+hi.x].a.y,f.x),f.y);
@@ -20,7 +20,7 @@ fn panelHeight(p:vec2f,t:f32)->f32 {
  // Mímir waterHeight's three authored harmonics, now in body coordinates.
  return .185*sin(dot(p,vec2f(1.08,.58))-t*1.43)
       +.108*sin(dot(p,vec2f(-.55,1.92))+t*1.82)
-      +.049*cos(length(p)*3.68-t*1.61)+.057*clamp(fftChassis(p),-1.,1.);
+      +.049*cos(length(p)*3.68-t*1.61)+.057*clamp(fftWave(p,.067),-1.,1.);
 }
 @vertex fn vertex(@location(0) p:vec3f,@location(1) n:vec3f,
  @location(2) color:vec4f,@location(3) panel:vec4f)->LaneV {
@@ -99,7 +99,19 @@ fn shade(p:LaneV,side:bool)->Surface {
    let current=mix(vec3f(.013,.31,.53),vec3f(.52,.025,.29),seam);
    base=vec3f(.023,.022,.054)+current*(.16+tracer*(.42+.20*rain))
        +mix(vec3f(.10,.022,.21),vec3f(.10,.21,.40),sky)*pool*.8;
-   base+=vec3f(.10,.25,.36)*max(0.,w.x-.296)*1.2;
+   base+=vec3f(.10,.25,.36)*smoothstep(.069,.220,w.x)*.16;
+   // The live XenoField FFT adds moving reflective ridges, not extra
+   // collision height. Fade distance before thin bands become noisy.
+   if(o.motion.x>.5){
+     let coord=x+vec2f(.44*w.y,.44*w.z);
+     let fft=clamp(fftWave(coord,.019),-1.4,1.4);
+     let detail=clamp(fftWave(coord+vec2f(.71,-.37),.033),-1.4,1.4);
+     let crest=smoothstep(.17,.87,.74*fft+.35*detail+1.55*w.x);
+     let thread=pow(1.-abs(sin(fft*3.7+detail*1.8+7.*w.x)),5.);
+     let nearField=1.-smoothstep(44.,128.,dist);
+     base+=mix(vec3f(.025,.17,.28),vec3f(.24,.032,.19),seam)
+           *(crest*.92+thread*.23)*nearField*(.45+.55*pool);
+   }
  }
  else if(mat==241.){
    let facet=.47+.54*max(0.,dot(n,normalize(vec3f(-.42,.55,.72))));
@@ -194,7 +206,7 @@ export class DriftGPU {
     d.queue.writeTexture({texture:this.lutTexture},lut,{bytesPerRow:1024},[256,1]);
     this.ocean=new XenoField.OceanSimulation(d);
     await this.ocean.init({get aborted(){return false;}});
-    this.camLayout=d.createBindGroupLayout({entries:[{binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{}},{binding:1,visibility:GPUShaderStage.VERTEX,buffer:{type:"read-only-storage"}}]});
+    this.camLayout=d.createBindGroupLayout({entries:[{binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{}},{binding:1,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:"read-only-storage"}}]});
     this.camGroup=d.createBindGroup({layout:this.camLayout,entries:[{binding:0,resource:{buffer:this.cameraBuffer}},{binding:1,resource:{buffer:this.ocean.cascades[0].state}}]});
     const layout=d.createPipelineLayout({bindGroupLayouts:[this.camLayout]});
     const [m,s,display]=await Promise.all([this.check('Polydrift road and displaced car bodies',mesh),this.check('Mimir sky',MIMIR_ATMOSPHERE),this.check('Mimir HDR output',MIMIR_SHOW)]);

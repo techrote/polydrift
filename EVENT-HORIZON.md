@@ -10,3 +10,27 @@ Checks: drift simulation and directional jet regression; matched browser control
 
 ## Owner tuning pass
 Drift Attack drive thrust is 42 m/s² at launch rather than 14, with the same softened speed-dependent curve, 28/40 m/s normal/jet caps and separate jet impulse. Matched simulation: 0–72 km/h in 0.883 s vs 3.017 s. Camera position and pitch follow the centreline grade rather than suspension, wave height or side-bank height. Drift-only roll and vertical collision bob are removed; the car still visibly pitches and rolls with the plasma. Lateral camera guidance and ordinary race modes remain. Deterministic tests and actual WebGPU keyboard drift/catch, boost, sky toggle and WebGL fallback all passed.
+
+## Rocket Basin tuning
+
+Drift mode scales the three routes horizontally by 3.4 while keeping their
+route shape and order. The standard racing modes are unchanged. Drift's
+throttle ceiling is 468 km/h, jet ceiling 600 km/h. The jet starts modestly
+from a standstill but carries much more authority on a fast clean exit;
+braking authority also rises at speed. Speed is integrated in world metres,
+not rescaled on the HUD. Prior ice scores remain stored under the old key;
+the larger basin has separate local bests.
+
+The shared CPU/GPU track profile has a 0.273 m worst-case height envelope
+(previously 0.921 m). It uses seven directional components. The GPU uses its
+live XenoField FFT as a reflective surface detail without changing collision
+height; V disables that appearance but leaves the physical track alone.
+The kart still sits on the visible surface. It gets lower, filtered wave-
+driven pitch and roll, gentler slope impulses and a stronger planing wake;
+the chase camera remains tied to smooth centreline grade rather than bob.
+
+Run node tools/rocket-basin-test.mjs for fixed-input traffic-free laps on
+Pass, Coast and Grand plus slope parity and the measured 600 km/h boost.
+Those controller-assisted qualification laps are not a substitute for an
+owner handling review. Use tools/drifttest.mjs, tools/steady-camera-test.mjs,
+and tools/event-horizon-smoke.mjs for complementary checks.

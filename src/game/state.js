@@ -242,7 +242,7 @@ export const lapOf = (car) => Math.max(0, car.lap);
  * here, so that is the only place the loop has to be remembered.
  */
 export function nodeAt(route, s) {
-  const at = wrap(s, route.metres) / SEG;
+  const at = wrap(s, route.metres) / (route.seg ?? SEG);
   const i = Math.floor(at) % route.nodes.length;
   return { i, t: at - Math.floor(at) };
 }

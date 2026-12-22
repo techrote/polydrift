@@ -826,14 +826,14 @@ export class Renderer {
     const v=(n,x,y=0)=>[n.x+n.nx*x,roadY(n,x)+y,n.z+n.nz*x];
     for(let i=0;i<route.nodes.length;i++){
       g.mark();
-      const a=nodeStep(route,i,0),b=nodeStep(route,i,1), aw=basinHalf(a),bw=basinHalf(b);
+      const a=nodeStep(route,i,0),b=nodeStep(route,i,1), aw=basinHalf(a,route),bw=basinHalf(b,route);
       g.ground=4;
-      const slice=20,blend=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t);
+      const slice=route.basinScale?32:20,sub=route.basinScale?6:3,blend=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t);
       for(let lane=0;lane<slice;lane++){
         const f0=lane/slice*2-1,f1=(lane+1)/slice*2-1;
         const l=v(a,f0*aw),r=v(a,f1*aw),ls=v(b,f0*bw),rs=v(b,f1*bw);
-        for(let z=0;z<3;z++){
-          const u=z/3,w=(z+1)/3;
+        for(let z=0;z<sub;z++){
+          const u=z/sub,w=(z+1)/sub;
           g.quad(...blend(l,ls,u),...blend(r,rs,u),...blend(r,rs,w),...blend(l,ls,w),md(35,50,63));
         }
       }
@@ -1772,7 +1772,7 @@ export class Renderer {
       drawRacer(rt, car, at.x, at.y, at.z, yaw, tint, this.lightAt, pitch);
       // Smoke when the tyres have given up, dust when they are on the grass.
       const rough = Math.abs(car.x) > at.node.half + RUMBLE;
-      if (car.jet>0 || ((car.slide > 2 || (rough&&!state.drift)) && car.speed>8)) {
+      if (car.jet>0 || ((car.slide > 2 || (rough&&!state.drift) || (state.drift&&car.speed>51)) && car.speed>8)) {
         if (rt.worldSky) plasmaWake(rt,state,car,at,yaw);
         else drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
       }
