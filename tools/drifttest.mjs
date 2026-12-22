@@ -12,7 +12,7 @@ function scenario() {
 }
 function steerCase(turn,hand) {
  const s=scenario(),c=player(s);
- for(let i=0;i<130;i++)step(s,BTN.UP);
+ for(let i=0;i<130&&c.speed<17.25;i++)step(s,BTN.UP);
  const entry=c.speed;
  let peak=0,fittedSteering=0;
  for(let i=0;i<19;i++){
@@ -37,14 +37,14 @@ for(const arm of [left,right]){
 }
 assert.ok(right.peak>normal.peak+10);
 let plain=scenario(),charged=scenario();
-for(const s of [plain,charged])for(let i=0;i<98;i++)step(s,BTN.UP);
+for(const s of [plain,charged])for(let i=0;i<98&&player(s).speed<14.4;i++)step(s,BTN.UP);
 const start=player(charged).ice.charge;
 step(plain,BTN.UP);
 step(charged,BTN.UP|NITRO);
 const first=player(charged);
 assert.ok(first.jet>0&&first.ice.charge<start);
 assert.ok(first.speed>player(plain).speed+.30);
-for(let i=0;i<57;i++){step(plain,BTN.UP);step(charged,BTN.UP|NITRO);}
+for(let i=0;i<57;i++){step(plain,0);step(charged,NITRO);}
 assert.ok(player(charged).speed>player(plain).speed+4);
 assert.ok(first.jet===0&&first.ice.charge>.65, 'holding X does not auto-fire');
 const wall=scenario(),outside=player(wall);outside.x=basinHalf(worldOf(wall.route,0,0).node)-1.0;

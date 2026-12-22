@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {makeRace,step} from '../src/game/sim.js';
+import {freshDrift} from '../src/game/drift.js';
+import {player} from '../src/game/state.js';
+import {BTN} from '../src/constants.js';
+import {Renderer} from '../src/render/renderer.js';
+import {ocean} from '../src/game/plasma-ocean.js';
+function launch(make,advance,playerOf,driftOf){
+ const s=make({route:'pass',mode:'qual',seed:9}),p=playerOf(s);
+ s.drift=driftOf();s.lights=0;s.clock=180;s.laps=1;p.s=0;p.x=0;p.speed=0;
+ let peak=0,hit=0,one=0;
+ for(let i=1;i<=400;i++){
+  advance(s,BTN.UP);
+  if(i===1)one=p.speed;
+  if(!hit&&p.speed>=20)hit=i/60;
+  peak=Math.max(peak,p.speed);
+ }
+ return {hit,one,peak};
+}
+const latest=launch(makeRace,step,player,freshDrift);
+assert.ok(latest.one>.66&&latest.one<.74);
+assert.ok(latest.hit<1);
+assert.ok(latest.peak<=28.01&&latest.peak>27);
+if(process.env.POLY_BASELINE){
+ const url=new URL(process.env.POLY_BASELINE);
+ const old=await import(new URL('src/game/sim.js',url));
+ const oPlayer=(await import(new URL('src/game/state.js',url))).player;
+ const oDrift=(await import(new URL('src/game/drift.js',url))).freshDrift;
+ const prior=launch(old.makeRace,old.step,oPlayer,oDrift);
+ assert.ok(latest.one/prior.one>2.85&&latest.one/prior.one<3.15);
+ console.log('old',prior);
+}
+const state=makeRace({route:'pass',mode:'qual',seed:9});
+state.drift=freshDrift();state.alpha=0;state.shake=0;
+const p=player(state);p.s=30;p.x=0;p.speed=0;p.vx=0;p.yaw=0;
+const r=Object.create(Renderer.prototype);r.rt={h:448};r.cam=null;
+const measure=(tick,x,yaw,shake=0)=>{
+ state.tick=tick;p.x=x;p.yaw=yaw;state.shake=shake;
+ const c=r.follow(state,p);
+ return [c.y,c.pitch,c.roll];
+};
+const a=measure(0,0,0);
+for(let i=1;i<120;i++){
+ const b=measure(i,i%2?-10:10,i*.01,.65);
+ assert.ok(b.every((v,k)=>Math.abs(v-a[k])<1e-9));
+}
+assert.notEqual(ocean(10,13,0).y,ocean(10,13,2).y);
+console.log('new',latest,'vertical camera max delta 0 under ocean-time, lateral position, yaw and impact-shake checks');

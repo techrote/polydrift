@@ -7,3 +7,6 @@ Select Event Horizon in the Backdrop menu or press B. The black silhouette, hot 
 Visual reference: [ASTRA XI by userpx1](https://github.com/userpx1/astra-11). No donor shader, code, textures or screenshots are included; no repository reuse license was verified. The Polydrift effect is an art approximation, not a scientific Kerr raytracer.
 
 Checks: drift simulation and directional jet regression; matched browser controls and paused A/B backdrop change with exact vehicle and tick parity; forced WebGL route. Use tools/event-horizon-smoke.mjs with the same local Playwright module path as for the existing WebGPU smoke test.
+
+## Owner tuning pass
+Drift Attack drive thrust is 42 m/s² at launch rather than 14, with the same softened speed-dependent curve, 28/40 m/s normal/jet caps and separate jet impulse. Matched simulation: 0–72 km/h in 0.883 s vs 3.017 s. Camera position and pitch follow the centreline grade rather than suspension, wave height or side-bank height. Drift-only roll and vertical collision bob are removed; the car still visibly pitches and rolls with the plasma. Lateral camera guidance and ordinary race modes remain. Deterministic tests and actual WebGPU keyboard drift/catch, boost, sky toggle and WebGL fallback all passed.

@@ -5,6 +5,7 @@ import { DRIFT } from './drift.js';
 import { ocean } from './plasma-ocean.js';
 export const NITRO = 128;
 const maxBase=28,maxJet=40;
+const driveAcceleration=42; // Was 14 m/s² at launch; speed ceilings and the jet are independent.
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export const wrapAngle=(x)=>Math.atan2(Math.sin(x),Math.cos(x));
 
@@ -52,7 +53,7 @@ export function iceStep(state,car,mask,dt){
   const fx=Math.sin(k.heading),fz=Math.cos(k.heading),rx=fz,rz=-fx;
   let forward=k.vx*fx+k.vz*fz;
   let lateral=k.vx*rx+k.vz*rz;
-  const available=power ? 14*Math.max(.10,1-Math.max(0,forward)/maxBase) : 0;
+  const available=power ? driveAcceleration*Math.max(.10,1-Math.max(0,forward)/maxBase) : 0;
   const slow=brake ? Math.sign(forward)*Math.min(21,Math.abs(forward)/dt) : 0;
   const handDrag=Math.sign(forward)*k.brake*4.7;
   forward+=(available+(lit?28:0)-slow-handDrag)*dt;

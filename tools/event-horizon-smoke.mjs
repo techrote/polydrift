@@ -37,7 +37,7 @@ try {
  const tick=()=>page.evaluate(()=>window.__polydrift.game.state.elapsed);
  const until=async n=>page.waitForFunction(n=>window.__polydrift.game.state.elapsed>=n,n,{polling:'raf',timeout:15000});
  await page.keyboard.down('ArrowUp');
- let base=await tick();await until(base+130);
+ await page.waitForFunction(()=>window.__polydrift.player(window.__polydrift.game.state).speed>=17.25,{},{timeout:15000});let base=await tick();
  await page.keyboard.down('ArrowRight');await page.keyboard.down('Space');
  base=await tick();await until(base+19);
  await page.keyboard.up('Space');await page.keyboard.up('ArrowRight');

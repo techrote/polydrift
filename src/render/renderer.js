@@ -483,22 +483,27 @@ export class Renderer {
     const side = p.x + p.vx * on;
     const back = worldOf(route, here - (state.drift?10.7:CAM_BACK + (CAM_BACK_FAST-CAM_BACK)*eased), side*(state.drift?.89:.94));
     const look = worldOf(route, here + (state.drift?14.0:CAM_AHEAD), side*(state.drift?.79:.5));
-    const high = state.drift ? 4.2 + .48*ocean(back.x,back.z,(state.tick+(state.alpha||0))/TICK_RATE).y : CAM_HIGH + (CAM_HIGH_FAST-CAM_HIGH)*eased;
+    // Drift camera vertical framing follows the broad route grade, never the
+    // kart suspension, waves, or the local bank beneath its lateral position.
+    const high = state.drift ? 4.2 : CAM_HIGH + (CAM_HIGH_FAST-CAM_HIGH)*eased;
+    const backSpine=state.drift?worldOf(route,here-10.7,0):back;
+    const lookSpine=state.drift?worldOf(route,here+14.0,0):look;
     const dx = look.x - back.x;
     const dz = look.z - back.z;
     const flat = Math.hypot(dx, dz) || 1;
     const want = {
       x: back.x,
-      y: back.y + high,
+      y: backSpine.y + high,
       z: back.z,
       yaw: Math.atan2(dx, dz),
-      pitch: Math.atan2(back.y + high - (look.y + 1.1), flat),
+      pitch: Math.atan2(backSpine.y + high - (lookSpine.y + 1.1),
+        state.drift?Math.hypot(lookSpine.x-backSpine.x,lookSpine.z-backSpine.z)||1:flat),
       // Rolled with the road, but not all the way with it. A camera bolted to
       // the car would roll the full eighteen degrees through Tarzan and you
       // would see a level road and a world on its ear; at nought this is a
       // level world and a road on its ear. Six tenths splits it, which is about
       // what a camera hanging behind the car would actually do.
-      roll: -p.yaw * 0.1 - back.bank * 0.22 - back.dish * 0.6,
+      roll: state.drift ? 0 : -p.yaw * 0.1 - back.bank * 0.22 - back.dish * 0.6,
     };
 
     if (!this.cam) this.cam = { ...want };
@@ -529,8 +534,8 @@ export class Renderer {
     const buzz = eased * 0.35 + state.shake;
     if (buzz > 0.02) {
       cam.x += this.wob(state.tick * 1.9) * buzz * 0.34;
-      cam.y += this.wob(state.tick * 2.7 + 5) * buzz * 0.22;
-      cam.roll += this.wob(state.tick * 3.3 + 9) * buzz * 0.022;
+      if(!state.drift)cam.y += this.wob(state.tick * 2.7 + 5) * buzz * 0.22;
+      if(!state.drift)cam.roll += this.wob(state.tick * 3.3 + 9) * buzz * 0.022;
     }
     return cam;
   }
