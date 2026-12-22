@@ -65,6 +65,10 @@ try {
  await redraw();
  const mode=await page.evaluate(()=>__polydrift.renderer.rt.backdrop);
  assert.equal(mode,'event-horizon');
+ await page.waitForFunction(()=>window.__polydrift.renderer.rt.astra.frames>0||window.__polydrift.renderer.rt.astra.phase==='error',null,{timeout:85000});
+ const astra=await page.evaluate(()=>{const a=__polydrift.renderer.rt.astra;return {phase:a.phase,frames:a.frames,cost:a.cost,message:a.message};});
+ console.log('Astra',astra);assert.equal(astra.phase,'live');
+ await redraw();
  await page.screenshot({path:path.join(out,'event-horizon.png')});
  const afterSky=await page.evaluate(()=>({tick:__polydrift.game.state.tick,elapsed:__polydrift.game.state.elapsed,car:JSON.stringify(__polydrift.player(__polydrift.game.state))}));
  assert.deepEqual(afterSky,frozen,'backdrop toggle must not mutate simulation');

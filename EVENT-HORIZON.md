@@ -50,3 +50,22 @@ tools/classic-drift-test.mjs checks all 27 routes for original dimensions,
 solid placement, working boost and barrier agreement. Run
 tools/classic-drift-browser.mjs with PLAYWRIGHT_MODULE and POLY_OUT set for
 the native browser menu, input and render smoke.
+
+## Authentic ASTRA XI backdrop
+
+Event Horizon now means the actual upstream Kerr renderer from
+https://github.com/userpx1/astra-11 at 754314962ac563b6a3add7f8e91087e54759ac2c.
+The Sky menu still uses the compatible event-horizon preference value.
+The upstream repository does not include a license, so this is a local
+optional adapter, not a vendored or publicly bundled renderer. Put an
+unchanged index.html from that revision under src/render/mimir/astra-local/
+to enable it. The adapter verifies the complete file digest and will display
+the normal plasma sky, with an explicit diagnostic, if it cannot run the
+original. There is no imitation fallback.
+
+Only the upstream startup/view selection is adapted. The original Black Hole
+preset and its actual shaders render into a sandboxed WebGL 2 frame. The
+host composites that frame behind its world in a fixed direction. While
+racing, Polydrift holds a real frame instead of repeatedly running the full
+raytracer against the game. In menus the source is capped around 2 FPS;
+there is never more than one frame in flight.

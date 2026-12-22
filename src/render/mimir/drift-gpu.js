@@ -209,6 +209,12 @@ export class DriftGPU {
     this.camLayout=d.createBindGroupLayout({entries:[{binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{}},{binding:1,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:"read-only-storage"}}]});
     this.camGroup=d.createBindGroup({layout:this.camLayout,entries:[{binding:0,resource:{buffer:this.cameraBuffer}},{binding:1,resource:{buffer:this.ocean.cascades[0].state}}]});
     const layout=d.createPipelineLayout({bindGroupLayouts:[this.camLayout]});
+    this.astra=new globalThis.AstraBackdrop(d,{source:new URL('./astra-local/index.html',import.meta.url),
+      width:512,height:288,interval:440,budget:5,status:(phase,message)=>{
+        const el=document.getElementById('astraStatus');
+        if(el)el.textContent=phase==='loading'?'Loading the upstream Kerr renderer…':phase==='error'?message:'Live upstream Kerr renderer';
+      }});
+    const skyLayout=d.createPipelineLayout({bindGroupLayouts:[this.camLayout,this.astra.layout]});
     const [m,s,display]=await Promise.all([this.check('Polydrift road and displaced car bodies',mesh),this.check('Mimir sky',MIMIR_ATMOSPHERE),this.check('Mimir HDR output',MIMIR_SHOW)]);
     const buffers=[{arrayStride:STRIDE,attributes:[{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x3'},
       {shaderLocation:2,offset:24,format:'unorm8x4'},{shaderLocation:3,offset:28,format:'float32x4'}]}];
@@ -218,7 +224,7 @@ export class DriftGPU {
       pipeline('solid',[{format:'rgba16float'},{format:'rgba8unorm'}],true),
       pipeline('aux',[{format:'r32float'},{format:'rgba16float'}],true),
       pipeline('transparent',[{format:'rgba16float',blend}],false),
-      d.createRenderPipelineAsync({layout,vertex:{module:s,entryPoint:'skyVertex'},fragment:{module:s,entryPoint:'skyFragment',targets:[{format:'rgba16float'}]}}),
+      d.createRenderPipelineAsync({layout:skyLayout,vertex:{module:s,entryPoint:'skyVertex'},fragment:{module:s,entryPoint:'skyFragment',targets:[{format:'rgba16float'}]}}),
       d.createRenderPipelineAsync({layout:'auto',vertex:{module:display,entryPoint:'full'},fragment:{module:display,entryPoint:'display',targets:[{format:this.format}]}})
     ]);
     this.sampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
@@ -371,7 +377,7 @@ export class DriftGPU {
       this.skyAxis=[f[0]/h+f[2]*offset/h,Math.max(-.03,Math.min(.22,f[1]+.21)),f[2]/h-f[0]*offset/h];
       this.skyAnchoredFor=this.skyRouteKey;
     }
-    o.set([...this.skyAxis,Number(this.backdrop==="event-horizon")],68);
+    this.astra.update(this.backdrop==="event-horizon",this.skyAxis,t,this.astraRace);
     d.queue.writeBuffer(this.cameraBuffer,0,o);
     this.uploadBuffer('solidGPU',this.solid);this.uploadBuffer('clearGPU',this.clear);
     const s=this.settings(),now=performance.now();
@@ -389,7 +395,7 @@ export class DriftGPU {
     this.graph.beforeScene(e,s);
     const att=(tex,loadOp='clear')=>({view:tex.createView(),loadOp,storeOp:'store',...(loadOp==='clear'?{clearValue:{r:0,g:0,b:0,a:0}}:{})});
     let p=PP.beginPass(e,'render',{label:'Mimir exterior sky',colorAttachments:[att(this.hdr)]});
-    p.setPipeline(this.sky);p.setBindGroup(0,this.camGroup);p.draw(3);p.end();
+    p.setPipeline(this.sky);p.setBindGroup(0,this.camGroup);p.setBindGroup(1,this.astra.group);p.draw(3);p.end();
     const depth=(load)=>({view:this.z.createView(),depthLoadOp:load,depthStoreOp:'store',...(load==='clear'?{depthClearValue:1}:{})});
     p=PP.beginPass(e,'render',{label:'Road and wave-displaced chassis',colorAttachments:[att(this.hdr,'load'),att(this.chamberLayers)],depthStencilAttachment:depth('clear')});
     this.drawOpaque(p,false);p.end();

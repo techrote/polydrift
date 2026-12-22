@@ -56,7 +56,7 @@ if(graphics){
     if(next==='event-horizon' && next!==graphics.backdrop)graphics.skyAxis=null;
     graphics.backdrop=next;
     skyBackdrop.value=graphics.backdrop;
-    if(persist)try{localStorage.setItem('polydrift.sky.v1',graphics.backdrop);}catch{}
+    if(persist){try{localStorage.setItem('polydrift.sky.v1',graphics.backdrop);}catch{} if(game.paused&&game.state){graphics.astraRace=false;renderer.draw(game.state);}}
   };
   setSky(skyURL??saved);
   skyBackdrop.addEventListener('change',()=>setSky(skyBackdrop.value,true));
@@ -172,6 +172,7 @@ function frame(now) {
 
   let steps = 0;
   if (game.playing && !game.paused) {
+    if(graphics)graphics.astraRace=true;
     game.acc += dt;
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
@@ -197,6 +198,7 @@ function frame(now) {
 
   // The menu is up, so the attract loop is riding.
   if (game.demo) {
+    if(graphics)graphics.astraRace=false;
     game.acc += dt;
     let ticks = 0;
     while (game.acc >= TICK_MS && ticks < 4) {
