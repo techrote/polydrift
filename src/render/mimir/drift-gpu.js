@@ -17,8 +17,8 @@ struct LaneV { @builtin(position) pos:vec4f, @location(0) world:vec3f,
  @location(1) n:vec3f,@location(2) c:vec4f,@location(3) panel:vec4f };
 fn panelHeight(p:vec2f,t:f32)->f32 {
  // Mímir waterHeight's three authored harmonics, now in body coordinates.
- return .115*sin(dot(p,vec2f(1.08,.58))-t*1.03)
-      +.065*sin(dot(p,vec2f(-.55,1.92))+t*1.42)
+ return .185*sin(dot(p,vec2f(1.08,.58))-t*1.43)
+      +.108*sin(dot(p,vec2f(-.55,1.92))+t*1.82)
       +.049*cos(length(p)*3.68-t*1.61)+.057*clamp(fftChassis(p),-1.,1.);
 }
 @vertex fn vertex(@location(0) p:vec3f,@location(1) n:vec3f,
@@ -33,7 +33,10 @@ fn panelHeight(p:vec2f,t:f32)->f32 {
    let dx=(panelHeight(x+vec2f(d,0.),t)-panelHeight(x-vec2f(d,0.),t))/(2.*d);
    let dz=(panelHeight(x+vec2f(0.,d),t)-panelHeight(x-vec2f(0.,d),t))/(2.*d);
    let a=panel.z;
-   q.y+=panelHeight(x,t)*k;
+   let w=panelHeight(x,t)*k;
+   q.y+=w;
+   q.x+=cos(a)*w*.54;
+   q.z-=sin(a)*w*.54;
    normal=normalize(n-vec3f(dx*cos(a)+dz*sin(a),0.,-dx*sin(a)+dz*cos(a))*k*1.45);
  }
  var clip=o.vp*vec4f(q,1);
@@ -58,18 +61,42 @@ fn shade(p:LaneV,side:bool)->Surface {
  let ripple=(sin(dot(local,vec2f(2.7,.8))+t*1.5)+.44*sin(local.y*5.1-t*1.8))*.072;
  let interference=smoothstep(.21,.98,abs(sin(11.*local.y+12.*ripple+t*.75)));
  let raw=pow(max(p.c.rgb,vec3f(.0)),vec3f(2.0));
- let cool=vec3f(.10,.43,.78);
- var base=raw*diffuse*(.72+.28*o.artistic.x);
- if(body){base=base*(.88+.23*interference*o.motion.x)+cool*(rim*.33+coat*.53+interference*.06*o.motion.x)*(.45+p.panel.w);}
- else if(mat==245.||mat==225.){base=raw*1.5;}
- else if(mat==240.){base*=.94+.025*sin(p.world.x*4.3+p.world.z*5.2);}
+ let aqua=vec3f(.045,.91,1.75);
+ let pink=vec3f(1.76,.047,.65);
+ let pulse=.65+.35*sin(t*5.2+local.y*4.9+sin(t*2.+local.x*7.));
+ let fil=abs(sin(local.y*12.4+t*5.5+2.1*sin(local.x*9.4-t*2.0)+ripple*15.));
+ let fork=abs(sin(local.y*8.1-local.x*17.1-t*3.45+1.6*sin(local.y*7.5+t*.72)));
+ let channel=pow(1.-fil,7.) + pow(1.-fork,10.)*.72;
+ let warm=.5+.5*sin(t*3.3+local.y*7.+ripple*11.);
+ let plasma=mix(aqua,pink,warm);
+ let luma=dot(raw,vec3f(.2126,.7152,.0722));
+ let violet=mix(vec3f(.053,.025,.10),vec3f(.23,.13,.30),luma);
+ var base=(mix(raw,violet,.48)*.50+vec3f(.010,.014,.030))*diffuse;
+ if(body){
+   let dark=vec3f(.017,.010,.047)+raw*.26;
+   base=dark*(.88+.23*interference)+plasma*((rim*.38+coat*.31)*(.65+p.panel.w)
+      +o.motion.x*(channel*.87*pulse + .11*interference + .14*p.panel.w));
+ }
+ else if(mat==249.){base=raw*2.1;}
+ else if(mat==248.){base=raw*1.14;}
+ else if(mat==245.||mat==225.){base=raw*.71+vec3f(.009,.028,.052);}
+ else if(mat==240.){
+   let m=.5+.5*sin(p.world.x*.24+p.world.z*.14+t*.19);
+   let r=.5+.5*sin(p.world.x*.57-p.world.z*.68+sin(p.world.z*.16));
+   base=vec3f(.014,.017,.036) + mix(vec3f(.027,.010,.067),vec3f(.009,.054,.063),m)*(.48+.35*r);
+   let scatter=pow(max(0.,dot(n,normalize(ray+sun))),7.);
+   base+=vec3f(.14,.038,.24)*scatter*.65;
+ }
  // Mímir's scene-wide FogExp2, extended to road-distance units. Height and
  // the tunnel visibility limit leave the near road and UI clear.
  let d=max(0.,dist-24.)*o.boundary.x;
- let fog=(1.-exp(-(d*d)))*o.boundary.y;
- let col=mix(base,o.veil.xyz,fog);
- let alpha=select(1.,.23,mat==150.);
- return Surface(vec4f(col,alpha),vec4f(fog,select(0.,1.,body),select(.0,coat+rim*.3,body),1.));
+ let ionLayer=exp(-abs(p.world.y-o.eye.y)*.035);
+ let billow=.54+.46*sin(p.world.z*.057+p.world.x*.035+t*.28+sin(p.world.x*.031-t*.14));
+ let fog=(1.-exp(-(d*d)))*o.boundary.y*(.64+ionLayer*.34);
+ let haze=mix(o.veil.xyz,vec3f(.087,.028,.126),billow*.78);
+ let col=mix(base,haze,fog);
+ let alpha=select(select(1.,.18,mat==150.),select(.45,.21,mat==248.),mat>=248.&&mat<=249.&&p.panel.w<0.);
+ return Surface(vec4f(col,alpha),vec4f(fog,select(0.,1.,body),select(.0,coat+rim*.3+channel,body),1.));
 }
 @fragment fn solid(p:LaneV,@builtin(front_facing) front:bool)->Surface{return shade(p,front);}
 @fragment fn transparent(p:LaneV,@builtin(front_facing) front:bool)->@location(0) vec4f{return shade(p,front).hdr;}
@@ -154,6 +181,18 @@ export class DriftGPU {
       d.createRenderPipelineAsync({layout:'auto',vertex:{module:display,entryPoint:'full'},fragment:{module:display,entryPoint:'display',targets:[{format:this.format}]}})
     ]);
     this.sampler=d.createSampler({minFilter:'linear',magFilter:'linear'});
+    this.look=typeof MimirPrettyPlasma!=='undefined' ? MimirPrettyPlasma.compile('kinetic:VOID HALO',{power:1.24,glow:1.0,mist:.85}) : null;
+    this.skyRadiance=this.texture('Actual Pretty Plasma SkySynth HDR','rgba16float',128,64,usage|GPUTextureUsage.RENDER_ATTACHMENT);
+    this.skyControls=this.buffer('Pretty Plasma generator parameters',48,GPUBufferUsage.UNIFORM);
+    const generator=await this.check('Pretty Plasma SkySynth generator',XenoField.SKYSYNTH_GPU);
+    this.skySynth=await d.createRenderPipelineAsync({layout:'auto',vertex:{module:generator,entryPoint:'synthVertex'},
+      fragment:{module:generator,entryPoint:'synthFragment',targets:[{format:'rgba16float'}]}});
+    this.neutralMask=this.texture('SkySynth mask','rgba8unorm',1,1,usage);
+    d.queue.writeTexture({texture:this.neutralMask},new Uint8Array([255,255,255,255]),{bytesPerRow:4},[1,1]);
+    this.skySynthGroup=d.createBindGroup({layout:this.skySynth.getBindGroupLayout(0),entries:[
+      {binding:0,resource:{buffer:this.skyControls}},{binding:1,resource:this.sampler},
+      {binding:2,resource:this.lutTexture.createView()},{binding:3,resource:this.neutralMask.createView()}]});
+    this.plasmaEnvironment=this.skyRadiance;
     this.graph=new XenoField.KineticCompositorGPU(this);
     await this.graph.init({ get aborted(){return false;} });
     if(!this.graph.aux?.ready||!this.graph.cloud?.ready||!this.graph.volume?.ready)throw Error('XenoField depth/cloud/volume did not initialize');
@@ -215,7 +254,8 @@ export class DriftGPU {
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     const inv=1/(Math.hypot(nx,ny,nz)||1);
-    const a=this.stipple?150:this.emissive?245:this.nightlight?225:this.glass?220:this.ground===1?240:255;
+    const a=this.emissive===2?249:this.emissive===3?248:this.stipple?150:
+      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===1?240:255;
     const put=(i,j)=>{
       const k=b.count++, base=k*11, color=k*STRIDE+24;
       const u=i/subdivision,v=j/subdivision;
@@ -224,7 +264,7 @@ export class DriftGPU {
       b.u[color]=col&255;b.u[color+1]=(col>>8)&255;b.u[color+2]=(col>>16)&255;b.u[color+3]=a;
       b.f[base+7]=body?(x-body.x)*body.cy-(z-body.z)*body.sy:0;
       b.f[base+8]=body?(x-body.x)*body.sy+(z-body.z)*body.cy:0;
-      b.f[base+9]=body?body.yaw:0;b.f[base+10]=body ? .12 + .47*body.load : 0;
+      b.f[base+9]=body?body.yaw:0;b.f[base+10]=body ? .29 + .77*body.load : this.stipple===2 ? -1 : 0;
     };
     for(let i=0;i<subdivision;i++)for(let j=0;i+j<subdivision;j++){
       put(i,j);put(i+1,j);put(i,j+1);
@@ -249,21 +289,25 @@ export class DriftGPU {
   }
   settings(){
     const on=this.atmosphereEnabled, c=this.cam;
-    return {...globalThis.XenoField.DEFAULTS,sceneMode:'field',msaa:'1',ssaaArea:'1',aaResolve:'bilinear',kineticDebug:'final',
-      temporalEnabled:false,temporalSamples:'off',feedbackEnabled:false,colourEnabled:false,depthEnabled:false,
-      depthPyramidEnabled:false,maskEnabled:false,distortionEnabled:false,positiveEnabled:on,positiveThreshold:.60,
-      positiveAmount:.31,bloomResolution:'3',drawDistance:6000,volumeEnabled:on,volumeTemporal:false,
-      volumeSpace:'world-box',volumeSource:'perlin',volumeSourceB:'billow',volumeSourceMix:.55,volumeOffsetX:c.x,
-      volumeOffsetY:13,volumeOffsetZ:c.z,volumeSize:270,volumeRange:230,volumeOpacity:.6,
-      volumeDepthClip:true,volumeDepthSoftness:2.8,volumeScale:4.2,volumeDensity:.16,volumeAmount:.40,
-      volumeBlend:'screen',volumeColor:'6286C7',volumeLightColor:'A7B8FE',volumeEmission:.38,
+    return {...globalThis.XenoField.DEFAULTS,...this.look?.s,sceneMode:'field',msaa:'1',ssaaArea:'1',aaResolve:'bilinear',kineticDebug:'final',
+      temporalEnabled:false,temporalSamples:'off',feedbackEnabled:on,feedbackMask:'positive-bloom',
+      feedbackAmount:.18,feedbackPersistence:.89,feedbackDecay:.91,feedbackDepthReject:true,feedbackZoom:1.004,
+      colourEnabled:false,depthEnabled:on,depthOperator:'edge-glow',depthAmount:.13,
+      depthNear:9,depthFar:140,depthColor:'8B60E1',depthPyramidEnabled:false,maskEnabled:false,
+      distortionEnabled:on,distortionMask:'volume-gradient',distortionStrength:1.65,distortionChromatic:.36,
+      darkEnabled:on,positiveEnabled:on,positiveMask:'full',positiveThreshold:.41,
+      positiveAmount:.69,bloomResolution:'3',drawDistance:6000,volumeEnabled:on,volumeTemporal:false,
+      volumeSpace:'world-box',volumeSource:'ridge',volumeSourceB:'billow',volumeSourceMix:.64,volumeOffsetX:c.x,
+      volumeOffsetY:c.y+16,volumeOffsetZ:c.z,volumeSize:235,volumeRange:195,volumeOpacity:.85,
+      volumeDepthClip:true,volumeDepthSoftness:3.2,volumeScale:5.8,volumeDensity:.34,volumeAmount:.67,
+      volumeBlend:'screen',volumeColor:'7439B8',volumeLightColor:'40E0E9',volumeEmission:.62,
       volumeResolution:'24',volumeRenderScale:'4',volumeSteps:'12',volumeLightFPS:6,volumeDensityFPS:8,
-      procCloudEnabled:on,procCloudCenterX:0,procCloudCenterY:173,procCloudCenterZ:0,
-      procCloudSizeX:4700,procCloudSizeY:244,procCloudSizeZ:4700,procCloudCacheRes:20,procCloudCacheUpdate:8,
-      procCloudCacheSmooth:.36,procCloudRenderScale:4,procCloudRaySteps:20,procCloudLightSteps:2,
-      procCloudDensity:.58,procCloudCoverage:.63,procCloudScale:4.35,procCloudDetail:.45,procCloudAltitude:.52,
-      procCloudWindSpeed:.08,procCloudSunIntensity:1.75,procCloudDepthClip:true,procCloudDepthSoftness:8,
-      procCloudOpacity:.83};
+      procCloudEnabled:on,procCloudCenterX:0,procCloudCenterY:112,procCloudCenterZ:0,
+      procCloudSizeX:4800,procCloudSizeY:206,procCloudSizeZ:4800,procCloudCacheRes:24,procCloudCacheUpdate:8,
+      procCloudCacheSmooth:.36,procCloudRenderScale:4,procCloudRaySteps:22,procCloudLightSteps:2,
+      procCloudDensity:.65,procCloudCoverage:.67,procCloudScale:6.1,procCloudDetail:.49,procCloudAltitude:.50,
+      procCloudWindSpeed:.13,procCloudSunIntensity:1.20,procCloudDepthClip:true,procCloudDepthSoftness:9,
+      procCloudOpacity:.9};
   }
   blit(){
     if(!this.cam.cy&&!this.cam.sy)return;
@@ -277,15 +321,23 @@ export class DriftGPU {
     const sun=this.sun||[.4,.7,.2],fog=this.fogColour||[.3,.35,.55];
     o.set([c.x,c.y,c.z,t,...unpack(0),aspect,...unpack(1),tan,...unpack(3),1,this.width,this.height,0,0,
       this.dim??1,0,0,1,Number(this.waves),0,0,0,
-      .038,.079,.160,1,.93,.40,.22,1,...sun,1,
-      .095+fog[0]*.10,.165+fog[1]*.12,.325+fog[2]*.09,10.5,.065,1.08,1.17,0,
-      1/Math.max(235,(this.fogFar??1100)*.69),.84,0,0],16);
+      .019,.014,.057,1,.65,.19,.72,1,...sun,1,
+      .059,.11,.235,13.5,.079,1.19,1.31,0,
+      1/Math.max(79, (this.fogFar??1100)*.078), this.atmosphereEnabled ? .90 : .34,0,0],16);
     d.queue.writeBuffer(this.cameraBuffer,0,o);
     this.uploadBuffer('solidGPU',this.solid);this.uploadBuffer('clearGPU',this.clear);
     const s=this.settings(),now=performance.now();
     this.graph.prepare(s,this.lastTime?Math.min((now-this.lastTime)/1000,.05):1/60);this.lastTime=now;
     const e=PP.encoder(d,{label:'Polydrift / XenoField + Mimir'},'frame');
     if(this.waves&&(!this.lastWave||now-this.lastWave>=42)){this.ocean.encode(e,Math.min(.05,(now-(this.lastWave||now-42))/1000),s);this.lastWave=now;}
+    if(!this.lastSynth || now-this.lastSynth>=66){
+      const g=this.look?.sky;
+      d.queue.writeBuffer(this.skyControls,0,new Float32Array([g?.freqY??.16,g?.freqX??.27,g?.radius??.18,
+        g?.diagonal??.11,g?.warp??.8,2.1,1.7,t*.27,(t*.021)%1,1,1,0]));
+      const sky=PP.beginPass(e,'render',{label:'Ignited Pretty Plasma SkySynth field',colorAttachments:[{
+        view:this.skyRadiance.createView(),loadOp:'clear',storeOp:'store',clearValue:{r:.01,g:0,b:.04,a:1}}]});
+      sky.setPipeline(this.skySynth);sky.setBindGroup(0,this.skySynthGroup);sky.draw(3);sky.end();this.lastSynth=now;
+    }
     this.graph.beforeScene(e,s);
     const att=(tex,loadOp='clear')=>({view:tex.createView(),loadOp,storeOp:'store',...(loadOp==='clear'?{clearValue:{r:0,g:0,b:0,a:0}}:{})});
     let p=PP.beginPass(e,'render',{label:'Mimir exterior sky',colorAttachments:[att(this.hdr)]});
@@ -309,6 +361,3 @@ export class DriftGPU {
     PP.submit(d,e);this.flush();this.frames++;
   }
 }
-
-
-

@@ -18,3 +18,7 @@ This port does not reproduce all of the original WebGL renderer's effects: retai
 
 
 Browser smoke: install Playwright Core separately, set PLAYWRIGHT_MODULE (a module name or file URL) and optionally CHROME_BIN, run node tools/webgpu-smoke.mjs from this checkout. It starts and stops an ephemeral loopback server, blocks external network requests, captures test frames in the parent folder, and checks active depth/cloud/volume, keyboard gameplay and the explicit fallback. Native Windows Chrome saw NVIDIA Turing, not a software adapter. The fixed-step control test banked the slide; the browser's first scripted live input run built a chain but did not bank it. No Firefox, controller, or physical touch device qualification yet.
+
+## Ignited Electrochemical pass
+
+The track now passes between emitter pylons and through translucent, three-dimensional folded discharges. Shoulder guides preserve the racing line through low violet smog. Sliding cars leave short plasma filaments instead of the original block smoke on the native path, and the body surfaces carry animated interference and larger local FFT/harmonic displacement. The XenoField native graph receives the donor Pretty Plasma Void Halo configuration plus a live SkySynth texture; on-screen passes also include depth effects, chromatic distortion, masked feedback and positive/dark bloom. Lighting and atmosphere remain absent from the deterministic game state. F is a calm comparison, not a separate game. Road geometry and collision tests still share the same original simulation.

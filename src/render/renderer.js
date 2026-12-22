@@ -1,3 +1,4 @@
+import { electroZone, plasmaWake } from './mimir/electro-zone.js';
 /**
  * Drawing. Reads the state, never writes to it.
  *
@@ -409,6 +410,7 @@ export class Renderer {
 
     this.shine(state, theme, p);
     this.ground(state, theme, p);
+    if (rt.worldSky) electroZone(rt,state,p);
     this.cars(state, theme, p);
 
     rt.blit();
@@ -1725,7 +1727,8 @@ export class Renderer {
       // Smoke when the tyres have given up, dust when they are on the grass.
       const rough = Math.abs(car.x) > at.node.half + RUMBLE;
       if ((car.slide > 2 || rough) && car.speed > 8) {
-        drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
+        if (rt.worldSky) plasmaWake(rt,state,car,at,yaw);
+        else drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
       }
     }
   }
