@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>WebTrack</title>
+  <title>POLYDRIFT / Cloudline</title>
   <link rel="stylesheet" href="styles.css">
   <!-- A browser asks for /favicon.ico whether you have one or not, and a 404 on
        every page load is a poor first impression. These are drawn by
@@ -24,6 +24,7 @@
          2D: panels and a bitmap font are rectangles, and reading a frame back off
          the card to put letters on it would cost more than drawing it. -->
     <canvas id="hud"></canvas>
+    <output id="driftHud" hidden></output>
 
     <div id="touch" class="hidden">
       <div id="stick" aria-label="Steer"><div id="knob"></div></div>
@@ -31,22 +32,26 @@
       <div id="touchButtons">
         <button id="btnFire" type="button">GAS</button>
         <button id="btnPod" type="button">BRAKE</button>
+        <button id="btnDrift" type="button" hidden>DRIFT</button>
       </div>
     </div>
 
     <div id="menu" class="overlay">
       <div class="panel">
-        <h1>WEB<span>TRACK</span></h1>
-        <p class="tag">HTML / JavaScript &middot; twenty-seven circuits, eight cars, one set of tyres</p>
+        <h1>POLY<span>DRIFT</span></h1>
+        <p class="tag">CLOUDLINE / WEBGPU EDITION &middot; brake, rotate, catch the slide</p>
 
         <div class="row">
           <label>Session</label>
           <div class="btns">
-            <button data-mode="gp" class="active">Grand Prix</button>
+            <button data-mode="drift" class="active">Drift attack</button>
+            <button data-mode="gp">Grand Prix</button>
             <button data-mode="qual">Qualifying</button>
           </div>
         </div>
         <p id="modeBlurb" class="fineprint"></p>
+        <p id="gpuStatus" role="status" class="fineprint">Starting WebGPU…</p>
+        <p class="fineprint driftHelp">Arrows drive · Space or Shift initiates drift · F atmosphere · V waves · R retry</p>
 
         <div class="row">
           <label>Circuit</label>
@@ -228,6 +233,8 @@
     </div>
   </div>
 
+  <script src="src/render/mimir/profiling.js"></script>
+  <script src="src/render/mimir/xenofield.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

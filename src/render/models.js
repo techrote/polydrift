@@ -1666,6 +1666,7 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
   // Everything from here on is painted, and the shader gives paint a highlight.
   // The wheels above are not: a tyre with a gloss on it is a balloon.
   rt.shine = 1;
+  rt.beginCar?.(x,y,z,yaw,Math.max(car.driftCharge || 0, Math.min(0.5,car.slide * .035)));
 
   /**
    * The tub, lofted from the nose to the gearbox.
@@ -1804,6 +1805,7 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
   // from behind and what a tow looks like here. After dark it is not tinted at
   // all: a light is a light, and the one thing that should not get darker when
   // the sun goes down is the thing you are following.
+  rt.endCar?.();
   rt.shine = 0;
   const lamp = night > 0.35 ? C.tail : tint(C.kerbA);
   rt.emissive = night > 0.35 ? 1 : 0;

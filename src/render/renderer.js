@@ -303,9 +303,9 @@ export class Renderer {
    * @param hudCanvas the one over the top of it, in 2D. Optional: the tools that
    *   only want the world do not pass one.
    */
-  constructor(canvas, hudCanvas = null) {
+  constructor(canvas, hudCanvas = null, graphics = null) {
     this.canvas = canvas;
-    this.rt = new Batch(canvas);
+    this.rt = graphics || new Batch(canvas);
     this.hudLayer = hudCanvas ? new Hud(hudCanvas) : null;
     this.cam = null;
     this.surf = 0;
@@ -391,6 +391,7 @@ export class Renderer {
     const p = player(state);
     const cam = this.follow(state, p);
     this.surf += 0.05;
+    rt.sceneTime = (state.tick + (state.alpha || 0)) / TICK_RATE;
 
     // The time of day, worked out once and then applied to every colour that
     // goes into the world. The head-up display does not get it: a dashboard is
@@ -403,7 +404,7 @@ export class Renderer {
     // the other way it looks almost right, which is worse than looking wrong.
     const lift = Math.tan(cam.pitch) * rt.focal / rt.h;
     rt.begin(this.sky(theme).map(([at, colour]) => [at - lift, colour]));
-    this.sun(cam);
+    if (!rt.worldSky) this.sun(cam);
     rt.setCamera(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.roll);
 
     this.shine(state, theme, p);

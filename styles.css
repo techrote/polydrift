@@ -496,3 +496,12 @@ details .keys { margin-top: 0; }
    nothing with class="hidden" is actually hidden, and the result card sits
    underneath the menu the whole time rather than instead of it. */
 .hidden { display: none; }
+
+/* Cloudline UI remains separate from the weather passes. */
+#driftHud{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);color:#e1fff6;
+  background:#0d141de8;border:1px solid #546a78;border-bottom:2px solid #7af2d3;
+  padding:.45rem .9rem;border-radius:.2rem;white-space:pre;font:bold clamp(11px,1.35vw,19px) monospace;
+  z-index:3;pointer-events:none;letter-spacing:.055em}
+#driftHud[hidden],#btnDrift[hidden]{display:none}
+#btnDrift{background:#245b61;color:#e2fff6;border-color:#7bd4c8;touch-action:none}
+.driftHelp{color:#a9e6d9}

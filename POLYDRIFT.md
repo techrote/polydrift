@@ -1,0 +1,20 @@
+# Polydrift / Cloudline
+
+A local WebGPU drift edition of techrote/polydrift (WebTrack fork), base `10e1cba`. Run `node tools/preview.mjs` and open http://127.0.0.1:41728/. It uses no CDN or remote service in the default Drift Attack mode. The original Grand Prix and Qualifying circuits and simulation remain available. No public site or leaderboard is part of this delivery.
+
+- Arrows drive. Space or either Shift initiates a handbrake slide in Drift Attack. Use steering and throttle to link it, countersteer to recover, then straighten to bank. Wall hits, spins, and leaving the road lose the current chain. One lap; personal bests stay local, separate from existing race records. Touch has a separate Drift pedal.
+- F toggles advanced XenoField atmosphere. The Mímir directional background remains. V toggles shell waves, without altering physics, wheels or suspension. R retries a drift run, Escape pauses, M toggles the old frame meter.
+- Chrome/Edge with WebGPU are the intended test path. If GPU initialization fails before canvas configuration, the original WebGL renderer is used and labeled. Use `?gpu=off` to request it deliberately. WebGL doesn't draw the new atmosphere or displacement.
+
+## Render implementation
+
+The existing circuit geometry, chase camera, car topology and HUD submit through a new native WebGPU batch. The Mímir exterior WGSL and HDR output are extracted unchanged from techrote/mimir-WebGPU at `25f53d3`. Global fog uses Mímir's FogExp2 curve scaled for road distances. The bundled donor XenoField/Pretty Plasma compositor actually executes SceneAux, the volume/cloud raymarch and composite, and bloom. The Mímir-only hard-coded shaft cloud density cutoff is removed; the road version uses a world-scale cloud box. Driveable geometry supplies real depth. Mímir's water harmonics and ripple finish are adapted to tessellated body panels using body-relative positions, normal gradients, and XenoField ocean FFT. None of it modifies handling or collisions.
+
+This port does not reproduce all of the original WebGL renderer's effects: retained static circuit, normal lighting and contact blobs are supported; the original sun shadow map, screen flares and exact surface libraries remain on the WebGL path. On this private evaluation, donor source and notices are retained; no broader redistribution licence is asserted. See the bundled XenoField notices and the upstream WebTrack LICENSE.
+
+## Checks
+
+`node tools/drifttest.mjs` verifies fixed-step initiation, deceleration, recovery and score banking, and impact loss. The inherited `node tools/simtest.js` regression suite exercises the ordinary modes independently of drift. No performance guarantee for all GPUs or browsers.
+
+
+Browser smoke: install Playwright Core separately, set PLAYWRIGHT_MODULE (a module name or file URL) and optionally CHROME_BIN, run node tools/webgpu-smoke.mjs from this checkout. It starts and stops an ephemeral loopback server, blocks external network requests, captures test frames in the parent folder, and checks active depth/cloud/volume, keyboard gameplay and the explicit fallback. Native Windows Chrome saw NVIDIA Turing, not a software adapter. The fixed-step control test banked the slide; the browser's first scripted live input run built a chain but did not bank it. No Firefox, controller, or physical touch device qualification yet.

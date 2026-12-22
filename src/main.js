@@ -27,6 +27,8 @@ import {
 } from './input.js';
 import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
+import { DriftGPU } from './render/mimir/drift-gpu.js';
+import { DRIFT, freshDrift, localBest } from './game/drift.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
@@ -34,13 +36,38 @@ import { isTouchDevice, TouchControls } from './touch.js';
 const TICK_MS = 1000 / 60;
 
 const canvas = document.getElementById('screen');
-const renderer = new Renderer(canvas, document.getElementById('hud'));
+const gpuStatus = document.getElementById('gpuStatus');
+let graphics = null;
+try { if (new URLSearchParams(location.search).get('gpu') !== 'off') graphics = await DriftGPU.open(canvas); }
+catch (error) { console.warn('Polydrift WebGPU:', error.message); gpuStatus.textContent = 'WebGL fallback · ' + error.message; }
+if (graphics) gpuStatus.textContent = 'WebGPU / XenoField depth, clouds and plasma';
+else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textContent = 'WebGL fallback · requested in URL';
+const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
+const driftHUD = document.getElementById('driftHud');
+const handKeys = new Set();
+let touchHand = false;
+window.addEventListener('blur', () => { handKeys.clear(); touchHand = false; });
+const driftPad = document.getElementById('btnDrift');
+for (const type of ['pointerdown','pointerup','lostpointercapture','pointercancel']) driftPad.addEventListener(type, e => {
+  touchHand = type === 'pointerdown';
+  if (touchHand) driftPad.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+window.addEventListener('keydown', e => {
+  if (['Space','ShiftLeft','ShiftRight'].includes(e.code)) handKeys.add(e.code);
+  if (!e.repeat && graphics && e.code==='KeyV') graphics.waves=!graphics.waves;
+  if (!e.repeat && e.code==='KeyR' && game.state?.drift && (game.playing || overBox.classList.contains('hidden')===false)) {
+    e.preventDefault(); pauseBox.classList.add('hidden'); startRun();
+  }
+  if (!e.repeat && graphics && e.code==='KeyF') graphics.atmosphereEnabled=!graphics.atmosphereEnabled;
+});
+window.addEventListener('keyup', e => handKeys.delete(e.code));
 const sound = new Sound();
 const highscores = new Highscores();
 
 // Its own key, like the score board: the other four games are on this domain
 // and one key would mean rebinding here silently rebinding a game of football.
-const BINDINGS_KEY = 'webtrack.bindings.v1';
+const BINDINGS_KEY = 'polydrift.bindings.v1';
 
 /**
  * What the keys do before anybody has said otherwise.
@@ -81,7 +108,7 @@ const pauseBox = document.getElementById('pause');
 const overBox = document.getElementById('gameover');
 const hiscoreBox = document.getElementById('hiscore');
 
-let mode = 'gp';
+let mode = 'drift';
 let route = 'pass';
 let tier = 'normal';
 let dusk = false;
@@ -117,7 +144,7 @@ function frame(now) {
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0));
+      step(game.state, input.mask(0) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0));
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
@@ -130,6 +157,7 @@ function frame(now) {
     // the world stands still in every one of them.
     game.state.alpha = game.acc / TICK_MS;
     renderer.draw(game.state);
+    renderDriftHUD(game.state);
     if (game.meter) meter(dt, steps);
     return;
   }
@@ -219,10 +247,27 @@ function attract() {
 
 // --- Starting and stopping ----------------------------------------------------
 
+function renderDriftHUD(state) {
+  const d = state.drift;
+  if (!d) return;
+  const score = Math.floor(d.banked);
+  const chain = Math.floor(d.chain);
+  const text = chain > 0 ? 'CHAIN +' + chain.toLocaleString() + ' / ' + Math.round(d.angle) + '°' : d.callout;
+  driftHUD.textContent = 'DRIFT ' + score.toLocaleString() + '     ' + text;
+}
 function startRun() {
   sound.wake();
-  game.state = makeRace({ route, mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
-  haunt(game.state);
+  game.state = makeRace({ route, mode: mode === 'drift' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
+  if (mode === 'drift') {
+    game.state.drift = freshDrift();
+    game.state.laps = 1;
+    game.state.clock = 180;
+    game.state.lights = 60;
+    game.state.ghost = null;
+  } else haunt(game.state);
+  driftHUD.hidden = !game.state.drift;
+  driftPad.hidden = !game.state.drift;
+  handKeys.clear(); touchHand = false;
   game.playing = true;
   game.paused = false;
   game.acc = 0;
@@ -263,6 +308,7 @@ function haunt(state) {
 }
 
 function toMenu() {
+  driftHUD.hidden=true;
   game.playing = false;
   game.paused = false;
   sound.stop();
@@ -275,10 +321,11 @@ function toMenu() {
 
 /** The end of a run: the board first, and the result card if it declines. */
 function finish(state) {
+  driftHUD.hidden=true;
   game.playing = false;
   sound.stop();
   touch.show(false);
-  if (offerRecord(state)) return;
+  if (!state.drift && offerRecord(state)) return;
   showResult(state);
 }
 
@@ -288,7 +335,11 @@ function showResult(state) {
   const title = document.getElementById('overTitle');
   const text = document.getElementById('overText');
 
-  if (state.mode === 'qual') {
+  if (state.drift) {
+    const score=Math.floor(state.drift.banked);
+    title.textContent=done?'DRIFT LAP COMPLETE':'DRIFT SESSION OVER';
+    text.textContent=score.toLocaleString()+' points / personal best '+localBest(route,score).toLocaleString();
+  } else if (state.mode === 'qual') {
     title.textContent = p.best ? 'LAP SET' : 'NO TIME';
     text.textContent = p.best
       ? `${formatTime(p.best)}, best of ${lapOf(p)} laps.`
@@ -345,7 +396,7 @@ window.addEventListener('keydown', (e) => {
   // measured on the machine it is happening on: if a frame runs over sixteen and
   // a half milliseconds the loop puts two simulation steps into the next one,
   // and one-two-one-two reads exactly like a vibration.
-  if (e.key === 'f' || e.key === 'F') {
+  if (e.key === 'm' || e.key === 'M') {
     game.meter = !game.meter;
     e.preventDefault();
   }
@@ -382,7 +433,9 @@ pick('skill', (value) => {
 });
 
 function renderMode() {
-  document.getElementById('modeBlurb').textContent = mode === 'qual'
+  document.getElementById('modeBlurb').textContent = mode === 'drift'
+    ? 'Solo score attack. Snap into a slide with Space, catch it with countersteer, and straighten cleanly to bank. Grass and impacts drop the chain.'
+    : mode === 'qual'
     ? 'An empty circuit and a long clock. Three laps, and the quickest single one '
       + 'is what the board keeps. Nobody in the way and nobody to blame.'
     : 'Seven other cars and a standing start from the back row. They are within a '
@@ -605,6 +658,8 @@ function boardName(m, r, t) {
 }
 
 function renderScores(m, r, t, freshPlace = 0) {
+  if (mode === 'drift') { document.querySelector('#scoresBox')?.classList.add('hidden'); return; }
+  document.querySelector('#scoresBox')?.classList.remove('hidden');
   const body = document.getElementById('scoresBody');
   document.getElementById('scoresLevel').textContent = boardName(m, r, t);
   body.innerHTML = '';
@@ -737,7 +792,6 @@ renderSkill();
 renderWing();
 renderKeys();
 renderScores(mode, route, tier);
-syncScores();
 game.demo = attract();
 game.last = performance.now();
 requestAnimationFrame(frame);
@@ -853,3 +907,5 @@ requestAnimationFrame(pickerFrame);
     globalThis.__ready = true;
   }
 }
+
+if (new URLSearchParams(location.search).has('drift-test')) globalThis.__polydrift = { game, renderer, startRun, player };
