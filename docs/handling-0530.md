@@ -1,0 +1,10 @@
+# Handling prototype — 05:30 UK
+
+This isolated checkpoint starts from owner-tested 4e75e0d, without the ignored ASTRA donor. Plasma is still available. No public release or changes to the original player's port.
+
+- Drift practice offers live 1 / 2 / 3 or clickable Grip / Slide / Ice slots, and a starting mode in the menu. Ice remains the default. Grip adds higher lateral grip and brake bite; Slide increases rotation on lift or braking and weakens lateral recovery on lift; Ice preserves original response.
+- Mode setters never touch canonical pose, velocity, yaw, jet charge, jet countdown, chain or score. Physics coefficients converge exponentially with 150ms time constant. Every actual change is recorded in-session with tick/from/to. No network replay yet. Separate local record keys for grip, slide and mixed arsenal; original Ice records remain intact.
+- Matched mirrored inputs at 17.329 m/s, 19-tick brake/handbrake steer, then 18-tick countersteer and recovery: Grip 22.87/22.95 degrees, 0.217s to slip <5 degrees; Slide 49.43/49.55 degrees, 0.317/0.333s; Ice 38.00/38.13 degrees, 0.300s. All six recover with zero walls. This is an input-pulse comparison, not a measured lap or original Sega/CMR constants.
+- Exact handoff snapshot, mode interpolation and 100 rapid alternate switches while jet state ticks down pass. Original Ice regressions: 132.7 / 174.1 / 247.8s full basin laps at 600 km/h peaks, no wall hits. Standard sim and 27 classic layout checks pass. Existing pagecheck score-note assertion fails identically at base (all other checks passed). Hardware WebGPU Chrome on Main tested initial Grip, raw keyboard 2, X jet, 3, then clickable Grip; three matching tick receipts, live boost preserved, no warnings.
+- Next: first complete matched real corner/line and timed laps with each mode, then a single deliberate mixed strategy that demonstrably improves line/recovery. Bindable slots, persistent replay recording, actual hover/airborne benchmark and precision controller play remain open; do not close #3/#6 yet.
+

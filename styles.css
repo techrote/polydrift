@@ -503,6 +503,11 @@ details .keys { margin-top: 0; }
   padding:.45rem .9rem;border-radius:.2rem;white-space:pre;font:bold clamp(11px,1.35vw,19px) monospace;
   z-index:3;pointer-events:none;letter-spacing:.055em}
 #driftHud[hidden],#btnDrift[hidden]{display:none}
+#roadModeHud{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);display:flex;gap:4px;z-index:3;padding:4px;background:#0d141de8;border:1px solid #546a78;border-radius:5px}
+#roadModeHud[hidden]{display:none}
+#roadModeHud button{font:bold clamp(11px,1.4vw,15px) monospace;min-height:32px;padding:.3em .6em;color:#bed6d7;background:#1c2833;border:1px solid #475e65}
+#roadModeHud button[aria-pressed=true]{color:#031410;background:#8ff0d4;border-color:#b8ffe9}
+@media(max-height:460px){#roadModeHud{bottom:16%}}
 #btnDrift{background:#245b61;color:#e2fff6;border-color:#7bd4c8;touch-action:none}
 .driftHelp{color:#a9e6d9}
 

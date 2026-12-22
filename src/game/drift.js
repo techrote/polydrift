@@ -1,7 +1,7 @@
 export const DRIFT = 64;
 
 export function freshDrift(){
-  return {banked:0,chain:0,angle:0,quiet:.25,active:0,over:0,callout:'HOLD THROTTLE • TAP DRIFT IN A TURN'};
+  return {handling:'ice',initialHandling:'ice',modeChanges:[],banked:0,chain:0,angle:0,quiet:.25,active:0,over:0,callout:'HOLD THROTTLE • TAP DRIFT IN A TURN'};
 }
 
 export function tickDriftScore(d,c,events,dt,finished=false){

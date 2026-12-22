@@ -25,6 +25,11 @@
          the card to put letters on it would cost more than drawing it. -->
     <canvas id="hud"></canvas>
     <output id="driftHud" hidden></output>
+    <div id="roadModeHud" hidden aria-label="Live handling modes">
+      <button type="button" data-road-mode="grip" aria-pressed="false">1 Grip</button>
+      <button type="button" data-road-mode="slide" aria-pressed="false">2 Slide</button>
+      <button type="button" data-road-mode="ice" aria-pressed="true">3 Ice</button>
+    </div>
 
     <div id="touch" class="hidden">
       <div id="stick" aria-label="Steer"><div id="knob"></div></div>
@@ -63,7 +68,10 @@
             <option value="basin">Open plasma basin</option>
           </select>
         </div>
-        <p class="fineprint driftHelp">Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
+        <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
+          <select id="roadModeStart"><option value="ice" selected>Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option></select>
+        </div>
+        <p class="fineprint driftHelp">1 Grip / 2 Slide / 3 Ice (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
 
         <div class="row">
           <label>Circuit</label>

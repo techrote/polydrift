@@ -2,6 +2,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT } from './drift.js';
 import { ocean } from './plasma-ocean.js';
+import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
 export const ICE_SPEED_LIMITS=Object.freeze({drive:130,jet:600/3.6});
 const {drive:maxBase,jet:maxJet}=ICE_SPEED_LIMITS;
@@ -45,6 +46,8 @@ export function iceStep(state,car,mask,dt){
   const target=Number(!!(mask&BTN.RIGHT))-Number(!!(mask&BTN.LEFT));
   const hand=!!(mask&DRIFT), brake=!!(mask&(BTN.DOWN|BTN.SWITCH));
   const power=!!(mask&(BTN.UP|BTN.FIRE));
+  const profile=blendRoadMode(state.drift,k,dt);
+  const lift=Number(!power||brake)*clamp(Math.hypot(k.vx,k.vz)/12,0,1);
   const pressed=!!(mask&NITRO)&&!(state.prevMask&NITRO);
   k.wheel+=(target-k.wheel)*(1-Math.exp(-15*dt));
   k.brake+=(Number(hand)-k.brake)*(1-Math.exp(-(hand?17:8)*dt));
@@ -67,9 +70,9 @@ export function iceStep(state,car,mask,dt){
   // Body yaw and momentum are independent. Steering moment is stronger at
   // low/mid speeds, rises with handbrake, and keeps meaningful countersteer.
   const steering=clamp(v/4,.19,1)*(1-.40*clamp(v/33,0,1));
-  const moment=k.wheel*steering*(1.85+1.68*k.brake);
+  const moment=k.wheel*steering*(profile.yaw+profile.handYaw*k.brake+profile.liftYaw*lift);
   // A weak aligning moment lets the nose catch up on exit, not snap to lane.
-  const selfAlign=clamp(oldSlip,-.9,.9)*(1-k.brake)*clamp(v/10,0,1)*.56;
+  const selfAlign=clamp(oldSlip,-.9,.9)*(1-k.brake)*clamp(v/10,0,1)*profile.align;
   k.omega+=(moment+selfAlign-k.omega)*(1-Math.exp(-(hand?11:13)*dt));
   k.heading=wrapAngle(k.heading+k.omega*dt);
 
@@ -84,7 +87,7 @@ export function iceStep(state,car,mask,dt){
   forward*=Math.exp(-(power?.082:.34)*dt);
   // Finite tyre impulse leaves a full, readable sideways slide at large slip.
   const slopeGrip=1-.12*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
-  const sidewaysRate=(2.15-1.60*k.brake)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip;
+  const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip;
   lateral*=Math.exp(-sidewaysRate*dt);
   k.vx=fx*forward+rx*lateral;
   k.vz=fz*forward+rz*lateral;
