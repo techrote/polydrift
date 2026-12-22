@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {DEFAULT_ROAD_KEYS,ROAD_KEY_STORAGE,loadRoadKeys,saveRoadKeys,resolveRoadKeys,assignRoadKey,roadSlotEvent} from '../src/game/road-keys.js';
+
+assert.deepEqual(loadRoadKeys(null,[]),DEFAULT_ROAD_KEYS);
+assert.deepEqual(resolveRoadKeys(['Digit2','Digit2','Invalid'],['Digit1']),['Digit2','Digit3','Digit4']);
+const storage=new Map(),store={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+assert.deepEqual(assignRoadKey(DEFAULT_ROAD_KEYS,0,'Digit2'),['Digit2','Digit1','Digit3']);
+const keys=assignRoadKey(DEFAULT_ROAD_KEYS,1,'KeyT');
+assert.deepEqual(keys,['Digit1','KeyT','Digit3']);
+assert.equal(assignRoadKey(keys,1,'KeyX'),null);
+assert.equal(assignRoadKey(keys,0,'KeyW',['KeyW']),null);
+assert.equal(assignRoadKey(keys,8,'Digit6'),null);
+saveRoadKeys(store,keys);
+assert.deepEqual(loadRoadKeys(store,[]),keys);
+assert.notEqual(loadRoadKeys(store,['KeyT'])[1],'KeyT');
+storage.set(ROAD_KEY_STORAGE,'{broken');
+assert.deepEqual(loadRoadKeys(store,[]),DEFAULT_ROAD_KEYS);
+const e={code:'KeyT',target:{tagName:'CANVAS'}};
+assert.equal(roadSlotEvent(e,keys),1);
+assert.equal(roadSlotEvent({...e,shiftKey:true},keys),1,'Shift drift does not block a slot');
+for(const bad of [{altKey:true},{ctrlKey:true},{metaKey:true},{defaultPrevented:true},{repeat:true},{target:{tagName:'SELECT'}},{target:{isContentEditable:true}}])
+ assert.equal(roadSlotEvent({...e,...bad},keys),-1);
+console.log('Road key checks pass: defaults, swaps, driving priority, persistence, corrupt settings, Shift drift, reserved input.');

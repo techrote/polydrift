@@ -32,6 +32,8 @@ import { DRIFT, freshDrift, localBest } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { NITRO } from './game/ice-kart.js';
 import { ROAD_MODES, ROAD_SLOTS, setRoadMode, roadRecordSuffix } from './game/road-modes.js';
+import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
+  resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys } from './game/road-keys.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
@@ -96,8 +98,8 @@ for (const type of ['pointerdown','pointerup','lostpointercapture','pointercance
 });
 window.addEventListener('keydown', e => {
   if (['Space','ShiftLeft','ShiftRight'].includes(e.code)) handKeys.add(e.code);
-  if(!e.repeat&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&game.playing&&!game.paused&&game.state?.drift){
-    const slot=['Digit1','Digit2','Digit3'].indexOf(e.code);
+  if(game.playing&&!game.paused&&game.state?.drift){
+    const slot=roadSlotEvent(e,roadKeys);
     if(slot>=0){e.preventDefault();chooseRoadMode(ROAD_SLOTS[slot]);}
   }
   if(e.code==='KeyX'&&!e.repeat&&game.playing&&!game.paused&&game.state.lights<=0){jetQueued=true;}
@@ -136,6 +138,9 @@ function firstBindings() {
 }
 
 const bindings = firstBindings();
+const driveCodes=()=>Object.values(bindings[0]);
+const roadStorage=()=>{try{return globalThis.localStorage;}catch{return null;}};
+let roadKeys=loadRoadKeys(roadStorage(),driveCodes());
 const input = new InputDevices(bindings);
 input.attach(window);
 
@@ -775,6 +780,44 @@ const KEY_LABELS = {
 };
 
 let binding = null;
+const roadKeyTable=document.getElementById('roadKeysBody');
+const roadKeyNote=document.getElementById('roadKeyNote');
+function renderRoadKeys(){
+  roadKeyTable.replaceChildren();
+  const usedDriving=driveCodes();
+  for(let i=0;i<ROAD_SLOTS.length;i++){
+    const mode=ROAD_SLOTS[i],label=ROAD_MODES[mode].label;
+    const row=document.createElement('tr'),title=document.createElement('td'),cell=document.createElement('td');
+    const select=document.createElement('select');
+    title.textContent=label;
+    select.dataset.roadKeySlot=String(i);
+    select.setAttribute('aria-label',label+' shortcut');
+    for(const key of ROAD_KEY_OPTIONS){
+      const option=document.createElement('option');
+      option.value=key;option.textContent=roadKeyLabel(key);
+      option.disabled=usedDriving.includes(key);
+      select.append(option);
+    }
+    select.value=roadKeys[i];
+    select.addEventListener('change',()=>{
+      const prior=roadKeys.indexOf(select.value),next=assignRoadKey(roadKeys,i,select.value,driveCodes());
+      if(!next){select.value=roadKeys[i];return;}
+      roadKeys=next;saveRoadKeys(roadStorage(),roadKeys);
+      roadKeyNote.textContent=prior>=0&&prior!==i?'Swapped '+label+' and '+ROAD_MODES[ROAD_SLOTS[prior]].label+' shortcuts.':label+' shortcut saved.';
+      renderRoadKeys();roadKeyTable.querySelector('[data-road-key-slot="'+i+'"]').focus();
+    });
+    cell.append(select);row.append(title,cell);roadKeyTable.append(row);
+    const button=roadHUD.querySelector('[data-road-mode="'+mode+'"]');
+    button.textContent=roadKeyLabel(roadKeys[i])+' '+label;
+    button.title=label+' handling / '+roadKeyLabel(roadKeys[i]);
+  }
+  document.getElementById('roadQuickHint').textContent=ROAD_SLOTS.map((mode,i)=>roadKeyLabel(roadKeys[i])+' '+ROAD_MODES[mode].label).join(' / ');
+}
+document.getElementById('roadKeyReset').addEventListener('click',()=>{
+  roadKeys=resolveRoadKeys(DEFAULT_ROAD_KEYS,driveCodes());saveRoadKeys(roadStorage(),roadKeys);
+  roadKeyNote.textContent='Reset to available default keys.';
+  renderRoadKeys();
+});
 
 function renderKeys() {
   const body = document.getElementById('keysBody');
@@ -798,14 +841,23 @@ function renderKeys() {
     body.appendChild(tr);
   }
 
+  roadKeys=resolveRoadKeys(roadKeys,driveCodes());
+  renderRoadKeys();
   const select = document.querySelector('[data-preset="0"]');
   select.innerHTML = '';
+  const currentPreset=PRESETS.find(p=>ACTIONS.every(action=>p.bindings[action]===bindings[0][action]));
+  if(!currentPreset){
+    const custom=document.createElement('option');
+    custom.value='custom';custom.textContent='Custom keys';custom.disabled=true;
+    select.append(custom);
+  }
   for (const preset of PRESETS) {
     const option = document.createElement('option');
     option.value = preset.key;
     option.textContent = preset.label;
     select.appendChild(option);
   }
+  select.value=currentPreset?.key??'custom';
   select.onchange = () => {
     const preset = PRESETS.find((x) => x.key === select.value);
     if (!preset) return;
@@ -819,10 +871,16 @@ function renderKeys() {
 window.addEventListener('keydown', (e) => {
   if (!binding) return;
   e.preventDefault();
+  e.stopImmediatePropagation();
   if (e.code !== 'Escape') {
     bindings[0][binding] = e.code;
     input.setBindings(bindings);
     saveBindings(bindings, BINDINGS_KEY);
+    const adjusted=resolveRoadKeys(roadKeys,driveCodes());
+    if(adjusted.some((key,i)=>key!==roadKeys[i])){
+      roadKeys=adjusted;saveRoadKeys(roadStorage(),roadKeys);
+      roadKeyNote.textContent='A handling shortcut moved to avoid a driving-key conflict.';
+    }
   }
   binding = null;
   document.getElementById('bindHint').textContent = 'Click a key to change it.';

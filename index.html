@@ -71,7 +71,7 @@
         <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
           <select id="roadModeStart"><option value="ice" selected>Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option></select>
         </div>
-        <p class="fineprint driftHelp">1 Grip / 2 Slide / 3 Ice (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
+        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
 
         <div class="row">
           <label>Circuit</label>
@@ -167,6 +167,9 @@
             </tfoot>
           </table>
           <p id="bindHint" class="status">Click a key to change it.</p>
+          <table aria-label="Drift quick slots"><thead><tr><th>Drift quick slot</th><th>Key</th></tr></thead><tbody id="roadKeysBody"></tbody></table>
+          <button type="button" id="roadKeyReset">Reset handling keys</button>
+          <p id="roadKeyNote" class="status" role="status">Picking an occupied slot key swaps the two. Driving keys are reserved.</p>
           <ul class="hints">
             <li><b>Two ways out.</b> Qualifying is an empty circuit and one
               number: your quickest single lap. A grand prix is seven other cars,
