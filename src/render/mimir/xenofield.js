@@ -2474,4 +2474,3 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>){
   var KINETIC_GLOBAL_PRESETS = Object.freeze(Object.fromEntries(Object.entries(KINETIC_DEMOS).map(([name, demo], i) => [name, { description: demo.description, panels: { skysynth: i % 2 ? "Soft Nebula" : "Glitch Lattice", liquid: "Glass Swell", reflection: "Kinetic Laboratory", pattern: "Dry Noise", atmosphere: "Kinetic Clear", lighting: "Noir Edge", output: `Kinetic ${demo.scene}`, modulation: "Disabled", lut: `Palette ${i % 10}`, noixture: "Off", mixer: "Synth Only", mask: "Off", geometry: demo.scene === "mesh" ? "D20 Conditioned" : "Default Surface", projection: demo.scene === "planet" ? "Octahedral Planet" : demo.scene === "mesh" ? "D20 Facet Storm" : "Planar Legacy", ...Object.fromEntries(KINETIC_GROUPS.map((group) => [group, name])) } }])));
   return __toCommonJS(chamber_library_exports);
 })();
-

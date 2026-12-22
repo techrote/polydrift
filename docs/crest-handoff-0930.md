@@ -30,4 +30,3 @@ Once the ordinary tyre forces advance, traces are allowed to diverge:
 roughly +0.04 km/h up to -0.76 km/h at the window end among these arms.
 This is not a claim that a switch makes a faster line, a whole-lap clean
 record, a rendered playtest, real airborne physics, or completed issue #3.
-

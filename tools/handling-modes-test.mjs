@@ -59,4 +59,3 @@ for(let i=0;i<100;i++){
  step(s,BTN.UP);assert.ok(c.ice.boost<=lastBoost+1e-8);lastBoost=c.ice.boost;
 }
 console.log('Mode handoff: exact canonical pose/velocity/jet/score invariants, bounded coefficient blend, 100 rapid switches.');
-

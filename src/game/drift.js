@@ -38,4 +38,3 @@ export function localBest(route,score){
     globalThis.localStorage?.setItem(key,String(best));return best;
   } catch {return score;}
 }
-

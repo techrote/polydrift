@@ -30,4 +30,3 @@ try{
  await page.screenshot({path:process.env.POLY_OUT+'/live-grip.png'});
  const result=await state();assert.equal(result.changes.length,3);assert.ok(result.adapter);assert.deepEqual(result.warnings,[]);assert.deepEqual(errors,[]);console.log(JSON.stringify(result));
 }finally{await browser?.close();server.kill();}
-

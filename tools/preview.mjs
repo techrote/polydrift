@@ -20,4 +20,3 @@ http.createServer(async(req,res)=>{
    if(req.method==='HEAD')res.end(); else createReadStream(f).on('error',()=>res.destroy()).pipe(res);
  } catch{res.writeHead(404).end();}
 }).listen(port,host,()=>console.log('Polydrift listening at http://'+host+':'+port+'/'));
-

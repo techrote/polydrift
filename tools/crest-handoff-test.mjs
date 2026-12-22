@@ -104,6 +104,3 @@ for(const route of ['pass','coast','grand'])for(const seed of [9,71]){
 assert.equal(rows.length,12);
 assert.equal(new Set(rows.filter(r=>r.seed===9&&r.kind==='ordinary').map(r=>JSON.stringify(r.crest.pose))).size,3,'route samples must be distinct');
 console.log(JSON.stringify({nominalHz:60,route:['pass','coast','grand'],seeds:[9,71],crestDefinition:'local maximum of dynamic surface height sampled along driven route; not lift-off or absolute spatial crest',arms:36,switches:48,rows},null,2));
-
-
-
