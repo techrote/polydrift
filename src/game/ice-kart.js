@@ -1,4 +1,4 @@
-import { BTN, SEG } from '../constants.js';
+import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT } from './drift.js';
 import { ocean } from './plasma-ocean.js';
@@ -22,6 +22,16 @@ export function rocketBasin(route){
   return {...route,nodes,metres:route.metres*scale,seg:SEG*scale,basinScale:scale};
 }
 
+export function driftCourse(route,venue='auto',surveyed=false){
+  const classic=venue==='classic'||(venue==='auto'&&surveyed);
+  return classic?route:rocketBasin(route);
+}
+
+export function classicWall(node){
+  return node.wall+(node.half+.75-node.wall)*(node.g?.bay||0)-CAR_HALF;
+}
+const solidRoad=Object.freeze({dx:0,dz:0});
+
 export function basinHalf(node,route){
   const scale=route?.basinScale??1;
   const bend=Math.max(Math.abs(node.curve||0),Math.abs(node.felt||0))/SEG;
@@ -38,7 +48,8 @@ export function iceStep(state,car,mask,dt){
   const pressed=!!(mask&NITRO)&&!(state.prevMask&NITRO);
   k.wheel+=(target-k.wheel)*(1-Math.exp(-15*dt));
   k.brake+=(Number(hand)-k.brake)*(1-Math.exp(-(hand?17:8)*dt));
-  const surface=ocean(road.x,road.z,state.tick*dt);
+  const basin=Boolean(state.route.basinScale);
+  const surface=basin?ocean(road.x,road.z,state.tick*dt):solidRoad;
   k.vx-=surface.dx*2.0*dt;
   k.vz-=surface.dz*2.0*dt;
   const vx0=k.vx,vz0=k.vz;
@@ -89,7 +100,8 @@ export function iceStep(state,car,mask,dt){
   const {i}=nodeAt(state.route,car.s);
   const end=state.route.nodes[(i+1)%state.route.nodes.length];
   const f=nodeAt(state.route,car.s).t;
-  const bound=basinHalf(next.node,state.route)*(1-f)+basinHalf(end,state.route)*f-.95;
+  const wall=n=>basin?basinHalf(n,state.route)-.95:classicWall(n);
+  const bound=wall(next.node)*(1-f)+wall(end)*f;
   if(Math.abs(car.x)>bound){
     const sign=Math.sign(car.x);
     car.x=sign*bound;
@@ -104,20 +116,28 @@ export function iceStep(state,car,mask,dt){
   const alongNew=k.vx*Math.sin(next.a)+k.vz*Math.cos(next.a);
   car.speed=Math.hypot(k.vx,k.vz);car.along=alongNew;car.vx=k.vx*Math.cos(next.a)-k.vz*Math.sin(next.a);
   car.wheel=k.wheel;car.yaw=wrapAngle(k.heading-next.a);
-  const front=ocean(next.x+fx*1.25,next.z+fz*1.25,state.tick*dt).y;
-  const rear=ocean(next.x-fx*1.25,next.z-fz*1.25,state.tick*dt).y;
-  const right=ocean(next.x+rx*.78,next.z+rz*.78,state.tick*dt).y;
-  const left=ocean(next.x-rx*.78,next.z-rz*.78,state.tick*dt).y;
-  const lean=1-Math.exp(-8*dt);
-  k.wavePitch=(k.wavePitch??0)+(-.48*Math.atan2(front-rear,2.5)-(k.wavePitch??0))*lean;
-  k.waveRoll=(k.waveRoll??0)+(.48*Math.atan2(right-left,1.56)-(k.waveRoll??0))*lean;
-  car.icePitch=k.wavePitch;
-  car.roll=-k.wheel*.052+k.waveRoll;
+  if(basin){
+    const front=ocean(next.x+fx*1.25,next.z+fz*1.25,state.tick*dt).y;
+    const rear=ocean(next.x-fx*1.25,next.z-fz*1.25,state.tick*dt).y;
+    const right=ocean(next.x+rx*.78,next.z+rz*.78,state.tick*dt).y;
+    const left=ocean(next.x-rx*.78,next.z-rz*.78,state.tick*dt).y;
+    const lean=1-Math.exp(-8*dt);
+    k.wavePitch=(k.wavePitch??0)+(-.48*Math.atan2(front-rear,2.5)-(k.wavePitch??0))*lean;
+    k.waveRoll=(k.waveRoll??0)+(.48*Math.atan2(right-left,1.56)-(k.waveRoll??0))*lean;
+    car.icePitch=k.wavePitch;
+    car.roll=-k.wheel*.052+k.waveRoll;
+  } else {
+    car.icePitch=0;car.roll=-k.wheel*.052+Math.atan(next.dish+.12*next.bank);
+  }
   const bodyAlong=k.vx*Math.sin(k.heading)+k.vz*Math.cos(k.heading);
   const bodyCross=k.vx*Math.cos(k.heading)-k.vz*Math.sin(k.heading);
   car.slipAngle=Math.abs(Math.atan2(bodyCross,bodyAlong));
   car.driftCharge=clamp(Math.abs(bodyCross)/10 + k.brake*.38,0,1);
-  car.slide=Math.abs(bodyCross)*.67+k.brake;car.outside=0;car.surf='road';car.dirt=0;
+  const shoulder=basin?0:Math.max(0,Math.abs(car.x)-next.node.half);
+  car.slide=Math.abs(bodyCross)*.67+k.brake;
+  car.outside=clamp(shoulder-CAR_HALF,0,1);
+  car.surf=shoulder>RUMBLE?'dirt':shoulder>0?'kerb':'road';
+  car.dirt=shoulder>RUMBLE?1:0;
   car.jet=lit ? Math.max(.16,k.boost/jetDuration) : 0;
   if(!lit)k.charge=Math.min(1,k.charge+dt*(.07+(car.slipAngle>.24&&car.speed>9&&bodyAlong>0?.19:0)));
 }

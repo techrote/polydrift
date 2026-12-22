@@ -349,7 +349,7 @@ export class Renderer {
     const a = state.alpha || 0;
     const on=a/TICK_RATE;
     const p=worldOf(state.route,car.s+(car.along??car.speed)*on,car.x+car.vx*on);
-    if(state.drift)p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
+    if(state.drift&&state.route.basinScale)p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
     return p;
   }
 
@@ -415,7 +415,7 @@ export class Renderer {
 
     this.shine(state, theme, p);
     this.ground(state, theme, p);
-    if (rt.worldSky) electroZone(rt,state,p);
+    if (rt.worldSky&&(!state.drift||state.route.basinScale)) electroZone(rt,state,p);
     this.cars(state, theme, p);
 
     rt.blit();
@@ -866,11 +866,12 @@ export class Renderer {
      * every time one started. It would also rebuild it on every click in the
      * menu, because the car driving round behind the menu is a race too.
      */
-    const worldKey=route.key+(state.drift?'/ice-basin':'');
+    const basin=state.drift&&route.basinScale;
+    const worldKey=route.key+(basin?'/ice-basin':'');
     if (this.world && this.worldOf===worldKey) return;
     rt.forget(this.world);
     this.worldOf=worldKey;
-    if(state.drift){this.keepBasin(route);return;}
+    if(basin){this.keepBasin(route);return;}
     const started = performance.now();
     rt.record();
 
@@ -1355,7 +1356,7 @@ export class Renderer {
       ? [[marks[from], marks[to] - marks[from]]]
       : [[marks[from], marks[n] - marks[from]], [marks[0], marks[to]]];
     rt.show(this.world, ranges);
-    if (!state.drift) this.live(state, theme, p);
+    if (!state.drift||!route.basinScale) this.live(state, theme, p);
   }
 
   /**

@@ -29,7 +29,7 @@ import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { DRIFT, freshDrift, localBest } from './game/drift.js';
-import { rocketBasin } from './game/ice-kart.js';
+import { driftCourse } from './game/ice-kart.js';
 import { NITRO } from './game/ice-kart.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
@@ -141,6 +141,7 @@ const hiscoreBox = document.getElementById('hiscore');
 
 let mode = 'drift';
 let route = 'pass';
+const venue = document.getElementById('driftVenue');
 let tier = 'normal';
 let dusk = false;
 let wing = 'mid';
@@ -294,7 +295,7 @@ function startRun() {
   game.state = makeRace({ route, mode: mode === 'drift' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
   if (mode === 'drift') {
     game.state.drift = freshDrift();
-    game.state.route = rocketBasin(game.state.route);
+    game.state.route = driftCourse(game.state.route,venue.value,ROUTES[route].real);
     game.state.laps = 1;
     game.state.clock = 360;
     game.state.lights = 60;
@@ -377,7 +378,7 @@ function showResult(state) {
   if (state.drift) {
     const score=Math.floor(state.drift.banked);
     title.textContent=done?'DRIFT LAP COMPLETE':'DRIFT SESSION OVER';
-    text.textContent=score.toLocaleString()+' points / personal best '+localBest(route,score).toLocaleString();
+    text.textContent=score.toLocaleString()+' points / personal best '+localBest(route+(state.route.basinScale?'':'/classic'),score).toLocaleString();
   } else if (state.mode === 'qual') {
     title.textContent = p.best ? 'LAP SET' : 'NO TIME';
     text.textContent = p.best
@@ -461,6 +462,7 @@ pick('mode', (value) => {
 });
 pick('route', (value) => {
   route = value;
+  renderMode();
   document.getElementById('routeBlurb').textContent = ROUTES[route].blurb;
   renderScores(mode, route, tier);
   game.demo = attract();
@@ -471,9 +473,12 @@ pick('skill', (value) => {
   renderScores(mode, route, tier);
 });
 
+venue.addEventListener('change',renderMode);
 function renderMode() {
+  document.getElementById('driftVenueRow').classList.toggle('hidden',mode !== 'drift');
+  const classic=venue.value==='classic'||(venue.value==='auto'&&ROUTES[route].real);
   document.getElementById('modeBlurb').textContent = mode === 'drift'
-    ? 'Open ice-basin attack. Throw the kart sideways, countersteer to catch it, then fire the jet along the nose. All floor is driveable; striking the outer wall drops the chain.'
+    ? (classic?'Original circuit, jet-kart handling. Brake for real kerbs and hairpins; the original barriers end a drift chain.':'Open plasma basin. Use the whole floor, countersteer to catch the slide, and fire the jet along the nose.')
     : mode === 'qual'
     ? 'An empty circuit and a long clock. Three laps, and the quickest single one '
       + 'is what the board keeps. Nobody in the way and nobody to blame.'

@@ -34,3 +34,19 @@ Pass, Coast and Grand plus slope parity and the measured 600 km/h boost.
 Those controller-assisted qualification laps are not a substitute for an
 owner handling review. Use tools/drifttest.mjs, tools/steady-camera-test.mjs,
 and tools/event-horizon-smoke.mjs for complementary checks.
+
+## Original circuits in Drift Attack
+
+The Drift Layout menu defaults to original geometry for surveyed classics
+such as Monaco and Spa, and the open plasma basin for the three fictional
+routes. Choose Original circuit or Open plasma basin to override it on any
+track. Classic keeps the original metre scale, scenery, bridge and tunnel
+geometry, and barrier locations. Drift inputs, boost, car effects and the
+steady chase camera are shared. The original solid road has no hidden wave
+forces, and Drift scores for the two layouts are recorded separately. Grand
+Prix and Qualifying do not use the layout choice.
+
+tools/classic-drift-test.mjs checks all 27 routes for original dimensions,
+solid placement, working boost and barrier agreement. Run
+tools/classic-drift-browser.mjs with PLAYWRIGHT_MODULE and POLY_OUT set for
+the native browser menu, input and render smoke.
