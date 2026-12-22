@@ -28,6 +28,7 @@ import {
 import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
+import { wireGraphics } from './graphics-settings.js';
 import { DRIFT, freshDrift, localBest } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { NITRO } from './game/ice-kart.js';
@@ -59,28 +60,9 @@ roadHUD.addEventListener('click',e=>{
  const button=e.target.closest('[data-road-mode]');
  if(button){chooseRoadMode(button.dataset.roadMode);canvas.focus();}
 });
-const skyBackdrop=document.getElementById('skyBackdrop');
-const skyURL=new URLSearchParams(location.search).get('sky');
-if(graphics){
-  let saved;
-  try{saved=localStorage.getItem('polydrift.sky.v1');}catch{}
-  const setSky=(choice, persist=false)=>{
-    const next=choice==='event-horizon'?'event-horizon':'plasma';
-    if(next==='event-horizon' && next!==graphics.backdrop)graphics.skyAxis=null;
-    graphics.backdrop=next;
-    skyBackdrop.value=graphics.backdrop;
-    if(persist){try{localStorage.setItem('polydrift.sky.v1',graphics.backdrop);}catch{} if(game.paused&&game.state){graphics.astraRace=false;renderer.draw(game.state);}}
-  };
-  setSky(skyURL??saved);
-  skyBackdrop.addEventListener('change',()=>setSky(skyBackdrop.value,true));
-  window.addEventListener('keydown',e=>{
-    if(e.code==='KeyB'&&!e.repeat&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)){
-      setSky(graphics.backdrop==='event-horizon'?'plasma':'event-horizon',true);
-    }
-  });
-}else{
-  skyBackdrop.disabled=true;skyBackdrop.title='Event Horizon requires WebGPU';
-}
+const visuals=wireGraphics({graphics,query:new URLSearchParams(location.search),onChange(){
+  if(game.paused&&game.state){graphics.astraRace=false;renderer.draw(game.state);}
+}});
 const handKeys = new Set();
 let touchHand=false, jetQueued=false;
 window.addEventListener('blur', () => { handKeys.clear(); touchHand=false;jetQueued=false; });
@@ -97,17 +79,19 @@ for (const type of ['pointerdown','pointerup','lostpointercapture','pointercance
   e.preventDefault();
 });
 window.addEventListener('keydown', e => {
+  if(visuals.modal.open||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
   if (['Space','ShiftLeft','ShiftRight'].includes(e.code)) handKeys.add(e.code);
   if(game.playing&&!game.paused&&game.state?.drift){
     const slot=roadSlotEvent(e,roadKeys);
     if(slot>=0){e.preventDefault();chooseRoadMode(ROAD_SLOTS[slot]);}
   }
   if(e.code==='KeyX'&&!e.repeat&&game.playing&&!game.paused&&game.state.lights<=0){jetQueued=true;}
-  if (!e.repeat && graphics && e.code==='KeyV') graphics.waves=!graphics.waves;
+  if(!e.repeat&&e.code==='KeyV')visuals.toggle('waves');
+  if(!e.repeat&&e.code==='KeyB')visuals.toggle('backdrop');
   if (!e.repeat && e.code==='KeyR' && game.state?.drift && (game.playing || overBox.classList.contains('hidden')===false)) {
     e.preventDefault(); pauseBox.classList.add('hidden'); startRun();
   }
-  if (!e.repeat && graphics && e.code==='KeyF') graphics.atmosphereEnabled=!graphics.atmosphereEnabled;
+  if(!e.repeat&&e.code==='KeyF')visuals.toggle('atmosphere');
 });
 window.addEventListener('keyup', e => handKeys.delete(e.code));
 const sound = new Sound();
@@ -448,7 +432,7 @@ function togglePause() {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && game.playing) {
+  if (e.key === 'Escape' && game.playing && !visuals.modal.open) {
     togglePause();
     e.preventDefault();
   }
@@ -485,8 +469,18 @@ pick('mode', (value) => {
   renderMode();
   renderScores(mode, route, tier);
 });
+const circuitSearch=document.getElementById('circuitSearch');
+circuitSearch.addEventListener('input',()=>{
+  const needle=circuitSearch.value.trim().toLowerCase();let hits=0;
+  for(const b of document.querySelectorAll('[data-route]')){
+    b.hidden=!b.textContent.toLowerCase().includes(needle);
+    if(!b.hidden)hits++;
+  }
+  document.getElementById('circuitCount').textContent=hits+' circuits';
+});
 pick('route', (value) => {
   route = value;
+  document.getElementById('currentCircuit').textContent=document.querySelector('[data-route="'+route+'"]').textContent;
   renderMode();
   document.getElementById('routeBlurb').textContent = ROUTES[route].blurb;
   renderScores(mode, route, tier);
@@ -500,6 +494,11 @@ pick('skill', (value) => {
 
 venue.addEventListener('change',renderMode);
 function renderMode() {
+  document.getElementById('start').textContent=({drift:'Launch Drift Attack',gp:'Start Grand Prix',qual:'Start qualifying'})[mode];
+  document.getElementById('skillRow').classList.toggle('hidden',mode !== 'gp');
+  document.getElementById('skillBlurb').hidden=mode !== 'gp';
+  document.getElementById('wingRow').classList.toggle('hidden',mode === 'drift');
+  document.getElementById('wingBlurb').hidden=mode === 'drift';
   document.getElementById('driftVenueRow').classList.toggle('hidden',mode !== 'drift');
   document.getElementById('roadModeRow').classList.toggle('hidden',mode !== 'drift');
   const classic=venue.value==='classic'||(venue.value==='auto'&&ROUTES[route].real);

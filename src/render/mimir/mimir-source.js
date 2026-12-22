@@ -61,9 +61,10 @@ struct P{@builtin(position) clip:vec4f,@location(0) uv:vec2f};
  let axis=normalize(vec3f(1.));let turn=grading.x;
  let rot=c*cos(turn)+cross(axis,c)*sin(turn)+axis*dot(axis,c)*(1.-cos(turn));
  let rgb=max(vec3f(0.),mix(vec3f(dot(c,vec3f(.2126,.7152,.0722))),rot,grading.y));
- let x=rgb*mix(1.37,1.21,grading.w);let a=clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),vec3f(0),vec3f(1));
- let vignette=1.-dot(p.uv-.5,p.uv-.5)*.26*grading.w;
- return vec4f(pow(a,vec3f(1./2.2))*vignette,1);
+ let x=rgb*1.21*exp2(grading.z);let a=clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),vec3f(0),vec3f(1));
+ let vignette=1.-dot(p.uv-.5,p.uv-.5)*.26;
+ let perceptual=pow(a,vec3f(1./2.2));
+ return vec4f(clamp((perceptual-.5)*grading.w+.5,vec3f(0.),vec3f(1.))*vignette,1);
 }`;
 
 export { MIMIR_ATMOSPHERE_VIEW, MIMIR_ATMOSPHERE, MIMIR_SHOW };

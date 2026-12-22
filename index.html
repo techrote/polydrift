@@ -44,9 +44,17 @@
 
     <div id="menu" class="overlay">
       <div class="panel">
-        <h1>POLY<span>DRIFT</span></h1>
-        <p class="tag">CLOUDLINE / ELECTROCHEMICAL EDITION &middot; brake, rotate, catch the slide</p>
-
+        <header class="launch-mast">
+          <p class="eyebrow">CLOUDLINE // ELECTROCHEMICAL GRAND TOUR</p>
+          <h1>POLY<span>DRIFT</span></h1>
+          <p class="tag">Jet karts in an ocean of plasma. Throw it sideways, catch the slide, burn out of the corner.</p>
+        </header>
+        <div class="launch-instrument">
+          <div><p class="eyebrow">RENDER SYSTEM</p><p id="gpuStatus" role="status" class="fineprint">Starting WebGPU.</p></div>
+          <button type="button" data-open-graphics><b>Graphics lab</b><small id="graphicsSummary"></small></button>
+        </div>
+        <section class="launch-drive" aria-label="Race setup">
+          <p class="eyebrow">01 / SESSION SETUP</p>
         <div class="row">
           <label>Session</label>
           <div class="btns">
@@ -56,14 +64,9 @@
           </div>
         </div>
         <p id="modeBlurb" class="fineprint"></p>
-        <p id="gpuStatus" role="status" class="fineprint">Starting WebGPU…</p>
-        <div class="row"><label for="skyBackdrop">Backdrop</label>
-          <select id="skyBackdrop"><option value="plasma">Plasma Ocean</option><option value="event-horizon">ASTRA XI · Kerr Black Hole</option></select>
-          <small id="astraStatus" aria-live="polite"></small>
-        </div>
         <div class="row" id="driftVenueRow"><label for="driftVenue">Drift layout</label>
           <select id="driftVenue">
-            <option value="auto">Auto: classic circuits keep their layout</option>
+            <option value="auto">Auto · match circuit</option>
             <option value="classic">Original circuit</option>
             <option value="basin">Open plasma basin</option>
           </select>
@@ -71,10 +74,10 @@
         <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
           <select id="roadModeStart"><option value="ice" selected>Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option></select>
         </div>
-        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
 
-        <div class="row">
-          <label>Circuit</label>
+        <details class="circuit-picker">
+          <summary><span>Circuit</span><b id="currentCircuit">The pass</b></summary>
+          <label class="circuit-filter">Find a circuit <input id="circuitSearch" type="search" placeholder="e.g. Monaco" autocomplete="off"><small id="circuitCount">27 circuits</small></label>
           <div class="btns">
             <button data-route="pass" class="active">The pass</button>
             <button data-route="coast">The boulevard</button>
@@ -104,7 +107,7 @@
             <button data-route="baku">Baku</button>
             <button data-route="losail">Losail</button>
           </div>
-        </div>
+        </details>
         <p id="routeBlurb" class="fineprint"></p>
 
         <div class="row" id="skillRow">
@@ -127,6 +130,8 @@
         </div>
         <p id="wingBlurb" class="fineprint"></p>
 
+        </section>
+        <details class="launch-preferences"><summary>Race lighting & audio</summary>
         <div class="row">
           <label>Sunset</label>
           <div class="btns">
@@ -152,8 +157,10 @@
           </div>
         </div>
 
+        </details>
         <details id="controlsBox">
           <summary>Controls</summary>
+        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
           <table class="keys" id="keysTable">
             <thead>
               <tr><th></th><th>Driver</th></tr>
@@ -240,9 +247,11 @@
 
     <div id="pause" class="overlay hidden">
       <div class="panel small">
-        <h2>PAUSED</h2>
+        <p class="eyebrow">CLOUDLINE // LIVE SESSION</p>
+        <h2>IN THE PITS</h2>
         <p class="status">Esc to carry on, or press resume.</p>
         <button id="resume" class="primary">RESUME</button>
+        <button type="button" data-open-graphics>GRAPHICS LAB</button>
         <button id="quit">BACK TO THE MENU</button>
       </div>
     </div>
@@ -255,6 +264,28 @@
       </div>
     </div>
   </div>
+
+  <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
+    <header class="fx-head">
+      <div><p class="eyebrow">CLOUDLINE // OPTICS</p><h2 id="graphicsTitle">Graphics lab</h2></div>
+      <form method="dialog"><button type="submit" aria-label="Close graphics lab">Close</button></form>
+      <p>Tune the view without changing the track or handling. Settings save on this browser.</p>
+    </header>
+    <p id="graphicsUnavailable" role="status" hidden>WebGL compatibility mode is active. The WebGPU effects below are unavailable in this session.</p>
+    <fieldset id="graphicsControlBody">
+      <legend class="sr-only">WebGPU settings</legend>
+      <div class="visual-presets" aria-label="Graphics presets">
+        <button type="button" data-visual-preset="Clear line"><b>Clear line</b><small>Maximum track clarity</small></button>
+        <button type="button" data-visual-preset="Charged"><b>Charged</b><small>Smooth, full atmosphere</small></button>
+        <button type="button" data-visual-preset="Fever dream"><b>Fever dream</b><small>Heavy plasma and stronger trails</small></button>
+      </div>
+      <label class="look-bank"><span>Pretty Plasma look</span><select id="plasmaLook"></select></label>
+      <p class="fineprint">Looks set the sky palette and plasma recipe. The three graphics presets set effect strength and quality.</p>
+      <p id="astraStatus" class="fineprint" role="status"></p>
+      <div id="graphicsFields"></div>
+      <button type="button" id="resetGraphics">Reset graphics</button>
+    </fieldset>
+  </dialog>
 
   <script src="src/render/mimir/profiling.js"></script>
   <script src="src/render/mimir/xenofield.js"></script>

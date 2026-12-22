@@ -1094,7 +1094,7 @@ fn previewTone(x:vec3f)->vec3f{return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14
     put(69, [...Array.isArray(s.cloudRotation) ? s.cloudRotation : [0, 0, 0], 0]);
     put(70, Array.isArray(s.cloudNoise) ? s.cloudNoise : [0, 0, 0, 0]);
     put(71, Array.isArray(s.chamberField) ? s.chamberField : [0, 0, 0, 0]);
-    put(72, [0, 0, 0, 0]);
+    put(72, [0, 0, s.polydriftCloudGrain ?? 1, 0]);
     if (!s.paused && (graph.volumeActive || graph.cloudActive)) p.set(frameJitter(r.frames, s), 72 * 4);
     return p;
   }
@@ -1527,7 +1527,7 @@ fn boxVector(p:vec3f)->vec3f{
 }
 @fragment fn main(v:Q)->@location(0) vec4f{let ro=k.p[4].xyz;let rd=ray(v.uv);let center=k.p[64].xyz;let size=max(k.p[65].xyz,vec3f(.001));let half=size*.5;let localOrigin=boxVector(ro-center);let localDir=boxVector(rd);var span=boxHit(localOrigin,localDir,vec3f(0.0),half);if(span.y<=span.x){return vec4f(0.0);}let sceneD=depthAt(v.uv);if(k.p[66].x>.5){span.y=min(span.y,sceneD);}if(span.y<=span.x){return vec4f(0.0);}let count=max(1,i32(k.p[64].w));let stepWorld=(span.y-span.x)/f32(count);let localScale=vec3f(9.0/size.x,max(.001,k.p[62].w)/size.y,9.0/size.z);let localStep=max(1e-5,length(localDir*localScale)*stepWorld);
  let noise=ign(v.position.xy);
- let dither=noise+clamp(k.p[72].y,-1.,1.)*min(noise,1.-noise);
+ let dither=mix(.5,noise+clamp(k.p[72].y,-1.,1.)*min(noise,1.-noise),k.p[72].z);
  var trans=1.0;var color=vec3f(0.0);let cosTheta=dot(rd,SUN_DIR);let phase=mix(1.0,hg(cosTheta,.45),.6);
  for(var i=0;i<256;i++){if(i>=count||trans<.01){break;}let t=span.x+(f32(i)+dither)*stepWorld;let world=ro+rd*t;let uvw=(localOrigin+localDir*t)/size+.5;// Mímir: suppress the near fog blanket. Modulate the real cached
    // density into broad, moving background banks with clear sky between.
@@ -1837,6 +1837,20 @@ fn vectorAt(uv:vec2f)->vec2f{let src=i32(k.p[35].x);var v=at(auxTex,uv).xy;if(sr
 `;
   }
   function bloomBlurShader(dark = false, vertical = false) {
+    // Negative bloom starts from thin depth edges. Sparse wide-offset taps
+    // replicate those edges into an obvious lattice in the skyline. Integrate
+    // neighboring samples instead, with spacing bounded by the authored spread.
+    if(dark)return COMMON + /*wgsl*/`
+@fragment fn main(v:Q)->@location(0) vec4f{
+ let radius=clamp(k.p[40].z,2.,12.);
+ let step=vec2f(${vertical ? "0.,radius/k.p[9].y" : "radius/k.p[9].x,0."})/8.;
+ var c=tap(image,v.uv).rgb;var sum=1.;
+ for(var i=1;i<=8;i++){
+   let f=f32(i);let w=exp(-f*f/18.);
+   c+=(tap(image,v.uv+step*f).rgb+tap(image,v.uv-step*f).rgb)*w;sum+=2.*w;
+ }
+ return bounded(vec4f(c/sum,1.));
+}`;
     return COMMON + /*wgsl*/
     `
 @fragment fn main(v:Q)->@location(0) vec4f{let radius=k.p[${dark ? 40 : 39}].z;let step=vec2f(${vertical ? "0.0,radius/k.p[9].y" : "radius/k.p[9].x,0.0"})/3.0;var color=tap(image,v.uv).rgb;var total=1.0;for(var i=1;i<=4;i++){let fi=f32(i);let w=exp(-fi*fi/4.5);color+=(tap(image,v.uv+step*fi).rgb+tap(image,v.uv-step*fi).rgb)*w;total+=2.0*w;}return bounded(vec4f(color/total,1.0));}

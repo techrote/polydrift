@@ -29,7 +29,7 @@ function arc(route,s,u,t,id,branch,span){
   return worldOf(route,s+taper*(12*Math.cos(u*7.5+t*.40+id)+(branch-1)*12.5),lateral,Math.max(4.3,y));
 }
 export function electroZone(g,state,car){
-  if(!g.atmosphereEnabled)return;
+  if(!g.atmosphereEnabled||g.visual?.tendrils===false)return;
   const route=state.route,t=(state.tick+(state.alpha||0))/60, origin=car.s;
   // Guide rails stay on the shoulders. The road centre is deliberately dark.
   g.emissive=2;
@@ -82,6 +82,7 @@ export function electroZone(g,state,car){
   }
 }
 export function plasmaWake(g,state,car,pose,yaw){
+  if(g.visual?.wakes===false)return;
   const plane=state.drift?Math.min(1,Math.max(0,(car.speed-35)/76)):0;
   const charge=Math.max(plane*.38,car.driftCharge||0,Math.min(.4,car.slide*.052));
   if((!g.waves||charge<.07||car.speed<9)&&!car.jet)return;
