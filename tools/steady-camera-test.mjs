@@ -41,16 +41,23 @@ if(process.env.POLY_BASELINE){
 const state=makeRace({route:'pass',mode:'qual',seed:9});
 state.drift=freshDrift();state.alpha=0;state.shake=0;
 const p=player(state);p.s=30;p.x=0;p.speed=0;p.vx=0;p.yaw=0;
-const r=Object.create(Renderer.prototype);r.rt={h:448};r.cam=null;
+const r=Object.create(Renderer.prototype);r.rt={w:740,h:448};
 const measure=(tick,x,yaw,shake=0)=>{
  state.tick=tick;p.x=x;p.yaw=yaw;state.shake=shake;
  const c=r.follow(state,p);
  return [c.y,c.pitch,c.roll];
 };
-const a=measure(0,0,0);
-for(let i=1;i<120;i++){
- const b=measure(i,i%2?-10:10,i*.01,.65);
- assert.ok(b.every((v,k)=>Math.abs(v-a[k])<1e-9));
+r.reset();
+const center=measure(0,0,0);
+for(const x of [-10,0,10]){
+ r.reset();let settled;
+ for(let i=0;i<420;i++)settled=measure(i,x,0);
+ for(let i=420;i<480;i++){
+  const b=measure(i,x,i*.01,.65);
+  assert.ok(b.every((v,k)=>Math.abs(v-settled[k])<1e-7),'no wave, yaw or shake-driven vertical bounce at a fixed lateral position');
+ }
+ if(x)assert.ok(settled[0]>center[0]&&settled[0]-center[0]<=.29&&settled[1]>center[1]&&settled[1]-center[1]<=.0105,'wide positions only gain a very slight lift and tilt');
+ else assert.deepEqual(settled,center);
 }
 assert.notEqual(ocean(10,13,0).y,ocean(10,13,2).y);
-console.log('new',latest,'vertical camera max delta 0 under ocean-time, lateral position, yaw and impact-shake checks');
+console.log('new',latest,'steady vertical framing at each fixed lateral offset; bounded wide-line lift and tilt');

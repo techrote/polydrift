@@ -47,6 +47,7 @@ import { drawProp, drawRacer, drawShadow, drawSmoke } from './models.js';
 import { C, lit, SUN_BEARING, TEAM_COLOURS, THEMES, TIMES } from './palette.js';
 import { md, mix, shade } from './colour.js';
 import { Batch } from './gl.js';
+import { edgeCameraTarget, easeEdgeCamera, projectedSide } from './edge-camera.js';
 import { Hud, HUD_BASE_H } from './hud.js';
 
 /**
@@ -312,6 +313,7 @@ export class Renderer {
     this.rt = graphics || new Batch(canvas);
     this.hudLayer = hudCanvas ? new Hud(hudCanvas) : null;
     this.cam = null;
+    this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
     this.surf = 0;
     this.size(canvas.clientWidth || SCREEN_W, canvas.clientHeight || SCREEN_H);
   }
@@ -319,6 +321,7 @@ export class Renderer {
   /** A new race: the camera must not glide in from where the last one ended. */
   reset() {
     this.cam = null;
+    this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
   }
 
   /** Lets go of the circuit that was built, so the next race builds its own. */
@@ -537,7 +540,19 @@ export class Renderer {
       if(!state.drift)cam.y += this.wob(state.tick * 2.7 + 5) * buzz * 0.22;
       if(!state.drift)cam.roll += this.wob(state.tick * 3.3 + 9) * buzz * 0.022;
     }
-    return cam;
+    // Use the underlying camera to measure the edge, avoiding feedback from
+    // the assist itself. The visual anchor follows the route grade only: no
+    // suspension, ocean displacement, body roll or banking in this channel.
+    const anchor=worldOf(route,here,side);
+    const spine=state.drift?worldOf(route,here,0):anchor;
+    const view=projectedSide(cam,{x:anchor.x,y:spine.y+.8,z:anchor.z},this.rt.focal,this.rt.w);
+    const half=state.drift&&route.basinScale?basinHalf(anchor.node,route):anchor.node.half;
+    const target=edgeCameraTarget(side,half,view);
+    const tick=state.tick+(state.alpha||0);
+    const easedEdge=easeEdgeCamera(this.edgeCamera,target,
+      this.edgeCamera.tick===null?1:tick-this.edgeCamera.tick);
+    this.edgeCamera={tick,...easedEdge};
+    return {...cam,y:cam.y+easedEdge.lift,pitch:cam.pitch+easedEdge.pitch,yaw:cam.yaw+easedEdge.pan};
   }
 
   wob(t) {
