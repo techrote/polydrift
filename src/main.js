@@ -29,6 +29,7 @@ import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { DRIFT, freshDrift, localBest } from './game/drift.js';
+import { NITRO } from './game/ice-kart.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
@@ -45,8 +46,14 @@ else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textCont
 const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
 const driftHUD = document.getElementById('driftHud');
 const handKeys = new Set();
-let touchHand = false;
-window.addEventListener('blur', () => { handKeys.clear(); touchHand = false; });
+let touchHand=false, jetQueued=false;
+window.addEventListener('blur', () => { handKeys.clear(); touchHand=false;jetQueued=false; });
+const jetPad=document.getElementById('btnJet');
+for(const type of ['pointerdown','pointerup','lostpointercapture','pointercancel'])jetPad.addEventListener(type,e=>{
+  const touchJet=type==='pointerdown';
+  if(touchJet){jetPad.setPointerCapture(e.pointerId);if(game.playing&&!game.paused&&game.state.lights<=0)jetQueued=true;}
+  e.preventDefault();
+});
 const driftPad = document.getElementById('btnDrift');
 for (const type of ['pointerdown','pointerup','lostpointercapture','pointercancel']) driftPad.addEventListener(type, e => {
   touchHand = type === 'pointerdown';
@@ -55,6 +62,7 @@ for (const type of ['pointerdown','pointerup','lostpointercapture','pointercance
 });
 window.addEventListener('keydown', e => {
   if (['Space','ShiftLeft','ShiftRight'].includes(e.code)) handKeys.add(e.code);
+  if(e.code==='KeyX'&&!e.repeat&&game.playing&&!game.paused&&game.state.lights<=0){jetQueued=true;}
   if (!e.repeat && graphics && e.code==='KeyV') graphics.waves=!graphics.waves;
   if (!e.repeat && e.code==='KeyR' && game.state?.drift && (game.playing || overBox.classList.contains('hidden')===false)) {
     e.preventDefault(); pauseBox.classList.add('hidden'); startRun();
@@ -144,7 +152,8 @@ function frame(now) {
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0));
+      step(game.state, input.mask(0) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0) | (jetQueued && game.state.drift ? NITRO : 0));
+      jetQueued=false;
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
@@ -253,7 +262,9 @@ function renderDriftHUD(state) {
   const score = Math.floor(d.banked);
   const chain = Math.floor(d.chain);
   const text = chain > 0 ? 'CHAIN +' + chain.toLocaleString() + ' / ' + Math.round(d.angle) + '°' : d.callout;
-  driftHUD.textContent = 'DRIFT ' + score.toLocaleString() + '     ' + text;
+  const ice=player(state).ice;
+  const jet=ice?.boost>0?'JET FIRING':('JET '+Math.round((ice?.charge??1)*100)+'%');
+  driftHUD.textContent = 'DRIFT '+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
 function startRun() {
   sound.wake();
@@ -263,11 +274,13 @@ function startRun() {
     game.state.laps = 1;
     game.state.clock = 180;
     game.state.lights = 60;
+    const kart=player(game.state);
+    kart.s=0;kart.lap=0;kart.x=0;
     game.state.ghost = null;
   } else haunt(game.state);
   driftHUD.hidden = !game.state.drift;
-  driftPad.hidden = !game.state.drift;
-  handKeys.clear(); touchHand = false;
+  driftPad.hidden = jetPad.hidden = !game.state.drift;
+  handKeys.clear(); touchHand=jetQueued=false;
   game.playing = true;
   game.paused = false;
   game.acc = 0;
@@ -434,7 +447,7 @@ pick('skill', (value) => {
 
 function renderMode() {
   document.getElementById('modeBlurb').textContent = mode === 'drift'
-    ? 'Solo score attack. Snap into a slide with Space, catch it with countersteer, and straighten cleanly to bank. Grass and impacts drop the chain.'
+    ? 'Open ice-basin attack. Throw the kart sideways, countersteer to catch it, then fire the jet along the nose. All floor is driveable; striking the outer wall drops the chain.'
     : mode === 'qual'
     ? 'An empty circuit and a long clock. Three laps, and the quickest single one '
       + 'is what the board keeps. Nobody in the way and nobody to blame.'

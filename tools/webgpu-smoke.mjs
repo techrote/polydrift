@@ -33,14 +33,14 @@ try {
  await page.screenshot({path:path.join(out,'menu.png')});
  assert.ok(initial.frames!==undefined,'WebGPU must be active');
  await page.locator('#start').click();
- await page.waitForTimeout(1350);
+ await page.waitForTimeout(1150);
+ const tick=()=>page.evaluate(()=>window.__polydrift.game.state.elapsed);
+ const until=async n=>page.waitForFunction(n=>window.__polydrift.game.state.elapsed>=n,n,{polling:'raf',timeout:15000});
  await page.keyboard.down('ArrowUp');
- await page.waitForTimeout(2700);
- await page.keyboard.down('ArrowRight');
- await page.keyboard.down('Space');
- await page.waitForTimeout(675);
+ let base=await tick();await until(base+130);
+ await page.keyboard.down('ArrowRight');await page.keyboard.down('Space');
+ base=await tick();await until(base+19);
  await page.keyboard.up('Space');await page.keyboard.up('ArrowRight');
- await page.waitForTimeout(180);
  await page.screenshot({path:path.join(out,'drive.png')});
  const running=await page.evaluate(()=>{
   const {game,renderer,player}=window.__polydrift;const c=player(game.state), gpu=renderer.rt;
@@ -50,11 +50,13 @@ try {
  assert.ok(running.renderFrames>12&&running.distance>10&&running.charge>0);
  assert.equal(err.length,0);
  assert.equal(running.warnings.length,0);
- await page.keyboard.up('ArrowUp');
- await page.keyboard.down('ArrowLeft');await page.keyboard.down('ArrowDown');await page.waitForTimeout(180);
- await page.keyboard.up('ArrowLeft');await page.waitForTimeout(850);await page.keyboard.up('ArrowDown');
+ await page.keyboard.down('ArrowLeft');base=await tick();await until(base+16);await page.keyboard.up('ArrowLeft');
+ base=await tick();await until(base+35);await page.keyboard.up('ArrowUp');
  const bank=await page.evaluate(()=>window.__polydrift.game.state.drift.banked);
- console.log('banked manual chain:',bank);
+ console.log('banked keyboard chain:',bank);assert.ok(bank>0,'keyboard drift must bank after a clean catch');
+ await page.keyboard.press('x');
+ await page.waitForFunction(()=>window.__polydrift.player(window.__polydrift.game.state).jet>0);
+ await page.screenshot({path:path.join(out,'jet.png')});
  await page.evaluate(async()=>{const {game,renderer}=window.__polydrift;game.paused=true;game.state.alpha=0;await renderer.rt.device.queue.onSubmittedWorkDone();renderer.draw(game.state);await renderer.rt.device.queue.onSubmittedWorkDone();});
  await page.screenshot({path:path.join(out,'effect-on.png')});
  await page.keyboard.press('f');await page.keyboard.press('v');
@@ -70,5 +72,3 @@ try {
  await alt.locator('#start').click();
  assert.ok(await alt.evaluate(()=>!!window.__polydrift.game.state.drift));
 } finally {await browser.close();server.close();}
-
-

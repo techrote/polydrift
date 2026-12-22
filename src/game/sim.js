@@ -1,4 +1,5 @@
-import { DRIFT, tickDriftScore } from './drift.js';
+import { tickDriftScore } from './drift.js';
+import { iceStep } from './ice-kart.js';
 /**
  * The simulation. Sixty ticks a second, and the only thing in the game allowed
  * to change the state.
@@ -116,21 +117,25 @@ export function step(state, mask = 0) {
     return end(state, 'time');
   }
 
-  control(state, player(state), mask);
-  for (let i = 1; i < state.cars.length; i++) think(state, state.cars[i]);
-  for (const car of state.cars) drive(state, car);
-
-  tow(state);
-  contacts(state);
-  record(state);
-  haunt(state);
-  laps(state);
-  order(state);
-  checkpoints(state);
-  if (state.drift) tickDriftScore(state.drift, player(state), state.events, DT, state.finished);
+  if (state.drift) {
+    iceStep(state, player(state), mask, DT);
+    laps(state);
+    tickDriftScore(state.drift, player(state), state.events, DT, player(state).done);
+  } else {
+    control(state, player(state), mask);
+    for (let i = 1; i < state.cars.length; i++) think(state, state.cars[i]);
+    for (const car of state.cars) drive(state, car);
+    tow(state);
+    contacts(state);
+    record(state);
+    haunt(state);
+    laps(state);
+    order(state);
+    checkpoints(state);
+  }
 
   const p = player(state);
-  if (p.done) { if (state.drift) tickDriftScore(state.drift, p, [], 0, true); return end(state, 'finish'); }
+  if (p.done) return end(state, 'finish');
   state.prevMask = mask;
   return state;
 }
@@ -174,8 +179,7 @@ function lights(state, mask) {
  */
 function control(state, p, mask) {
   p.ctl = {
-    handbrake: !!(state.drift && mask & DRIFT),
-    throttle: !!(mask & (BTN.UP | (state.drift ? 0 : BTN.FIRE))),
+    throttle: !!(mask & (BTN.UP | BTN.FIRE)),
     brake: !!(mask & (BTN.DOWN | BTN.SWITCH)),
     steer: ((mask & BTN.RIGHT) ? 1 : 0) - ((mask & BTN.LEFT) ? 1 : 0),
   };
@@ -241,14 +245,7 @@ function drive(state, car) {
   // Weighted by how much of the car is off, so one wheel on the grass is a
   // quarter of the penalty rather than none of it or all of it.
   const hold = (1 - outside) + on * outside;
-  const isDrifter = !!state.drift && car === player(state);
-  if (isDrifter) {
-    const wants = ctl.handbrake && ctl.steer !== 0 && car.speed > 9;
-    car.driftCharge = (car.driftCharge || 0) + ((wants ? 1 : 0) - (car.driftCharge || 0)) * (wants ? .14 : .039);
-    if (wants) car.driftTurn = ctl.steer;
-  }
-  const slip = isDrifter ? car.driftCharge : 0;
-  const grip = (1 - .28 * slip) * GRIP * state.cfg.grip * hold * (car.gripScale || 1) * dished(node)
+  const grip = GRIP * state.cfg.grip * hold * (car.gripScale || 1) * dished(node)
     * (1 - DIRT_BITE * car.dirt);
   // And how much of the engine reaches the ground.
   //
@@ -267,7 +264,6 @@ function drive(state, car) {
   let acc = 0;
   if (ctl.throttle) acc += ACCEL * Math.max(0, 1 - car.speed / Math.max(8, pull));
   if (ctl.brake) acc -= BRAKE * (0.4 + 0.6 * hold);
-  if (slip) acc -= 1.3 * slip + (ctl.handbrake ? 3.4 : 0);
   // The tow: less air in front of you is less drag, and it is the only thing
   // that will drag you past somebody on a straight.
   // Drag, and how much air there is to make it. A fifth less at Mexico City,
@@ -306,8 +302,8 @@ function drive(state, car) {
   const spare = Math.max(0, 1 - need / Math.max(1, grip));
   const bite = Math.min(1, car.speed / STEER_FLOOR) * Math.sqrt(spare) * hold;
   car.wheel += (ctl.steer - car.wheel) * WHEEL_RATE * DT;
-  const want = car.wheel * STEER_SPEED * (bite + .36 * slip * hold);
-  car.vx += (want - car.vx) * STEER_RATE * DT * (1 - .67 * slip);
+  const want = car.wheel * STEER_SPEED * bite;
+  car.vx += (want - car.vx) * STEER_RATE * DT;
   car.x += car.vx * DT;
 
   // The barrier. Always there, and the price is most of your speed - which is
@@ -334,9 +330,8 @@ function drive(state, car) {
   // Which way the car is pointed, for drawing. It follows where the car is
   // actually going rather than where it is asked to go, so a car running wide is
   // visibly pointing at the apex it is not going to make.
-  const turn = ((car.driftTurn || 0) * .48 + car.wheel * .12) * slip;
-  const to = Math.max(-.67, Math.min(.67,
-    car.vx * .028 + car.wheel * .16 - Math.sign(kappa) * Math.min(.3, car.slide * .02) + turn));
+  const to = Math.max(-0.45, Math.min(0.45,
+    car.vx * 0.028 + car.wheel * 0.16 - Math.sign(kappa) * Math.min(0.3, car.slide * 0.02)));
   car.yaw += (to - car.yaw) * 0.25;
   // How the car sits: a little lean on its own springs, and the angle of
   // whatever it is standing on.

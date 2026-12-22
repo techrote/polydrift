@@ -1,4 +1,6 @@
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
+import { basinHalf } from '../game/ice-kart.js';
+import { ocean } from '../game/plasma-ocean.js';
 /**
  * Drawing. Reads the state, never writes to it.
  *
@@ -344,9 +346,10 @@ export class Renderer {
    */
   at(state, car) {
     const a = state.alpha || 0;
-    if (!a) return worldOf(state.route, car.s, car.x);
-    const on = a / TICK_RATE;
-    return worldOf(state.route, car.s + car.speed * on, car.x + car.vx * on);
+    const on=a/TICK_RATE;
+    const p=worldOf(state.route,car.s+(car.along??car.speed)*on,car.x+car.vx*on);
+    if(state.drift)p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
+    return p;
   }
 
   /**
@@ -474,11 +477,11 @@ export class Renderer {
     // sits on the car, so a camera built from the tick judders exactly as much
     // as the car would.
     const on = (state.alpha || 0) / TICK_RATE;
-    const here = p.s + p.speed * on;
+    const here = p.s + (p.along ?? p.speed) * on;
     const side = p.x + p.vx * on;
-    const back = worldOf(route, here - (CAM_BACK + (CAM_BACK_FAST - CAM_BACK) * eased), side * 0.94);
-    const look = worldOf(route, here + CAM_AHEAD, side * 0.5);
-    const high = CAM_HIGH + (CAM_HIGH_FAST - CAM_HIGH) * eased;
+    const back = worldOf(route, here - (state.drift?10.7:CAM_BACK + (CAM_BACK_FAST-CAM_BACK)*eased), side*(state.drift?.89:.94));
+    const look = worldOf(route, here + (state.drift?14.0:CAM_AHEAD), side*(state.drift?.79:.5));
+    const high = state.drift ? 4.2 + .48*ocean(back.x,back.z,(state.tick+(state.alpha||0))/TICK_RATE).y : CAM_HIGH + (CAM_HIGH_FAST-CAM_HIGH)*eased;
     const dx = look.x - back.x;
     const dz = look.z - back.z;
     const flat = Math.hypot(dx, dz) || 1;
@@ -810,6 +813,39 @@ export class Renderer {
    * What still changes is drawn by `live` below. There are three kinds: the cars
    * and their smoke, the props that move or light up, and the surf.
    */
+  keepBasin(route) {
+    const g=this.rt;
+    g.record();
+    const v=(n,x,y=0)=>[n.x+n.nx*x,roadY(n,x)+y,n.z+n.nz*x];
+    for(let i=0;i<route.nodes.length;i++){
+      g.mark();
+      const a=nodeStep(route,i,0),b=nodeStep(route,i,1), aw=basinHalf(a),bw=basinHalf(b);
+      g.ground=4;
+      const slice=20,blend=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t);
+      for(let lane=0;lane<slice;lane++){
+        const f0=lane/slice*2-1,f1=(lane+1)/slice*2-1;
+        const l=v(a,f0*aw),r=v(a,f1*aw),ls=v(b,f0*bw),rs=v(b,f1*bw);
+        for(let z=0;z<3;z++){
+          const u=z/3,w=(z+1)/3;
+          g.quad(...blend(l,ls,u),...blend(r,rs,u),...blend(r,rs,w),...blend(l,ls,w),md(35,50,63));
+        }
+      }
+      g.ground=0;
+      for(const side of [-1,1]){
+        const aa=side*aw,bb=side*bw;
+        // One actual containing wall, not tarmac-edge markers or mid-floor obstacles.
+        g.ground=5;
+        g.quad(...v(a,aa),...v(b,bb),...v(b,bb,.48),...v(a,aa,.48),md(46,34,66));
+        g.ground=0;
+        g.quad(...v(a,aa,-1.6),...v(b,bb,-1.6),...v(b,bb+side*28,-5),
+          ...v(a,aa+side*28,-5),md(30,22,48));
+        g.quad(...v(a,aa+side*28,-5),...v(b,bb+side*28,-5),
+          ...v(b,bb+side*163,-14),...v(a,aa+side*163,-14),md(20,14,39));
+      }
+    }
+    g.mark();
+    this.world=g.keep();
+  }
   keepWorld(state, theme) {
     const rt = this.rt;
     const route = state.route;
@@ -822,9 +858,11 @@ export class Renderer {
      * every time one started. It would also rebuild it on every click in the
      * menu, because the car driving round behind the menu is a race too.
      */
-    if (this.world && this.worldOf === route.key) return;
+    const worldKey=route.key+(state.drift?'/ice-basin':'');
+    if (this.world && this.worldOf===worldKey) return;
     rt.forget(this.world);
-    this.worldOf = route.key;
+    this.worldOf=worldKey;
+    if(state.drift){this.keepBasin(route);return;}
     const started = performance.now();
     rt.record();
 
@@ -1309,7 +1347,7 @@ export class Renderer {
       ? [[marks[from], marks[to] - marks[from]]]
       : [[marks[from], marks[n] - marks[from]], [marks[0], marks[to]]];
     rt.show(this.world, ranges);
-    this.live(state, theme, p);
+    if (!state.drift) this.live(state, theme, p);
   }
 
   /**
@@ -1686,7 +1724,7 @@ export class Renderer {
      * for, and the colour says what it is.
      */
     this.rt.stipple = Math.abs(away) < 70 ? 1 : 0;
-    const pitch = -Math.atan(at.slope);
+    const pitch = -Math.atan(at.slope)+(car.icePitch??0);
     drawRacer(this.rt, car, at.x, at.y, at.z, at.a, tint, this.lightAt, pitch);
     this.rt.stipple = 0;
   }
@@ -1726,7 +1764,7 @@ export class Renderer {
       drawRacer(rt, car, at.x, at.y, at.z, yaw, tint, this.lightAt, pitch);
       // Smoke when the tyres have given up, dust when they are on the grass.
       const rough = Math.abs(car.x) > at.node.half + RUMBLE;
-      if ((car.slide > 2 || rough) && car.speed > 8) {
+      if (car.jet>0 || ((car.slide > 2 || (rough&&!state.drift)) && car.speed>8)) {
         if (rt.worldSky) plasmaWake(rt,state,car,at,yaw);
         else drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
       }

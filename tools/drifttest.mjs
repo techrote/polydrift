@@ -1,27 +1,60 @@
 import assert from 'node:assert/strict';
 import { DRIFT, freshDrift, tickDriftScore } from '../src/game/drift.js';
 import { makeRace, step } from '../src/game/sim.js';
-import { player } from '../src/game/state.js';
+import { player,worldOf } from '../src/game/state.js';
 import { BTN } from '../src/constants.js';
-const scenario=()=>{
- const g=makeRace({route:'pass',mode:'qual',seed:225});
- g.drift=freshDrift();g.lights=0;g.clock=180;g.laps=1;
- return g;
-};
-const ordinary=scenario(),drifter=scenario();
-for(let i=0;i<105;i++)for(const s of [ordinary,drifter])step(s,BTN.UP);
-for(let i=0;i<22;i++){ step(ordinary,BTN.UP|BTN.RIGHT);step(drifter,BTN.UP|BTN.RIGHT|DRIFT); }
-assert.ok(player(drifter).driftCharge>.85);
-assert.ok(player(drifter).yaw-player(ordinary).yaw>.15,'handbrake changes rotation, not just scoring');
-assert.ok(player(drifter).speed<player(ordinary).speed,'initiating costs speed');
-assert.ok(drifter.drift.chain>0,'real simulated slip builds a chain');
-for(let i=0;i<130;i++)step(drifter,i<14?BTN.LEFT|BTN.DOWN:BTN.DOWN);
-assert.ok(drifter.drift.banked>0,JSON.stringify(drifter.drift));
-const d=freshDrift();
-const c={vx:-2,yaw:.37,speed:22,outside:0,spinT:0};
+import { NITRO,basinHalf } from '../src/game/ice-kart.js';
+import { ocean } from '../src/game/plasma-ocean.js';
+function scenario() {
+ const s=makeRace({route:'pass',mode:'qual',seed:9});
+ s.drift=freshDrift();s.lights=0;s.clock=180;s.laps=1;
+ const c=player(s);c.s=0;c.lap=0;c.x=0;return s;
+}
+function steerCase(turn,hand) {
+ const s=scenario(),c=player(s);
+ for(let i=0;i<130;i++)step(s,BTN.UP);
+ const entry=c.speed;
+ let peak=0,fittedSteering=0;
+ for(let i=0;i<19;i++){
+  step(s,BTN.UP|turn|(hand?DRIFT:0));
+  peak=Math.max(peak,s.drift.angle);fittedSteering=Math.max(fittedSteering,Math.abs(c.ice.omega));
+ }
+ let catchTime=null;
+ for(let i=0;i<100;i++){
+  const counter=turn===BTN.RIGHT?BTN.LEFT:BTN.RIGHT;
+  step(s,(i<19?counter:0)|(i<50?BTN.UP:0));
+  peak=Math.max(peak,s.drift.angle);
+  if(s.drift.angle<5&&catchTime===null)catchTime=(i+1)/60;
+ }
+ assert.ok(Math.abs(c.x)<basinHalf(worldOf(s.route,c.s,c.x).node));
+ return {entry,peak,catchTime,fittedSteering,points:s.drift.banked,x:c.x};
+}
+const left=steerCase(BTN.LEFT,true),right=steerCase(BTN.RIGHT,true),normal=steerCase(BTN.RIGHT,false);
+for(const arm of [left,right]){
+ assert.ok(arm.peak>15&&arm.peak<36);
+ assert.ok(arm.catchTime>0&&arm.catchTime<.65);
+ assert.ok(arm.points>20);
+}
+assert.ok(right.peak>normal.peak+10);
+let plain=scenario(),charged=scenario();
+for(const s of [plain,charged])for(let i=0;i<98;i++)step(s,BTN.UP);
+const start=player(charged).ice.charge;
+step(plain,BTN.UP);
+step(charged,BTN.UP|NITRO);
+const first=player(charged);
+assert.ok(first.jet>0&&first.ice.charge<start);
+assert.ok(first.speed>player(plain).speed+.30);
+for(let i=0;i<57;i++){step(plain,BTN.UP);step(charged,BTN.UP|NITRO);}
+assert.ok(player(charged).speed>player(plain).speed+4);
+assert.ok(first.jet===0&&first.ice.charge>.65, 'holding X does not auto-fire');
+const wall=scenario(),outside=player(wall);outside.x=basinHalf(worldOf(wall.route,0,0).node)-1.0;
+for(let i=0;i<45;i++)step(wall,BTN.UP|BTN.RIGHT|DRIFT);
+assert.ok(Math.abs(outside.x)<=basinHalf(worldOf(wall.route,outside.s,outside.x).node)+.01);
+assert.notEqual(ocean(10,13,0).y,ocean(10,13,2).y);
+const d=freshDrift(),c={vx:-2,yaw:.37,speed:22,outside:0,spinT:0};
 for(let i=0;i<40;i++)tickDriftScore(d,c,[],1/60);
 assert.ok(d.chain>45);
 tickDriftScore(d,c,[{t:'wall',mine:true}],1/60);
 assert.equal(d.chain,0);assert.equal(d.banked,0);assert.equal(d.callout,'CHAIN LOST');
-console.log('Drift game: real initiation, speed cost, clean recovery banking and impact invalidation passed.');
-
+console.log(JSON.stringify({left,right,normal,jetDelta:player(charged).speed-player(plain).speed},null,2));
+console.log('Ice handling, clean banking, directional jet, held-key lockout, and wall test passed.');

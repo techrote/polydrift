@@ -505,3 +505,5 @@ details .keys { margin-top: 0; }
 #driftHud[hidden],#btnDrift[hidden]{display:none}
 #btnDrift{background:#245b61;color:#e2fff6;border-color:#7bd4c8;touch-action:none}
 .driftHelp{color:#a9e6d9}
+
+#btnJet[hidden]{display:none} #btnJet{background:#75493d;color:#fff0cb;border-color:#e6a65f;touch-action:none;min-width:44px;min-height:44px}

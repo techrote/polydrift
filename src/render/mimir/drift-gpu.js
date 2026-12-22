@@ -1,9 +1,10 @@
 
 import { viewProjection } from '../gl.js';
+import { OCEAN_WGSL } from '../../game/plasma-ocean.js';
 import { MIMIR_ATMOSPHERE_VIEW, MIMIR_ATMOSPHERE, MIMIR_SHOW } from './mimir-source.js';
 
 const STRIDE = 44;
-const mesh = MIMIR_ATMOSPHERE_VIEW + /* wgsl */`
+const mesh = MIMIR_ATMOSPHERE_VIEW + OCEAN_WGSL + /* wgsl */`
 @group(0) @binding(0) var<uniform> o:OpticalView;
 struct FFTCell {a:vec4f,b:vec4f};
 @group(0) @binding(1) var<storage,read> waveFFT:array<FFTCell>;
@@ -25,6 +26,12 @@ fn panelHeight(p:vec2f,t:f32)->f32 {
  @location(2) color:vec4f,@location(3) panel:vec4f)->LaneV {
  var q=p;
  var normal=n;
+ let mat=round(color.a*255.);
+ if(mat==239.||mat==238.){
+   let ocean=plasmaOcean(p.xz,o.eye.w);
+   q.y+=ocean.x;
+   if(mat==239.){normal=normalize(vec3f(-ocean.y,1.,-ocean.z)+vec3f(n.x,0.,n.z)*.5);}
+ }
  if(panel.w>0.){
    let k=panel.w*o.motion.x;
    let t=o.eye.w*2.4;
@@ -80,6 +87,20 @@ fn shade(p:LaneV,side:bool)->Surface {
  else if(mat==249.){base=raw*2.1;}
  else if(mat==248.){base=raw*1.14;}
  else if(mat==245.||mat==225.){base=raw*.71+vec3f(.009,.028,.052);}
+ else if(mat==239.){
+   let x=p.world.xz;
+   let w=plasmaOcean(x,t);
+   let vein=abs(sin(x.x*.29+x.y*.22+t*.55+2.7*w.x)*sin(x.x*.13-x.y*.37-t*.25+1.4*w.x));
+   let tracer=pow(1.-vein,6.);
+   let seam=.5+.5*sin(x.x*.10+x.y*.095+w.x*3.0-t*.36);
+   let rain=.5+.5*sin(x.x*.76-x.y*.22+w.x*2.7);
+   let sky=clamp(reflect(-ray,n).y,0.,1.);
+   let pool=pow(1.-max(0.,dot(n,ray)),3.);
+   let current=mix(vec3f(.013,.31,.53),vec3f(.52,.025,.29),seam);
+   base=vec3f(.023,.022,.054)+current*(.16+tracer*(.42+.20*rain))
+       +mix(vec3f(.10,.022,.21),vec3f(.10,.21,.40),sky)*pool*.8;
+   base+=vec3f(.10,.25,.36)*max(0.,w.x-.296)*1.2;
+ }
  else if(mat==240.){
    let m=.5+.5*sin(p.world.x*.24+p.world.z*.14+t*.19);
    let r=.5+.5*sin(p.world.x*.57-p.world.z*.68+sin(p.world.z*.16));
@@ -255,7 +276,7 @@ export class DriftGPU {
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     const inv=1/(Math.hypot(nx,ny,nz)||1);
     const a=this.emissive===2?249:this.emissive===3?248:this.stipple?150:
-      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===1?240:255;
+      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===4?239:this.ground===5?238:this.ground===1?240:255;
     const put=(i,j)=>{
       const k=b.count++, base=k*11, color=k*STRIDE+24;
       const u=i/subdivision,v=j/subdivision;

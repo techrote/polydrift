@@ -1,6 +1,7 @@
 
 import { worldOf } from '../../game/state.js';
 import { md } from '../colour.js';
+import { basinHalf } from '../../game/ice-kart.js';
 const CYAN=md(32,240,251), MULBERRY=md(245,44,180), LAVENDER=md(153,92,255),
   ACID=md(185,233,90), WHITE=md(174,249,255), BASALT=md(24,19,42), STRUT=md(41,27,64);
 function prism(g,a,w,h,d,c){
@@ -32,7 +33,7 @@ export function electroZone(g,state,car){
   const route=state.route,t=(state.tick+(state.alpha||0))/60, origin=car.s;
   // Guide rails stay on the shoulders. The road centre is deliberately dark.
   g.emissive=2;
-  for(let i=-1;i<34;i++){
+  for(let i=-1;!state.drift&&i<34;i++){
     const s=(Math.floor(origin/8)+i)*8;
     const half=worldOf(route,s,0).node.half;
     for(const side of [-1,1]){
@@ -48,7 +49,7 @@ export function electroZone(g,state,car){
   // use track coordinates, and are naturally occluded by mesh depth, never HUD overlays.
   const cell=Math.floor(origin/82);
   for(let j=-1;j<6;j++){
-    const id=cell+j,s=id*82+47,span=worldOf(route,s,0).node.half+16;
+    const id=cell+j,s=id*82+47,node=worldOf(route,s,0).node,span=state.drift?basinHalf(node)+7:node.half+16;
     for(const side of [-1,1]){
       const foot=worldOf(route,s,side*span);
       const tower=7+4*Math.sin(id*2.4+side);
@@ -82,11 +83,11 @@ export function electroZone(g,state,car){
 }
 export function plasmaWake(g,state,car,pose,yaw){
   const charge=Math.max(car.driftCharge||0, Math.min(.4,car.slide*.052));
-  if(!g.waves||charge<.07||car.speed<9)return;
+  if((!g.waves||charge<.07||car.speed<9)&&!car.jet)return;
   const t=(state.tick+(state.alpha||0))/60,n=16;
   const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   const point=(u,side)=>{
-    const span=(2+Math.min(17,car.speed*.24))*u;
+    const span=(2+Math.min(17,car.speed*.24)+(car.jet||0)*9)*u;
     const twist=side*(.68+.72*u)+Math.sin(u*9.7-t*6.7+side)*(.28+.8*u)
        -car.vx*.045*u*u;
     return {x:pose.x-fx*(2.3+span)+rx*twist,z:pose.z-fz*(2.3+span)+rz*twist,
@@ -99,7 +100,7 @@ export function plasmaWake(g,state,car,pose,yaw){
       g.stipple=2;g.emissive=3;
       ribbon(g,a,b,.22+f*.38,.25+f*.40,side<0?CYAN:MULBERRY,0);
       g.emissive=2;
-      ribbon(g,a,b,.025+f*.08,.018+f*.081,side<0?WHITE:LAVENDER,0);
+      ribbon(g,a,b,.025+f*.08+(car.jet||0)*.09,.018+f*.081,car.jet?md(255,226,125):side<0?WHITE:LAVENDER,0);
       g.stipple=0;g.emissive=0;a=b;
     }
   }
