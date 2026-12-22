@@ -1,4 +1,5 @@
-// Mimir WebGPU 25f53d3: donor atmosphere and HDR display, unchanged.
+// Mimir sky and HDR display with an independent alternate sky.
+import {EVENT_HORIZON_WGSL} from './event-horizon.js';
 const MIMIR_ATMOSPHERE_VIEW = `
 struct OpticalView {
   vp:mat4x4f, eye:vec4f, right:vec4f, up:vec4f, forward:vec4f, output:vec4f,
@@ -10,7 +11,7 @@ fn viewRay(uv:vec2f,o:OpticalView)->vec3f{
  return normalize(o.forward.xyz+ndc.x*o.right.xyz*o.right.w*o.up.w+ndc.y*o.up.xyz*o.up.w);
 }
 `;
-const MIMIR_ATMOSPHERE = MIMIR_ATMOSPHERE_VIEW + `
+const MIMIR_ATMOSPHERE = MIMIR_ATMOSPHERE_VIEW + EVENT_HORIZON_WGSL + `
 @group(0) @binding(0) var<uniform> o:OpticalView;
 struct SkyV { @builtin(position) clip:vec4f, @location(0) uv:vec2f };
 @vertex fn skyVertex(@builtin(vertex_index) i:u32)->SkyV {
@@ -44,6 +45,7 @@ fn n(p:vec3f)->f32 {
  let cloud=bands*edgeFold*(.17+1.02*f)*o.weather.y*(.42+.66*o.weather.z);
  let detail=o.veil.rgb*cloud+o.keyColor.rgb*pow(max(0.,cloud*.95),2.7)*.43;
  let nebula=diffuse+detail+o.keyColor.rgb*.041*pow(light,8.);
+ if(o.fieldA.w>.5){return vec4f(eventHorizon(r,normalize(o.fieldA.xyz),nebula,t*9.),0.);}
  return vec4f(nebula,0.);
 }
 `;

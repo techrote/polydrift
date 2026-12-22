@@ -45,6 +45,28 @@ if (graphics) gpuStatus.textContent = 'WebGPU / XenoField depth, clouds and plas
 else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textContent = 'WebGL fallback · requested in URL';
 const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
 const driftHUD = document.getElementById('driftHud');
+const skyBackdrop=document.getElementById('skyBackdrop');
+const skyURL=new URLSearchParams(location.search).get('sky');
+if(graphics){
+  let saved;
+  try{saved=localStorage.getItem('polydrift.sky.v1');}catch{}
+  const setSky=(choice, persist=false)=>{
+    const next=choice==='event-horizon'?'event-horizon':'plasma';
+    if(next==='event-horizon' && next!==graphics.backdrop)graphics.skyAxis=null;
+    graphics.backdrop=next;
+    skyBackdrop.value=graphics.backdrop;
+    if(persist)try{localStorage.setItem('polydrift.sky.v1',graphics.backdrop);}catch{}
+  };
+  setSky(skyURL??saved);
+  skyBackdrop.addEventListener('change',()=>setSky(skyBackdrop.value,true));
+  window.addEventListener('keydown',e=>{
+    if(e.code==='KeyB'&&!e.repeat&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)){
+      setSky(graphics.backdrop==='event-horizon'?'plasma':'event-horizon',true);
+    }
+  });
+}else{
+  skyBackdrop.disabled=true;skyBackdrop.title='Event Horizon requires WebGPU';
+}
 const handKeys = new Set();
 let touchHand=false, jetQueued=false;
 window.addEventListener('blur', () => { handKeys.clear(); touchHand=false;jetQueued=false; });
@@ -286,6 +308,7 @@ function startRun() {
   game.acc = 0;
   game.demo = null;
   renderer.reset();
+  if(graphics)graphics.skyAxis=null;
   menu.classList.add('hidden');
   overBox.classList.add('hidden');
   hiscoreBox.classList.add('hidden');
@@ -329,6 +352,7 @@ function toMenu() {
   menu.classList.remove('hidden');
   pauseBox.classList.add('hidden');
   renderer.reset();
+  if(graphics)graphics.skyAxis=null;
   game.demo = attract();
 }
 
@@ -865,6 +889,7 @@ requestAnimationFrame(pickerFrame);
     game.acc = 0;
     game.demo = null;
     renderer.reset();
+  if(graphics)graphics.skyAxis=null;
     menu.classList.add('hidden');
 
     const ticks = Math.min(60 * 60 * 10, Number(q.get('ticks')) || 0);

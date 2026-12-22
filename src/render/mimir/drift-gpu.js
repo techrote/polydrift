@@ -101,6 +101,14 @@ fn shade(p:LaneV,side:bool)->Surface {
        +mix(vec3f(.10,.022,.21),vec3f(.10,.21,.40),sky)*pool*.8;
    base+=vec3f(.10,.25,.36)*max(0.,w.x-.296)*1.2;
  }
+ else if(mat==241.){
+   let facet=.47+.54*max(0.,dot(n,normalize(vec3f(-.42,.55,.72))));
+   let lip=pow(1.-abs(dot(n,ray)),3.);
+   let fractures=.7+.3*sin(p.world.y*3.7+sin(p.world.x*.25)+sin(p.world.z*.29));
+   let ember=max(0.,p.c.r-p.c.b-.045);
+   base=(vec3f(.024,.018,.032)+raw*2.0)*facet*fractures
+      +vec3f(.095,.035,.13)*lip+vec3f(.66,.14,.058)*ember;
+ }
  else if(mat==240.){
    let m=.5+.5*sin(p.world.x*.24+p.world.z*.14+t*.19);
    let r=.5+.5*sin(p.world.x*.57-p.world.z*.68+sin(p.world.z*.16));
@@ -152,7 +160,7 @@ export class DriftGPU {
   constructor(canvas){
     this.canvas=canvas;this.cam={};this.camera={orbit:22};this.uniforms=new Float32Array(176);
     this.solid=sink();this.clear=sink(4096);this.focal=350;this.w=1;this.h=1;
-    this.worldSky=true;this.waves=true;this.atmosphereEnabled=true;this.sampleCount=1;
+    this.worldSky=true;this.waves=true;this.atmosphereEnabled=true;this.sampleCount=1;this.backdrop="plasma";
     this.warnings=new Set();this.owned=new Map();this.pending=new Set();this.frames=0;
     this.frameJitter=[0,0];this.presentGroups=new WeakMap();
   }
@@ -276,7 +284,7 @@ export class DriftGPU {
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     const inv=1/(Math.hypot(nx,ny,nz)||1);
     const a=this.emissive===2?249:this.emissive===3?248:this.stipple?150:
-      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===4?239:this.ground===5?238:this.ground===1?240:255;
+      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===4?239:this.ground===5?238:this.ground===1?240:this.ground===6?241:255;
     const put=(i,j)=>{
       const k=b.count++, base=k*11, color=k*STRIDE+24;
       const u=i/subdivision,v=j/subdivision;
@@ -309,7 +317,7 @@ export class DriftGPU {
     if(this.solid.count){pass.setVertexBuffer(0,this.solidGPU);pass.draw(this.solid.count);if(!aux)this.tris+=this.solid.count/3;}
   }
   settings(){
-    const on=this.atmosphereEnabled, c=this.cam;
+    const on=this.atmosphereEnabled, c=this.cam, horizon=this.backdrop==="event-horizon";
     return {...globalThis.XenoField.DEFAULTS,...this.look?.s,sceneMode:'field',msaa:'1',ssaaArea:'1',aaResolve:'bilinear',kineticDebug:'final',
       temporalEnabled:false,temporalSamples:'off',feedbackEnabled:on,feedbackMask:'positive-bloom',
       feedbackAmount:.18,feedbackPersistence:.89,feedbackDecay:.91,feedbackDepthReject:true,feedbackZoom:1.004,
@@ -319,7 +327,7 @@ export class DriftGPU {
       darkEnabled:on,positiveEnabled:on,positiveMask:'full',positiveThreshold:.41,
       positiveAmount:.69,bloomResolution:'3',drawDistance:6000,volumeEnabled:on,volumeTemporal:false,
       volumeSpace:'world-box',volumeSource:'ridge',volumeSourceB:'billow',volumeSourceMix:.64,volumeOffsetX:c.x,
-      volumeOffsetY:c.y+16,volumeOffsetZ:c.z,volumeSize:235,volumeRange:195,volumeOpacity:.85,
+      volumeOffsetY:c.y+16,volumeOffsetZ:c.z,volumeSize:235,volumeRange:195,volumeOpacity:horizon?.62:.85,
       volumeDepthClip:true,volumeDepthSoftness:3.2,volumeScale:5.8,volumeDensity:.34,volumeAmount:.67,
       volumeBlend:'screen',volumeColor:'7439B8',volumeLightColor:'40E0E9',volumeEmission:.62,
       volumeResolution:'24',volumeRenderScale:'4',volumeSteps:'12',volumeLightFPS:6,volumeDensityFPS:8,
@@ -328,7 +336,7 @@ export class DriftGPU {
       procCloudCacheSmooth:.36,procCloudRenderScale:4,procCloudRaySteps:22,procCloudLightSteps:2,
       procCloudDensity:.65,procCloudCoverage:.67,procCloudScale:6.1,procCloudDetail:.49,procCloudAltitude:.50,
       procCloudWindSpeed:.13,procCloudSunIntensity:1.20,procCloudDepthClip:true,procCloudDepthSoftness:9,
-      procCloudOpacity:.9};
+      procCloudOpacity:horizon?.47:.9};
   }
   blit(){
     if(!this.cam.cy&&!this.cam.sy)return;
@@ -345,6 +353,13 @@ export class DriftGPU {
       .019,.014,.057,1,.65,.19,.72,1,...sun,1,
       .059,.11,.235,13.5,.079,1.19,1.31,0,
       1/Math.max(79, (this.fogFar??1100)*.078), this.atmosphereEnabled ? .90 : .34,0,0],16);
+    if(this.skyRouteKey!==this.skyAnchoredFor || !this.skyAxis){
+      const f=unpack(3), h=Math.hypot(f[0],f[2])||1;
+      const offset=.32;
+      this.skyAxis=[f[0]/h+f[2]*offset/h,Math.max(-.03,Math.min(.22,f[1]+.21)),f[2]/h-f[0]*offset/h];
+      this.skyAnchoredFor=this.skyRouteKey;
+    }
+    o.set([...this.skyAxis,Number(this.backdrop==="event-horizon")],68);
     d.queue.writeBuffer(this.cameraBuffer,0,o);
     this.uploadBuffer('solidGPU',this.solid);this.uploadBuffer('clearGPU',this.clear);
     const s=this.settings(),now=performance.now();

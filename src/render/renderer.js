@@ -1,4 +1,5 @@
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
+import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
 import { ocean } from '../game/plasma-ocean.js';
 /**
@@ -396,6 +397,7 @@ export class Renderer {
     const cam = this.follow(state, p);
     this.surf += 0.05;
     rt.sceneTime = (state.tick + (state.alpha || 0)) / TICK_RATE;
+    rt.skyRouteKey=state.route.key;
 
     // The time of day, worked out once and then applied to every colour that
     // goes into the world. The head-up display does not get it: a dashboard is
@@ -837,11 +839,12 @@ export class Renderer {
         g.ground=5;
         g.quad(...v(a,aa),...v(b,bb),...v(b,bb,.48),...v(a,aa,.48),md(46,34,66));
         g.ground=0;
-        g.quad(...v(a,aa,-1.6),...v(b,bb,-1.6),...v(b,bb+side*28,-5),
-          ...v(a,aa+side*28,-5),md(30,22,48));
         g.quad(...v(a,aa+side*28,-5),...v(b,bb+side*28,-5),
           ...v(b,bb+side*163,-14),...v(a,aa+side*163,-14),md(20,14,39));
       }
+      g.ground=6;
+      emitBasaltShore(g,a,b,aw,bw,i,v,md);
+      g.ground=0;
     }
     g.mark();
     this.world=g.keep();
