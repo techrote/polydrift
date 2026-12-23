@@ -40,6 +40,14 @@ export function basinHalf(node,route){
   return clamp(.70/Math.max(.023,bend),13,29)*(1+(scale-1)*.82);
 }
 
+export function runoffGrip(route,s,x){
+  if(route.basinScale)return 1;
+  const {i,t}=nodeAt(route,s),a=route.nodes[i],b=route.nodes[(i+1)%route.nodes.length];
+  const x0=a.half,x1=b.half;
+  const u=clamp((Math.abs(x)-(x0+(x1-x0)*t)-.35)/2.05,0,1);
+  return 1+.10*u*u*(3-2*u);
+}
+
 export function iceStep(state,car,mask,dt){
   const road=worldOf(state.route,car.s,car.x);
   const rc=courseTune(state);
@@ -92,7 +100,7 @@ export function iceStep(state,car,mask,dt){
   // Finite tyre impulse leaves a full, readable sideways slide at large slip.
   const slopeGrip=1-.12*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
   const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip;
-  lateral*=Math.exp(-sidewaysRate*dt*(rc?.grip??1));
+  lateral*=Math.exp(-sidewaysRate*dt*(rc?.grip??1)*runoffGrip(state.route,car.s,car.x));
   k.vx=fx*forward+rx*lateral;
   k.vz=fz*forward+rz*lateral;
   const nextV=Math.hypot(k.vx,k.vz), limit=rc?capRcSpeed(rc,lit,v,dt):lit?maxJet:Math.max(maxBase,v-(10+.09*v)*dt);

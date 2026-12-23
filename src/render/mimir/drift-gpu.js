@@ -34,7 +34,7 @@ fn panelHeight(p:vec2f,t:f32)->f32 {
    if(mat==239.){normal=normalize(vec3f(-ocean.y,1.,-ocean.z)+vec3f(n.x,0.,n.z)*.5);}
  }
  if(panel.w>0.){
-   let k=panel.w*o.motion.x;
+   let k=panel.w*o.motion.y;
    let t=o.eye.w*2.4;
    let x=panel.xy*2.45;
    let d=.036;
@@ -60,6 +60,7 @@ fn shade(p:LaneV,side:bool)->Surface {
  let dist=length(o.eye.xyz-p.world);
  let diffuse=.61+.39*max(0.,dot(n,sun));
  let body=p.panel.w>0.;
+ let cleanCar=mat==246.;
  let coat=pow(max(0.,dot(n,normalize(ray+sun))),24.);
  let rim=pow(1.-max(0.,dot(n,ray)),3.);
  let local=p.panel.xy;
@@ -83,8 +84,9 @@ fn shade(p:LaneV,side:bool)->Surface {
  if(body){
    let dark=vec3f(.017,.010,.047)+raw*.26;
    base=dark*(.88+.23*interference)+plasma*((rim*.38+coat*.31)*(.65+p.panel.w)
-      +o.motion.x*(channel*.87*pulse + .11*interference + .14*p.panel.w));
+      +o.motion.y*(channel*.87*pulse + .11*interference + .14*p.panel.w));
  }
+ else if(cleanCar){base=raw*(.74+.24*max(0.,dot(n,sun)))+vec3f(.006+coat*.025);}
  else if(mat==249.){base=raw*2.1;}
  else if(mat==248.){base=raw*1.14;}
  else if(mat==245.||mat==225.){base=raw*.71+vec3f(.009,.028,.052);}
@@ -138,7 +140,7 @@ fn shade(p:LaneV,side:bool)->Surface {
  let haze=mix(o.veil.xyz,vec3f(.087,.028,.126),billow*.78);
  let col=mix(base,haze,fog);
  let alpha=select(select(1.,.18,mat==150.),select(.45,.21,mat==248.),mat>=248.&&mat<=249.&&p.panel.w<0.);
- return Surface(vec4f(col,alpha),vec4f(fog,select(0.,1.,body),select(.0,coat+rim*.3+channel,body),1.));
+ return Surface(vec4f(col,alpha),vec4f(fog,select(select(0.,.5,cleanCar),1.,body),select(.0,coat+rim*.3+channel,body),1.));
 }
 @fragment fn solid(p:LaneV,@builtin(front_facing) front:bool)->Surface{return shade(p,front);}
 @fragment fn transparent(p:LaneV,@builtin(front_facing) front:bool)->@location(0) vec4f{return shade(p,front).hdr;}
@@ -278,7 +280,9 @@ export class DriftGPU {
   begin(){this.tris=0;this.solid.count=this.clear.count=0;}
   disc(){} // The Mimir directional sky owns the sun glow.
   light({sun,ambient,fogColour,fogFar}){Object.assign(this,{sun,ambient,fogColour,fogFar});}
-  beginCar(x,y,z,yaw,load){this.body={x,y,z,yaw,cy:Math.cos(yaw),sy:Math.sin(yaw),load};}
+  beginVehicle(){this.vehicle=true;}
+  endVehicle(){this.vehicle=false;}
+  beginCar(x,y,z,yaw,load){if(this.visual.carEffects)this.body={x,y,z,yaw,cy:Math.cos(yaw),sy:Math.sin(yaw),load};}
   endCar(){this.body=null;}
   record(){this.kept=sink(65536);this.kept.marks=[];this.recording=true;}
   mark(){this.kept.marks.push(this.kept.count);}
@@ -303,7 +307,7 @@ export class DriftGPU {
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     const inv=1/(Math.hypot(nx,ny,nz)||1);
     const a=this.emissive===2?249:this.emissive===3?248:this.stipple?150:
-      this.emissive?245:this.nightlight?225:this.glass?220:this.ground===4?239:this.ground===5?238:this.ground===1?240:this.ground===6?241:255;
+      this.vehicle&&!this.visual.carEffects?246:this.emissive?245:this.nightlight?225:this.glass?220:this.ground===4?239:this.ground===5?238:this.ground===1?240:this.ground===6?241:255;
     const put=(i,j)=>{
       const k=b.count++, base=k*11, color=k*STRIDE+24;
       const u=i/subdivision,v=j/subdivision;
@@ -388,7 +392,7 @@ export class DriftGPU {
     const ambient=theme?theme.base.map(x=>.018+x*.6):[.019,.014,.057];
     const accent=theme?theme.band.map(x=>.035+x*.46):[.059,.11,.235];
     o.set([c.x,c.y,c.z,t,...unpack(0),aspect,...unpack(1),tan,...unpack(3),1,this.width,this.height,0,0,
-      this.dim??1,0,0,1,Number(this.waves),0,0,0,
+      this.dim??1,0,0,1,Number(this.waves),Number(v.carEffects),0,0,
       ...ambient,1,.65,.19,.72,1,...sun,1,
       ...accent,13.5,.079,1.19,1.31,0,
       1/(Math.max(79,(this.fogFar??1100)*.078)*v.fogReach), v.fog?v.fogAmount*(this.atmosphereEnabled?1:.38):0,0,0],16);
@@ -428,7 +432,8 @@ export class DriftGPU {
     let bindings=this.presentGroups.get(out);
     if(!bindings){
       bindings=d.createBindGroup({layout:this.display.getBindGroupLayout(0),entries:[
-        {binding:0,resource:out.createView()},{binding:1,resource:this.sampler},{binding:2,resource:{buffer:this.grade}}]});
+        {binding:0,resource:out.createView()},{binding:1,resource:this.sampler},{binding:2,resource:{buffer:this.grade}},
+        {binding:3,resource:this.hdr.createView()},{binding:4,resource:this.chamberLayers.createView()}]});
       this.presentGroups.set(out,bindings);
     }
     p=PP.beginPass(e,'render',{label:'Mimir filmic present',colorAttachments:[att(this.context.getCurrentTexture())]});

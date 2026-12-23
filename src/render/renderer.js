@@ -45,6 +45,7 @@ import {
   progress, racing, worldOf,
 } from '../game/state.js';
 import { drawProp, drawRacer, drawShadow, drawSmoke } from './models.js';
+import { RALLY_BODIES } from './rally-bodies.js';
 import { C, lit, SUN_BEARING, TEAM_COLOURS, THEMES, TIMES } from './palette.js';
 import { md, mix, shade } from './colour.js';
 import { Batch } from './gl.js';
@@ -495,15 +496,33 @@ export class Renderer {
     const high = rc?.cameraHeight??(state.drift ? 4.2 : CAM_HIGH + (CAM_HIGH_FAST-CAM_HIGH)*eased);
     const backSpine=state.drift?worldOf(route,here-followBack,0):back;
     const lookSpine=state.drift?worldOf(route,here+lookAhead,0):look;
+    // Keep the camera on its steady grade; add only positive static terrain
+    // clearance on uphill runoff, never tyre bob, bank or ocean displacement.
+    let runoffLift=0, cameraGround=backSpine.y, runoffBlend=0, carBearing=0;
+    if(state.drift&&!route.basinScale&&Math.abs(side)>back.node.half){
+      const at=worldOf(route,here,side);
+      const amount=Math.abs(side)-at.node.half;
+      const u=Math.max(0,Math.min(1,amount/1.5));
+      runoffBlend=u*u*(3-2*u);
+      carBearing=Math.atan2(at.x-back.x,at.z-back.z);
+      const carFloor=carSurfaceY(route,here,side);
+      const cameraFloor=carSurfaceY(route,here-followBack,side*.89);
+      const clear=Math.max(0, cameraFloor+.28-backSpine.y-high, carFloor+.60-backSpine.y-high);
+      runoffLift=clear*runoffBlend;
+      cameraGround+=runoffLift;
+    }
     const dx = look.x - back.x;
     const dz = look.z - back.z;
     const flat = Math.hypot(dx, dz) || 1;
+    const trackHeading=Math.atan2(dx,dz), offset=carBearing-trackHeading;
+    const error=Math.atan2(Math.sin(offset),Math.cos(offset));
+    const pan=runoffBlend*Math.sign(error)*Math.max(0,Math.abs(error)-.30);
     const want = {
       x: back.x,
-      y: backSpine.y + high,
+      y: cameraGround + high,
       z: back.z,
-      yaw: Math.atan2(dx, dz),
-      pitch: Math.atan2(backSpine.y + high - (lookSpine.y + 1.1),
+      yaw: trackHeading+pan,
+      pitch: Math.atan2(cameraGround + high - (lookSpine.y + 1.1 + runoffLift),
         state.drift?Math.hypot(lookSpine.x-backSpine.x,lookSpine.z-backSpine.z)||1:flat)+(rc?.cameraPitch??0)*Math.PI/180,
       // Rolled with the road, but not all the way with it. A camera bolted to
       // the car would roll the full eighteen degrees through Tarzan and you
@@ -550,7 +569,7 @@ export class Renderer {
     // suspension, ocean displacement, body roll or banking in this channel.
     const anchor=worldOf(route,here,side);
     const spine=state.drift?worldOf(route,here,0):anchor;
-    const view=projectedSide(cam,{x:anchor.x,y:spine.y+.8,z:anchor.z},this.rt.focal,this.rt.w);
+    const view=projectedSide(cam,{x:anchor.x,y:spine.y+.8+runoffLift,z:anchor.z},this.rt.focal,this.rt.w);
     const half=state.drift&&route.basinScale?basinHalf(anchor.node,route):anchor.node.half;
     const target=edgeCameraTarget(side,half,view);
     const tick=state.tick+(state.alpha||0);
@@ -1791,8 +1810,14 @@ export class Renderer {
        * the difference between a car on the road and a car hovering over it.
        */
       const bodyScale=courseTune(state)?.bodyScale??1;
-      if (!rt.shadow) drawShadow(rt, at.x, at.y, at.z, yaw, 1.15*bodyScale, 2.5*bodyScale, tint, pitch);
-      drawRacer(rt, car, at.x, at.y, at.z, yaw, tint, this.lightAt, pitch, bodyScale);
+      const shell=car===p?state.playerShell:undefined,delta=(state.alpha||0)/TICK_RATE;
+      const pose=route.basinScale?null:carTerrainPose(route,
+        car.s+(car.along??car.speed)*delta,car.x+car.vx*delta,car.yaw,
+        bodyScale,shell,at,car.roll||0,pitch);
+      const bodyCar=pose?{...car,roll:pose.roll,icePitch:0}:car;
+      const height=pose?.y??at.y,tilt=pose?.pitch??pitch;
+      if (!rt.shadow) drawShadow(rt, at.x, height, at.z, yaw, 1.15*bodyScale, 2.5*bodyScale, tint, tilt);
+      drawRacer(rt, bodyCar, at.x, height, at.z, yaw, tint, this.lightAt, tilt, bodyScale, shell);
       // Smoke when the tyres have given up, dust when they are on the grass.
       const rough = Math.abs(car.x) > at.node.half + RUMBLE;
       if (car.jet>0 || ((car.slide > 2 || (rough&&!state.drift) || (state.drift&&car.speed>51)) && car.speed>8)) {
@@ -2211,6 +2236,48 @@ export function levelWith(n, off) {
   if (Math.abs(off) - n.half > QUAY) return under;
   const edge = Math.sign(off) * Math.min(Math.abs(off), n.half);
   return Math.max(under, roadY(n, edge) - FLAT_DROP);
+}
+
+// Runoff is actual terrain, not an infinite extension of the banked road.
+// Sample in track space so the same mesh, kerbs and height bands are used in
+// both renderers. Interpolate relative to the visible edge as road width changes.
+export function carSurfaceY(route,s,x){
+  const {i,t}=nodeAt(route,s),a=route.nodes[i],b=route.nodes[(i+1)%route.nodes.length];
+  const sign=Math.sign(x)||1,off=Math.abs(x);
+  const wa=a.paint??a.half,wb=b.paint??b.half,edge=lerp(wa,wb,t);
+  if(off<=edge)return lerp(roadY(a,x),roadY(b,x),t);
+  const d=off-edge;
+  const at=(n,w)=>{
+    const start=w+RUMBLE,local=w+d;
+    if(d<=RUMBLE)return roadY(n,sign*local)+.05*Math.min(1,d/.5);
+    const end=Math.max(start+1e-3, Math.min(RINGS[0],sign<0?(n.groundL??RINGS[0]):(n.groundR??RINGS[0])));
+    if(local>end)return groundY(n,sign,local);
+    return lerp(roadY(n,sign*start),groundY(n,sign,end),(local-start)/(end-start));
+  };
+  return lerp(at(a,wa),at(b,wb),t);
+}
+
+// Fit one visual chassis to the four wheel contacts. Lift just enough for
+// the highest contact on a split kerb; do not move collision or drive state.
+export function carTerrainPose(route,s,x,yaw,scale,shape,p,baseRoll,basePitch){
+  const m=Object.hasOwn(RALLY_BODIES,shape)?RALLY_BODIES[shape]:null;
+  const size=scale*(m ? .82 : 1);
+  const half=(m?(m.wheelX+m.wheelWidth*.55):1.03)*size;
+  const f=(m?.wheelZ??1.5)*size,r=(m?.rearWheelZ??-1.5)*size;
+  const u=Math.sin(yaw),v=Math.cos(yaw);
+  const {i,t}=nodeAt(route,s),na=route.nodes[i],nb=route.nodes[(i+1)%route.nodes.length];
+  const edge=lerp(na.half,nb.half,t);
+  const reach=half*Math.abs(v)+Math.max(f,-r)*Math.abs(u);
+  if(Math.abs(x)+reach<=edge)return null;
+  const sample=(side,along)=>carSurfaceY(route,s-side*u+along*v,x+side*v+along*u);
+  const fl=sample(-half,f),fr=sample(half,f),rl=sample(-half,r),rr=sample(half,r);
+  const bank=Math.atan2((fr-fl+rr-rl)*.5,half*2);
+  const hill=-Math.atan2((fl+fr-rl-rr)*.5,f-r);
+  const t0=Math.min(1,Math.max(0,(Math.abs(x)+reach-edge)/.35)),blend=t0*t0*(3-2*t0);
+  const roll=lerp(baseRoll,bank,blend),pitch=lerp(basePitch,hill,blend);
+  const rise=(side,z)=>side*Math.sin(roll)*Math.cos(pitch)-z*Math.sin(pitch);
+  const support=Math.max(fl-rise(-half,f),fr-rise(half,f),rl-rise(-half,r),rr-rise(half,r),sample(0,0));
+  return {y:lerp(p.y,support+.01,blend),roll,pitch};
 }
 
 export function roadY(n, off) {

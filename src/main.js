@@ -27,6 +27,7 @@ import {
 } from './input.js';
 import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
+import { wireRallyGarage } from './rally-garage.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
@@ -52,6 +53,7 @@ catch (error) { console.warn('Polydrift WebGPU:', error.message); gpuStatus.text
 if (graphics) gpuStatus.textContent = 'WebGPU / XenoField depth, clouds and plasma';
 else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textContent = 'WebGL fallback · requested in URL';
 const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
+const garage=wireRallyGarage();
 const rcTune=wireRcPanel(preset=>{
   if(game.state?.rc){game.state.rc=preset;if(game.paused)renderer.draw(game.state);}
 });
@@ -286,6 +288,7 @@ function attract() {
   // empty circuit is the correct thing to qualify on and the wrong thing to
   // watch.
   const state = makeRace({ route, mode: 'gp', tier, dusk, wing, seed: (Math.random() * 1e9) | 0 });
+  state.playerShell=garage.get();
   // Started a long way in, at speed, with the lights already out and the clock
   // wound up: the menu is never showing a standing start it will not finish, and
   // never the same forty metres of track twice.
@@ -318,6 +321,7 @@ function renderDriftHUD(state) {
 function startRun() {
   sound.wake();
   game.state = makeRace({ route, mode: mode === 'drift' || mode === 'rc' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
+  game.state.playerShell=garage.get();
   if (mode === 'drift' || mode === 'rc') {
     game.state.drift = freshDrift();
     game.state.route = driftCourse(game.state.route,mode==='rc'?'classic':venue.value,ROUTES[route].real);
@@ -947,6 +951,7 @@ renderSkill();
 renderWing();
 renderKeys();
 renderScores(mode, route, tier);
+garage.onChange(id=>{if(game.demo)game.demo.playerShell=id;});
 game.demo = attract();
 game.last = performance.now();
 requestAnimationFrame(frame);

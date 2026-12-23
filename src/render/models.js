@@ -22,6 +22,7 @@
 
 import { C, CROWD, DUST, SMOKE, TEAM_COLOURS } from './palette.js';
 import { mix, shade } from './colour.js';
+import { RALLY_BODIES } from './rally-bodies.js';
 
 /**
  * Puts local coordinates into the world.
@@ -1475,7 +1476,7 @@ const TYRE_SEGS = 10;
  * a highlight that runs round it, which is what makes it read as round rather
  * than as a decagon.
  */
-function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
+function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, rimFraction = .40) {
   const sin = Math.sin(steer);
   const cos = Math.cos(steer);
   // Steering turns the wheel about its own centre, so the corners are worked out
@@ -1489,10 +1490,10 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
   for (let i = 0; i < TYRE_SEGS; i++) {
     const a0 = (i / TYRE_SEGS) * Math.PI * 2;
     const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
-    const y0 = TYRE_R + Math.sin(a0) * TYRE_R;
-    const z0 = Math.cos(a0) * TYRE_R;
-    const y1 = TYRE_R + Math.sin(a1) * TYRE_R;
-    const z1 = Math.cos(a1) * TYRE_R;
+    const y0 = radius + Math.sin(a0) * radius;
+    const z0 = Math.cos(a0) * radius;
+    const y1 = radius + Math.sin(a1) * radius;
+    const z1 = Math.cos(a1) * radius;
     // The tread.
     put3(p, 0, -width, y0, z0);
     put3(p, 3, width, y0, z0);
@@ -1501,7 +1502,7 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
     put.face(rt, tyre, p);
     // And a sidewall each side, as a fan back to the hub.
     for (const side of [-width, width]) {
-      put3(p, 0, side, TYRE_R, 0);
+      put3(p, 0, side, radius, 0);
       put3(p, 3, side, y0, z0);
       put3(p, 6, side, y1, z1);
       put.face(rt, wall, p.subarray(0, 9));
@@ -1519,9 +1520,9 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
     for (let i = 0; i < TYRE_SEGS; i++) {
       const a0 = (i / TYRE_SEGS) * Math.PI * 2;
       const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
-      put3(p, 0, side, TYRE_R, 0);
-      put3(p, 3, side, TYRE_R + Math.sin(a0) * TYRE_R * 0.40, Math.cos(a0) * TYRE_R * 0.40);
-      put3(p, 6, side, TYRE_R + Math.sin(a1) * TYRE_R * 0.40, Math.cos(a1) * TYRE_R * 0.40);
+      put3(p, 0, side, radius, 0);
+      put3(p, 3, side, radius + Math.sin(a0) * radius * rimFraction, Math.cos(a0) * radius * rimFraction);
+      put3(p, 6, side, radius + Math.sin(a1) * radius * rimFraction, Math.cos(a1) * radius * rimFraction);
       put.face(rt, rim, p.subarray(0, 9));
     }
   }
@@ -1619,7 +1620,23 @@ function wingPlane(rt, colour, edge, { hw, zFront, zBack, yFront, yBack, thick, 
  * buffer that resolves differently every frame as the camera moves, and it reads
  * as the whole car shivering.
  */
-export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, scale = 1) {
+export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, scale = 1, shape = 'original') {
+  const shell = Object.hasOwn(RALLY_BODIES,shape) ? RALLY_BODIES[shape] : null;
+  rt.beginVehicle?.();
+  if(shell){
+    // Body-kit framing only: the source proportions and the user's RC scale remain separate.
+    put.set(x,y,z,yaw,car.roll||0,scale*.82,pitch+(car.icePitch??0));
+    const tyre=tint(C.tyre),wall=tint(shade(C.tyre,1.2)),rim=tint(shade(C.metal,.9));
+    for(const side of [-1,1]) for(const front of [-1,1])
+      wheel(rt,tyre,wall,rim,side*shell.wheelX,front>0?shell.wheelZ:shell.rearWheelZ,shell.wheelWidth,front>0?(car.wheel||0)*.38:0,shell.wheelRadius,.59);
+    rt.shine=1;
+    rt.beginCar?.(x,y,z,yaw,Math.max(car.driftCharge||0,Math.min(.5,(car.slide||0)*.035)));
+    for(const [colour,poly] of shell.shell)put.face(rt,tint(colour),poly);
+    rt.endCar?.();
+    rt.endVehicle?.();
+    rt.shine=0;
+    return;
+  }
   const pal = TEAM_COLOURS[car.team % TEAM_COLOURS.length];
   put.set(x, y, z, yaw, car.roll || 0, scale, pitch);
 
@@ -1806,6 +1823,7 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, sca
   // all: a light is a light, and the one thing that should not get darker when
   // the sun goes down is the thing you are following.
   rt.endCar?.();
+  rt.endVehicle?.();
   rt.shine = 0;
   const lamp = night > 0.35 ? C.tail : tint(C.kerbA);
   rt.emissive = night > 0.35 ? 1 : 0;

@@ -2,7 +2,7 @@
 export const GRAPHICS_KEY='polydrift.graphics.v2';
 export const DEFAULT_LOOK='kinetic:VOID HALO';
 export const GRAPHICS_FIELDS=Object.freeze({
-  atmosphere:['Atmosphere','master',true], waves:['Surface and chassis waves','master',true],
+  atmosphere:['Atmosphere','master',true], waves:['Track surface waves','master',true], carEffects:['Car plasma, distortion & colour effects','effects',false],
   backdrop:['Backdrop','master','plasma',['plasma','event-horizon']],
   fog:['Distance haze','near',true], fogAmount:['Haze strength','near',.9,0,1,.05],
   fogReach:['Haze reach','near',1,.6,2,.05],
@@ -106,7 +106,7 @@ export function wireGraphics({graphics,onChange,query,root=document}){
    const option=make('option');option.value=entry.id;option.textContent=entry.name;selects[entry.group].append(option);
  }
  lookSelect.addEventListener('change',()=>{look=lookSelect.value;apply();});
- function choosePreset(id){state=cleanGraphics({...GRAPHICS_PRESETS[id],backdrop:state.backdrop});preset=id;apply();}
+ function choosePreset(id){state=cleanGraphics({...GRAPHICS_PRESETS[id],backdrop:state.backdrop,carEffects:state.carEffects});preset=id;apply();}
  for(const b of root.querySelectorAll('[data-visual-preset]'))b.addEventListener('click',()=>choosePreset(b.dataset.visualPreset));
  get('resetGraphics').addEventListener('click',()=>{look=DEFAULT_LOOK;state=cleanGraphics(GRAPHICS_PRESETS.Charged);preset='Charged';apply();});
  for(const b of root.querySelectorAll('[data-open-graphics]'))b.addEventListener('click',()=>{modal.showModal();});

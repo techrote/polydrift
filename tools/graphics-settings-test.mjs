@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {GRAPHICS_FIELDS,GRAPHICS_PRESETS,cleanGraphics,readGraphics,saveGraphics,looksFor} from '../src/graphics-settings.js';
 assert.deepEqual(cleanGraphics(),GRAPHICS_PRESETS.Charged);
+assert.equal(cleanGraphics({waves:true}).carEffects,false);
+assert.equal(cleanGraphics({carEffects:true,waves:false}).carEffects,true);
+assert.equal(cleanGraphics({carEffects:true,waves:false}).waves,false);
 assert.deepEqual(Object.keys(cleanGraphics()).sort(),Object.keys(GRAPHICS_FIELDS).sort());
 assert.equal(cleanGraphics({cloudGrain:8}).cloudGrain,.5);
 assert.equal(cleanGraphics({cloudSteps:'42'}).cloudSteps,'28');

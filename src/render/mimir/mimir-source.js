@@ -52,11 +52,22 @@ const MIMIR_SHOW = `
 @group(0) @binding(0) var source:texture_2d<f32>;
 @group(0) @binding(1) var lin:sampler;
 @group(0) @binding(2) var<uniform> grading:vec4f;
+@group(0) @binding(3) var opaqueScene:texture_2d<f32>;
+@group(0) @binding(4) var surfaceClass:texture_2d<f32>;
 struct P{@builtin(position) clip:vec4f,@location(0) uv:vec2f};
 @vertex fn full(@builtin(vertex_index) i:u32)->P{
  let p=vec2f(f32((i<<1u)&2u),f32(i&2u));return P(vec4f(p*2.-1.,0.,1.),vec2f(p.x,1.-p.y));
 }
 @fragment fn display(p:P)->@location(0) vec4f{
+ let size=vec2i(textureDimensions(surfaceClass));
+ let pixel=clamp(vec2i(p.uv*vec2f(size)),vec2i(0),size-1);
+ let mask=textureLoad(surfaceClass,pixel,0).g;
+ let clean=mask>.35&&mask<.65;
+ if(clean){
+   let x=max(vec3f(0),textureLoad(opaqueScene,pixel,0).rgb)*1.21;
+   let a=clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),vec3f(0),vec3f(1));
+   return vec4f(pow(a,vec3f(1./2.2)),1.);
+ }
  let c=max(vec3f(0),textureSampleLevel(source,lin,p.uv,0).rgb);
  let axis=normalize(vec3f(1.));let turn=grading.x;
  let rot=c*cos(turn)+cross(axis,c)*sin(turn)+axis*dot(axis,c)*(1.-cos(turn));
