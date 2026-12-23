@@ -29,10 +29,10 @@ import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { wireGraphics } from './graphics-settings.js';
-import { DRIFT, freshDrift, localBest } from './game/drift.js';
+import { DRIFT, freshDrift, driftResult } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { NITRO } from './game/ice-kart.js';
-import { ROAD_MODES, ROAD_SLOTS, setRoadMode, roadRecordSuffix } from './game/road-modes.js';
+import { ROAD_MODES, ROAD_SLOTS, setRoadMode } from './game/road-modes.js';
 import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
   resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys } from './game/road-keys.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
@@ -387,9 +387,9 @@ function showResult(state) {
   const text = document.getElementById('overText');
 
   if (state.drift) {
-    const score=Math.floor(state.drift.banked);
-    title.textContent=done?'DRIFT LAP COMPLETE':'DRIFT SESSION OVER';
-    text.textContent=score.toLocaleString()+' points / personal best '+localBest(route+(state.route.basinScale?'':'/classic')+roadRecordSuffix(state.drift),score).toLocaleString();
+    const result = driftResult(route, state);
+    title.textContent = result.title;
+    text.textContent = result.text;
   } else if (state.mode === 'qual') {
     title.textContent = p.best ? 'LAP SET' : 'NO TIME';
     text.textContent = p.best

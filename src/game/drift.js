@@ -1,3 +1,5 @@
+import { roadRecordSuffix } from './road-modes.js';
+
 export const DRIFT = 64;
 
 export function freshDrift(){
@@ -37,4 +39,21 @@ export function localBest(route,score){
     const best=Math.max(score,Number(globalThis.localStorage?.getItem(key))||0);
     globalThis.localStorage?.setItem(key,String(best));return best;
   } catch {return score;}
+}
+
+/** Describe the same record category used by the existing local best key. */
+export function driftResult(route, state) {
+  const d = state.drift;
+  const suffix = roadRecordSuffix(d);
+  const key = route + (state.route.basinScale ? '' : '/classic') + suffix;
+  const score = Math.floor(d.banked);
+  const category = suffix === '/practice-drift' ? 'practice'
+    : suffix === '/arsenal' ? 'mixed-handling'
+    : suffix ? suffix.slice(1).replace(/^./, c => c.toUpperCase()) : 'Ice';
+  return {
+    title: (d.driftPractice ? 'DRIFT PRACTICE' : 'DRIFT') +
+      (state.finished ? ' LAP COMPLETE' : ' SESSION OVER'),
+    text: score.toLocaleString() + ' points / ' + category + ' personal best ' +
+      localBest(key, score).toLocaleString()
+  };
 }
