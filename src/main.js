@@ -303,6 +303,7 @@ function startRun() {
   if (mode === 'drift') {
     game.state.drift = freshDrift();
     const start=Object.hasOwn(ROAD_MODES,roadStart.value)?roadStart.value:'ice';
+    game.state.drift.driftPractice=start==='drift'||document.getElementById('driftPractice').checked;
     game.state.drift.initialHandling=game.state.drift.handling=start;
     game.state.route = driftCourse(game.state.route,venue.value,ROUTES[route].real);
     game.state.laps = 1;
@@ -312,6 +313,7 @@ function startRun() {
     kart.s=0;kart.lap=0;kart.x=0;
     game.state.ghost = null;
   } else haunt(game.state);
+  document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
   driftPad.hidden = jetPad.hidden = !game.state.drift;
   handKeys.clear(); touchHand=jetQueued=false;

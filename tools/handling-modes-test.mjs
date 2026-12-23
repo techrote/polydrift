@@ -8,7 +8,7 @@ import {ROAD_MODES,setRoadMode,roadRecordSuffix} from '../src/game/road-modes.js
 
 function start(mode='ice'){
  const s=makeRace({route:'pass',mode:'qual',seed:9});
- s.drift=freshDrift();s.drift.handling=s.drift.initialHandling=mode;
+ s.drift=freshDrift();s.drift.handling=s.drift.initialHandling=mode;s.drift.driftPractice=mode==='drift';
  s.route=rocketBasin(s.route);s.lights=0;s.clock=360;s.laps=1;
  const c=player(s);c.s=0;c.x=0;c.speed=0;
  for(let i=0;i<130&&c.speed<17.25;i++)step(s,BTN.UP);
@@ -59,3 +59,16 @@ for(let i=0;i<100;i++){
  step(s,BTN.UP);assert.ok(c.ice.boost<=lastBoost+1e-8);lastBoost=c.ice.boost;
 }
 console.log('Mode handoff: exact canonical pose/velocity/jet/score invariants, bounded coefficient blend, 100 rapid switches.');
+const lab=start('ice'),kart=player(lab);
+assert.equal(setRoadMode(lab,'drift'),false);
+lab.drift.driftPractice=true;
+assert.equal(roadRecordSuffix(lab.drift),'/practice-drift');
+step(lab,BTN.UP|NITRO);
+const pose=JSON.stringify([kart.s,kart.x,kart.ice,lab.drift.banked]);
+assert.equal(setRoadMode(lab,'drift'),true);
+assert.equal(JSON.stringify([kart.s,kart.x,kart.ice,lab.drift.banked]),pose);
+setRoadMode(lab,'slide');assert.equal(roadRecordSuffix(lab.drift),'/practice-drift');
+for(let i=0;i<2;i++){
+ assert.ok(arms.drift[i].peak>arms.slide[i].peak+3,'Drift releases harder under handbrake');
+ assert.ok(arms.drift[i].recovery<=arms.ice[i].recovery,'Drift grips on release');
+}
