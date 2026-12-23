@@ -1476,7 +1476,8 @@ const TYRE_SEGS = 10;
  * a highlight that runs round it, which is what makes it read as round rather
  * than as a decagon.
  */
-function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, rimFraction = .40) {
+function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, rimFraction = .40, detail = null) {
+  const seg=detail?24:TYRE_SEGS;
   const sin = Math.sin(steer);
   const cos = Math.cos(steer);
   // Steering turns the wheel about its own centre, so the corners are worked out
@@ -1487,9 +1488,9 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, r
     out[at + 2] = cz + ox * sin + oz * cos;
   };
   const p = new Float64Array(12);
-  for (let i = 0; i < TYRE_SEGS; i++) {
-    const a0 = (i / TYRE_SEGS) * Math.PI * 2;
-    const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * Math.PI * 2;
+    const a1 = ((i + 1) / seg) * Math.PI * 2;
     const y0 = radius + Math.sin(a0) * radius;
     const z0 = Math.cos(a0) * radius;
     const y1 = radius + Math.sin(a1) * radius;
@@ -1516,14 +1517,46 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, r
    * like from any distance at all. Two fifths, in something nearer to the colour
    * of a brake drum than to chrome, is a wheel with a rim in it.
    */
-  for (const side of [-width - 0.012, width + 0.012]) {
-    for (let i = 0; i < TYRE_SEGS; i++) {
-      const a0 = (i / TYRE_SEGS) * Math.PI * 2;
-      const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
+  if(!detail)for (const side of [-width - 0.012, width + 0.012]) {
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2;
+      const a1 = ((i + 1) / seg) * Math.PI * 2;
       put3(p, 0, side, radius, 0);
       put3(p, 3, side, radius + Math.sin(a0) * radius * rimFraction, Math.cos(a0) * radius * rimFraction);
       put3(p, 6, side, radius + Math.sin(a1) * radius * rimFraction, Math.cos(a1) * radius * rimFraction);
       put.face(rt, rim, p.subarray(0, 9));
+    }
+  }
+  if(detail){
+    // Deep cast wheel faces under the rim lip; spokes and lug circle are true mesh.
+    for(const sign of [-1,1]){
+      const sx=sign*(width+.018),circle=(a,k)=>[radius+Math.sin(a)*radius*k,Math.cos(a)*radius*k];
+      const plate=(color,corners)=>{
+        for(let i=0;i<corners.length;i++)put3(p,i*3,sx,corners[i][0],corners[i][1]);
+        put.face(rt,color,p.subarray(0,corners.length*3));
+      };
+      const faceR=.68;
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+        plate(shade(wall,.83),[circle(a,.0),circle(a,faceR),circle(b,faceR)]);
+        plate(rim,[circle(a,.66),circle(a,.72),circle(b,.72),circle(b,.66)]);
+      }
+      const count=detail===1?6:detail===2?8:16;
+      for(let i=0;i<count;i++){
+        const a=i*Math.PI*2/count+.15;
+        if(detail===3){
+          plate(rim,[circle(a-.16,.25),circle(a+.14,.69),circle(a+.215,.69),circle(a-.095,.25)]);
+          plate(shade(rim,.85),[circle(a+.14,.26),circle(a-.225,.69),circle(a-.15,.69),circle(a+.21,.26)]);
+        }else plate(rim,[circle(a-.22,.19),circle(a-.115,.68),circle(a+.10,.68),circle(a+.20,.19)]);
+      }
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+        plate(shade(rim,.86),[circle(a,.0),circle(a,.17),circle(b,.17)]);
+      }
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5, c=circle(a,.108),e=radius*.028;
+        plate(wall,[[c[0]-e,c[1]],[c[0],c[1]+e],[c[0]+e,c[1]],[c[0],c[1]-e]]);
+      }
     }
   }
 }
@@ -1625,10 +1658,10 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, sca
   rt.beginVehicle?.();
   if(shell){
     // Body-kit framing only: the source proportions and the user's RC scale remain separate.
-    put.set(x,y,z,yaw,car.roll||0,scale*.82,pitch+(car.icePitch??0));
-    const tyre=tint(C.tyre),wall=tint(shade(C.tyre,1.2)),rim=tint(shade(C.metal,.9));
+    put.set(x,y,z,yaw,car.roll||0,scale*(shell.drawScale??.82),pitch+(car.icePitch??0));
+    const tyre=tint(C.tyre),wall=tint(shade(C.tyre,1.2)),rim=tint(shade(C.metal,shape==='ae86-heritage'?1.55:.9));
     for(const side of [-1,1]) for(const front of [-1,1])
-      wheel(rt,tyre,wall,rim,side*shell.wheelX,front>0?shell.wheelZ:shell.rearWheelZ,shell.wheelWidth,front>0?(car.wheel||0)*.38:0,shell.wheelRadius,.59);
+      wheel(rt,tyre,wall,rim,side*(front>0?shell.wheelX:shell.rearWheelX??shell.wheelX),front>0?shell.wheelZ:shell.rearWheelZ,shell.wheelWidth,front>0?(car.wheel||0)*.38:0,shell.wheelRadius,shell.meterShell ? 0 : .59,shell.meterShell?(shape.startsWith("r34")?1:shape.startsWith("mr2")?2:3):null);
     rt.shine=1;
     rt.beginCar?.(x,y,z,yaw,Math.max(car.driftCharge||0,Math.min(.5,(car.slide||0)*.035)));
     for(const [colour,poly] of shell.shell)put.face(rt,tint(colour),poly);

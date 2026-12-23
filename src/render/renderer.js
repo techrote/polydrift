@@ -2261,8 +2261,8 @@ export function carSurfaceY(route,s,x){
 // the highest contact on a split kerb; do not move collision or drive state.
 export function carTerrainPose(route,s,x,yaw,scale,shape,p,baseRoll,basePitch){
   const m=Object.hasOwn(RALLY_BODIES,shape)?RALLY_BODIES[shape]:null;
-  const size=scale*(m ? .82 : 1);
-  const half=(m?(m.wheelX+m.wheelWidth*.55):1.03)*size;
+  const size=scale*(m?.drawScale??(m?.shell?.length ? .82 : 1));
+  const half=(m?(Math.max(m.wheelX,m.rearWheelX??m.wheelX)+m.wheelWidth*.55):1.03)*size;
   const f=(m?.wheelZ??1.5)*size,r=(m?.rearWheelZ??-1.5)*size;
   const u=Math.sin(yaw),v=Math.cos(yaw);
   const {i,t}=nodeAt(route,s),na=route.nodes[i],nb=route.nodes[(i+1)%route.nodes.length];

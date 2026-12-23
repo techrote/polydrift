@@ -23,8 +23,9 @@ for(const key of Object.keys(ROUTES)){
    for(const yaw of [-.8,0,.8]){
     const p=carTerrainPose(route,s,x,yaw,.5,'r34',road,0,-Math.atan(road.slope));
     assert.ok(p&&Object.values(p).every(Number.isFinite));
-    const half=(skin.wheelX+skin.wheelWidth*.55)*.5*.82;
-    for(const sx of [-half,half])for(const z of [skin.wheelZ*.41,skin.rearWheelZ*.41]){
+    const scale=.5*(skin.drawScale??.82);
+    const half=(Math.max(skin.wheelX,skin.rearWheelX??skin.wheelX)+skin.wheelWidth*.55)*scale;
+    for(const sx of [-half,half])for(const z of [skin.wheelZ*scale,skin.rearWheelZ*scale]){
      const surface=carSurfaceY(route,s-sx*Math.sin(yaw)+z*Math.cos(yaw),x+sx*Math.cos(yaw)+z*Math.sin(yaw));
      assert.ok(p.y+sx*Math.sin(p.roll)*Math.cos(p.pitch)-z*Math.sin(p.pitch)>=surface-1e-6);
     }
