@@ -45,7 +45,7 @@ export function localBest(route,score){
 export function driftResult(route, state) {
   const d = state.drift;
   const suffix = roadRecordSuffix(d);
-  const key = route + (state.route.basinScale ? '' : '/classic') + suffix;
+  const key = route + (state.route.basinScale ? '' : state.classicTune ? (d.holdHandbrake ? '/classic/scale-v2/held' : '/classic/scale-v2') : '/classic') + suffix;
   const score = Math.floor(d.banked);
   const category = suffix === '/practice-drift' ? 'practice'
     : suffix === '/arsenal' ? 'mixed-handling'

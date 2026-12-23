@@ -1619,9 +1619,9 @@ function wingPlane(rt, colour, edge, { hw, zFront, zBack, yFront, yBack, thick, 
  * buffer that resolves differently every frame as the camera moves, and it reads
  * as the whole car shivering.
  */
-export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
+export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, scale = 1) {
   const pal = TEAM_COLOURS[car.team % TEAM_COLOURS.length];
-  put.set(x, y, z, yaw, car.roll || 0, 1, pitch);
+  put.set(x, y, z, yaw, car.roll || 0, scale, pitch);
 
   const body = tint(pal.body);
   const dark = tint(shade(pal.body, 0.86));

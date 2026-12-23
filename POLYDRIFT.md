@@ -1,5 +1,7 @@
 # Polydrift / Cloudline
 
+**Current controls:** WASD or arrows drive. In the Drift practice handling mode, handbrake forces are always active; other unlatched road modes use Space manually. Hold either Shift or X (or hold the touch JET button) to thrust with remaining charge, release to stop, and release before trying again if the tank drained. Earlier burst specs below are historical.
+
 A local WebGPU drift edition of techrote/polydrift (WebTrack fork), base `10e1cba`. Run `node tools/preview.mjs` and open http://127.0.0.1:41728/. It uses no CDN or remote service in the default Drift Attack mode. The original Grand Prix and Qualifying circuits and simulation remain available. No public site or leaderboard is part of this delivery.
 
 - Arrows drive. Space or either Shift initiates a handbrake slide in Drift Attack. Use steering and throttle to link it, countersteer to recover, then straighten to bank. Wall hits, spins, and leaving the road lose the current chain. One lap; personal bests stay local, separate from existing race records. Touch has a separate Drift pedal.
@@ -28,3 +30,9 @@ The track now passes between emitter pylons and through translucent, three-dimen
 The default solo mode swaps track-constrained handling for an icy arcade kart with separate nose heading and momentum. Use arrows to drive, hold Space/Shift briefly to rotate, countersteer to catch, and tap **X** for a 0.46-second hull-axis jet. Gas-only top speed is capped at 28 m/s (101 km/h); jet cap 40 m/s (144 km/h). Jet charge slowly replenishes and recovers faster through a useful slide. Score banks only after the nose and movement agree again; a sustained overrotation or wall hit loses the unbanked chain.
 
 The old tarmac, painted edges and inside barriers are not rendered or enforced in this mode. The driveable plasma basin runs all the way out to its actual perimeter, varying from about 26 to 58 m wide. Hold the outer wall as the only boundary; Grand Prix and Qualifying still have their old road layout and controls. The tiled basin mesh displaces from the same generated travelling-wave function that feeds contact slope, kart heave, pitch and roll. The floor uses interference, wet grazing highlights and moving colour veins. WebGL fallback keeps the new karts but does not displace or shade the floor. See RALLY-HANDLING.md for sources, measurement procedure and our measured baseline. Hardware Chrome verified keyboard drift, clean banking and the quick-tap jet on the moving surface.
+
+## RC Mode
+Select RC Mode and pick any original circuit, then open RC tuning in the setup or pause screen. The original geometry stays untouched. Body scale and collision width are separately adjustable; the chase framing and motor have their own controls. RC settings persist separately and are portable via preset JSON. RC laps never save or submit a record.
+
+### Classic circuit scale tune
+Original circuits in Drift Attack use the fixed Classic preset; RC Mode starts from that same preset and allows unranked editing. Existing RC customizations remain editable. Rocket Basin, legacy Arcade qualifying and Grand Prix are untouched. Classic Drift stores new-tune personal bests separately from old physics. The motor and jet values are ceilings, not guaranteed speeds.

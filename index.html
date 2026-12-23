@@ -64,6 +64,10 @@
             <button data-mode="qual">Qualifying</button>
           </div>
         </div>
+        <div class="launch-rc">
+          <button data-mode="rc" type="button" id="rcModeEntry"><b>RC Mode</b><small>Original circuits / unranked tuning</small></button>
+          <button id="rcSetup" type="button" data-open-rc>RC settings</button>
+        </div>
         <p id="modeBlurb" class="fineprint"></p>
         <div class="row" id="driftVenueRow"><label for="driftVenue">Drift layout</label>
           <select id="driftVenue">
@@ -73,8 +77,9 @@
           </select>
         </div>
         <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
-          <select id="roadModeStart"><option value="ice" selected>Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / handbrake release (practice)</option></select>
+          <select id="roadModeStart"><option value="auto" selected>Auto / default</option><option value="ice">Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / always-on handbrake (practice)</option></select>
           <label><input id="driftPractice" type="checkbox"> Equip Drift (separate practice scores)</label>
+          <small id="handbrakeDefault" hidden>Handbrake held automatically; this does not change the selected handling profile.</small>
         </div>
 
         <details class="circuit-picker">
@@ -162,7 +167,7 @@
         </details>
         <details id="controlsBox">
           <summary>Controls</summary>
-        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving). Arrows drive · Space or Shift initiates drift · X jet · F atmosphere · B backdrop · V waves · R retry</p>
+        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving). WASD or arrows drive · Drift keeps the handbrake on; Space when not latched · hold Shift or X for jet · F atmosphere · B backdrop · V waves · R retry</p>
           <table class="keys" id="keysTable">
             <thead>
               <tr><th></th><th>Driver</th></tr>
@@ -253,6 +258,7 @@
         <h2>IN THE PITS</h2>
         <p class="status">Esc to carry on, or press resume.</p>
         <button id="resume" class="primary">RESUME</button>
+    <button id="rcPause" type="button" data-open-rc hidden>RC settings</button>
         <button type="button" data-open-graphics>GRAPHICS LAB</button>
         <button id="quit">BACK TO THE MENU</button>
       </div>
@@ -267,6 +273,14 @@
     </div>
   </div>
 
+  <dialog id="rcDialog" aria-labelledby="rcTitle">
+    <header><h2 id="rcTitle">RC Mode tuning</h2><button type="button" id="rcClose">Apply and close</button></header>
+    <p>Original circuit · unranked. Changes apply in-place to the RC session. Body and collision scale are independent.</p>
+    <div id="rcFields"></div>
+    <label for="rcPreset">Shareable preset JSON</label><textarea id="rcPreset" rows="3" spellcheck="false"></textarea>
+    <div class="btns"><button type="button" id="rcApply">Apply settings</button><button type="button" id="rcExport">Show preset</button><button type="button" id="rcImport">Apply JSON</button><button type="button" id="rcReset">Reset to Classic preset</button></div>
+    <p id="rcStatus" role="status"></p>
+  </dialog>
   <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
     <header class="fx-head">
       <div><p class="eyebrow">CLOUDLINE // OPTICS</p><h2 id="graphicsTitle">Graphics lab</h2></div>

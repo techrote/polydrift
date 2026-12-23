@@ -151,14 +151,34 @@ export function keyLabel(code) {
   return code;
 }
 
+export const DRIVE_ALIASES = Object.freeze({
+  ArrowUp: BTN.UP, ArrowDown: BTN.DOWN, ArrowLeft: BTN.LEFT, ArrowRight: BTN.RIGHT,
+  KeyW: BTN.UP, KeyS: BTN.DOWN, KeyA: BTN.LEFT, KeyD: BTN.RIGHT,
+});
+
+// Stock arrow/WASD steering accepts both layouts. Custom bindings are exact.
+export function activeDriveAliases(bindings) {
+  const directions=['up','down','left','right'];
+  return PRESETS.slice(0,2).some(p=>directions.every(k=>bindings[k]===p.bindings[k]))
+    ? DRIVE_ALIASES : {};
+}
+export function rebindAction(bindings, action, code) {
+  const next={...bindings};
+  const previous=bindings[action];
+  for(const key of ACTIONS)if(key!==action&&next[key]===code)next[key]=previous;
+  next[action]=code;
+  return next;
+}
 export class InputDevices {
-  constructor(bindings = loadBindings()) {
+  constructor(bindings = loadBindings(), { drivingAliases = false } = {}) {
+    this.drivingAliases = drivingAliases;
     this.down = new Set();
     this.enabled = true;
     this.touch = null; // on-screen controls, when there are any
     this.setBindings(bindings);
 
     this._onKeyDown = (e) => {
+      if (e.target?.closest?.('input, select, textarea, [contenteditable="true"], dialog[open]')) return;
       if (this.swallow.has(e.code)) e.preventDefault();
       this.down.add(e.code);
     };
@@ -167,6 +187,7 @@ export class InputDevices {
   }
 
   setBindings(bindings) {
+    this.down.clear();
     this.bindings = bindings;
     this.lookup = bindings.map((slotBindings) => {
       const map = {};
@@ -176,6 +197,9 @@ export class InputDevices {
       }
       return map;
     });
+    if (this.drivingAliases) for (const [code, bit] of Object.entries(activeDriveAliases(bindings[0]))) {
+      this.lookup[0][code] ??= bit;
+    }
     this.swallow = new Set(ALWAYS_SWALLOW);
     for (const map of this.lookup) for (const code of Object.keys(map)) this.swallow.add(code);
   }
@@ -197,11 +221,12 @@ export class InputDevices {
   }
 
   /** Bitmask for one local slot (0 or 1), keyboard and gamepad merged. */
-  mask(slot) {
+  mask(slot, ignoreKeyboard) {
     if (!this.enabled) return 0;
     let m = 0;
     const map = this.lookup[slot] || {};
     for (const code of this.down) {
+      if(ignoreKeyboard?.(code))continue;
       const bit = map[code];
       if (bit) m |= bit;
     }
