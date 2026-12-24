@@ -74,7 +74,7 @@ const visuals=wireGraphics({graphics,query:new URLSearchParams(location.search),
 const handKeys = new Set();
 const jetKeys=new JetKeys();
 let touchHand=false, touchJet=false;
-window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); touchHand=touchJet=false; });
+window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); touchHand=touchJet=false; touch.reset(); });
 const jetPad=document.getElementById('btnJet');
 for(const type of ['pointerdown','pointerup','lostpointercapture','pointercancel'])jetPad.addEventListener(type,e=>{
   if(type==='pointerdown' && game.playing && !game.paused && game.state?.drift) {
@@ -459,7 +459,7 @@ function togglePause() {
   if (!game.playing) return;
   game.paused = !game.paused;
   pauseBox.classList.toggle('hidden', !game.paused);
-  if (game.paused) { jetKeys.clear(); touchJet=false; sound.stop(); }
+  if (game.paused) { jetKeys.clear(); touchHand=touchJet=false; touch.reset(); sound.stop(); }
   else sound.start();
 }
 
