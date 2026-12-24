@@ -1,0 +1,41 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+const [dir,out]=process.argv.slice(2);
+const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
+const tmp=http.createServer();process.env.CHROME_PORT=await listen(tmp);await new Promise(r=>tmp.close(r));
+const {launch,open,sleep}=await import(pathToFileURL(path.join(dir,'tools/browser.js')).href);
+const server=http.createServer(async(q,s)=>{try{const n=new URL(q.url,'http://127.0.0.1').pathname.slice(1)||'index.html';const f=path.resolve(dir,n);if(!f.startsWith(dir+path.sep))return s.writeHead(403).end();s.setHeader('Content-Type',{'.js':'application/javascript','.css':'text/css','.html':'text/html','.png':'image/png'}[path.extname(f)]||'application/octet-stream');s.end(await fs.readFile(f));}catch{s.writeHead(404).end();}});
+const port=await listen(server),url='http://127.0.0.1:'+port+'/?gpu=off&drift-test=1';let br,p;
+const summary={};
+try{
+ br=await launch({width:1024,height:670});p=await open('about:blank',{width:1024,height:670});
+ await p.send('Page.enable');await p.send('Network.enable');await p.send('Network.setBlockedURLs',{urls:['https://*']});
+ const wait=async e=>{for(let i=0;i<200;i++){if(await p.evaluate(e))return;await sleep(55);}throw Error(e+' unavailable '+JSON.stringify(p.logs.slice(-8)));};
+ const nav=async()=>{await p.send('Page.navigate',{url});await wait('!!window.__polydrift && !__polydrift.game.playing');};
+ const down=(code,key,n)=>p.key('keyDown',code,n,key),up=(code,key,n)=>p.key('keyUp',code,n,key);
+ const tap=async(code,key,n)=>{await down(code,key,n);await up(code,key,n);};
+ const read=()=>p.evaluate("(()=>{const {game,player}=__polydrift,s=game.state,k=player(s);return {mode:s.drift.handling,practice:s.drift.driftPractice,changes:s.drift.modeChanges,charge:k.ice?.charge,speed:k.speed,jet:k.jet,selected:[...document.querySelectorAll('#roadModeHud [aria-pressed=true]')].map(x=>x.dataset.roadMode)};})()");
+ await nav();await p.evaluate("document.querySelector('#start').click()");await wait('__polydrift.game.playing&&__polydrift.game.state.lights<=0');
+ await tap('Digit4','4',52);let u=await read();assert.equal(u.mode,'ice');assert.equal(u.practice,false);assert.equal(u.changes.length,0);summary.unequipped=u;
+ await nav();await p.evaluate("document.querySelector('#driftPractice').click();document.querySelector('#start').click()");await wait('__polydrift.game.state.lights<=0');
+ await down('KeyW','w',87);await wait('__polydrift.player(__polydrift.game.state).speed>=17');
+ await down('ShiftRight','Shift',16);await wait('__polydrift.player(__polydrift.game.state).jet>0');
+ await tap('Digit4','4',52);await wait("__polydrift.game.state.drift.handling==='drift'");let v=await read();assert.equal(v.practice,true);assert.ok(v.jet>0);assert.deepEqual(v.selected,['drift']);summary.equippedDuringJet=v;
+ await up('ShiftRight','Shift',16);await wait('__polydrift.player(__polydrift.game.state).jet===0');await up('KeyW','w',87);
+ await fs.writeFile(path.join(out,'practice-hud.png'),await p.screenshot());
+ await tap('Digit3','3',51);await wait("__polydrift.game.state.drift.handling==='ice'");summary.backToIce=await read();
+ await p.evaluate("localStorage.setItem('polydrift.road-keys.v1',JSON.stringify(['KeyT','Digit4','Digit3']))");
+ await nav();let slots=()=>p.evaluate("[...document.querySelectorAll('[data-road-key-slot]')].map(e=>e.value)");
+ summary.legacy=await slots();assert.deepEqual(summary.legacy,['KeyT','Digit4','Digit3','Digit1']);
+ await p.evaluate("const e=document.querySelector('[data-road-key-slot=\"3\"]');e.value='KeyG';e.dispatchEvent(new Event('change',{bubbles:true}))");
+ await nav();summary.rebound=await slots();assert.deepEqual(summary.rebound,['KeyT','Digit4','Digit3','KeyG']);
+ await p.evaluate("document.querySelector('#driftPractice').click();document.querySelector('#start').click()");await wait('__polydrift.game.state.lights<=0');
+ await tap('KeyG','g',71);await wait("__polydrift.game.state.drift.handling==='drift'");
+ assert.equal(await p.evaluate("document.querySelector('#driftPracticeLive').textContent"),'G Drift');summary.reboundDrift=await read();
+ assert.deepEqual(p.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
+ await fs.writeFile(path.join(out,'browser-proof.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary));
+}finally{await p?.close().catch(()=>{});br?.kill();server.close();}
+

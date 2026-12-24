@@ -1,7 +1,7 @@
-// Keyboard bindings for the three live mode slots stay separate from driving,
+// Keyboard bindings for the four live mode slots stay separate from driving,
 // browser shortcuts, and other games on the same origin.
 export const ROAD_KEY_STORAGE='polydrift.road-keys.v1';
-export const DEFAULT_ROAD_KEYS=Object.freeze(['Digit1','Digit2','Digit3']);
+export const DEFAULT_ROAD_KEYS=Object.freeze(['Digit1','Digit2','Digit3','Digit4']);
 export const ROAD_KEY_OPTIONS=Object.freeze([
  ...'1234567890'.split('').map(c=>'Digit'+c),
  ...'ACEGHIJKLMNOPQSTUWYZ'.split('').map(c=>'Key'+c),
@@ -10,13 +10,13 @@ export const ROAD_KEY_OPTIONS=Object.freeze([
 const supported=new Set(ROAD_KEY_OPTIONS);
 export const roadKeyLabel=code=>code.startsWith('Numpad')?'Num '+code.slice(6):code.replace(/^(Digit|Key)/,'');
 export function resolveRoadKeys(requested,driveCodes=[]){
- const occupied=new Set(driveCodes),out=[null,null,null];
+ const occupied=new Set(driveCodes),out=DEFAULT_ROAD_KEYS.map(()=>null);
  for(let i=0;i<out.length;i++){
   const key=requested?.[i];
   if(supported.has(key)&&!occupied.has(key)){out[i]=key;occupied.add(key);}
  }
  for(let i=0;i<out.length;i++)if(!out[i]){
-  const key=[DEFAULT_ROAD_KEYS[i],...ROAD_KEY_OPTIONS].find(k=>!occupied.has(k));
+  const key=[DEFAULT_ROAD_KEYS[i],...ROAD_KEY_OPTIONS].find(k=>supported.has(k)&&!occupied.has(k));
   if(!key)throw Error('No free road slot key');
   out[i]=key;occupied.add(key);
  }

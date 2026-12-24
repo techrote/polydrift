@@ -6,7 +6,7 @@ export const ROAD_MODES=Object.freeze({
  ice:Object.freeze({label:'Ice',yaw:1.85,handYaw:1.68,align:.56,side:2.15,handSide:1.60,liftYaw:0,brakeGrip:0,liftSlip:0}),
  drift:Object.freeze({label:'Drift',yaw:1.56,handYaw:2.85,align:1.24,side:4.90,handSide:3.65,liftYaw:.52,brakeGrip:-.53,liftSlip:.60})
 });
-export const ROAD_SLOTS=Object.freeze(['grip','slide','ice']);
+export const ROAD_SLOTS=Object.freeze(['grip','slide','ice','drift']);
 const coeffs=Object.keys(ROAD_MODES.ice).filter(key=>key!=='label');
 export function setRoadMode(state,mode){
  const d=state?.drift;

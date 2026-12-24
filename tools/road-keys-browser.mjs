@@ -23,7 +23,7 @@ try{
  await page.screenshot({path:process.env.POLY_OUT+'/settings.png'});
  await page.reload();await page.waitForFunction(()=>window.__polydrift);
  await page.locator('#controlsBox summary').click();
- assert.deepEqual(await page.locator('[data-road-key-slot]').evaluateAll(a=>a.map(s=>s.value)),['KeyT','Digit1','Digit3']);
+ assert.deepEqual(await page.locator('[data-road-key-slot]').evaluateAll(a=>a.map(s=>s.value)),['KeyT','Digit1','Digit3','Digit4']);
  assert.match(await page.locator('#roadQuickHint').textContent(),/T Grip \/ 1 Slide \/ 3 Ice/);
  await page.locator('#controlsBox summary').click();
  await page.locator('#start').click();
@@ -56,6 +56,6 @@ try{
  assert.notEqual(await slot(0).inputValue(),'KeyT');
  assert.equal(await page.locator('[data-preset="0"]').inputValue(),'custom');
  await page.locator('#roadKeyReset').click();
- assert.deepEqual(await page.locator('[data-road-key-slot]').evaluateAll(a=>a.map(s=>s.value)),['Digit1','Digit2','Digit3']);
+ assert.deepEqual(await page.locator('[data-road-key-slot]').evaluateAll(a=>a.map(s=>s.value)),['Digit1','Digit2','Digit3','Digit4']);
  console.log(JSON.stringify(result));
 }finally{await browser?.close();server.kill();}

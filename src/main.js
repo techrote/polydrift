@@ -100,7 +100,8 @@ window.addEventListener('keydown', e => {
   if(bound || Object.hasOwn(activeDriveAliases(bindings[0]),e.code))return;
   if(game.playing&&!game.paused&&game.state?.drift){
     const slot=roadSlotEvent(e,roadKeys);
-    if(slot>=0){e.preventDefault();chooseRoadMode(ROAD_SLOTS[slot]);}
+    const requested=ROAD_SLOTS[slot];
+    if(requested&&(requested!=='drift'||game.state.drift.driftPractice)){e.preventDefault();chooseRoadMode(requested);}
   }
   if(!e.repeat&&e.code==='KeyV')visuals.toggle('waves');
   if(!e.repeat&&e.code==='KeyB')visuals.toggle('backdrop');
@@ -846,7 +847,7 @@ function renderRoadKeys(){
     button.textContent=roadKeyLabel(roadKeys[i])+' '+label;
     button.title=label+' handling / '+roadKeyLabel(roadKeys[i]);
   }
-  document.getElementById('roadQuickHint').textContent=ROAD_SLOTS.map((mode,i)=>roadKeyLabel(roadKeys[i])+' '+ROAD_MODES[mode].label).join(' / ');
+  document.getElementById('roadQuickHint').textContent=ROAD_SLOTS.map((mode,i)=>roadKeyLabel(roadKeys[i])+' '+ROAD_MODES[mode].label+(mode==='drift'?' (practice only)':'')).join(' / ');
 }
 document.getElementById('roadKeyReset').addEventListener('click',()=>{
   roadKeys=resolveRoadKeys(DEFAULT_ROAD_KEYS,driveCodes());saveRoadKeys(roadStorage(),roadKeys);
