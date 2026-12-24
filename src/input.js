@@ -221,7 +221,7 @@ export class InputDevices {
   }
 
   /** Bitmask for one local slot (0 or 1), keyboard and gamepad merged. */
-  mask(slot, ignoreKeyboard) {
+  mask(slot, ignoreKeyboard, practicePad = null) {
     if (!this.enabled) return 0;
     let m = 0;
     const map = this.lookup[slot] || {};
@@ -233,7 +233,22 @@ export class InputDevices {
     // The on-screen controls drive the first slot, which is the one every
     // single player and online match uses.
     const touch = slot === 0 && this.touch ? this.touch.mask : 0;
-    return m | touch | this.gamepadMask(slot);
+    return m | touch | (practicePad ? this.practiceGamepadMask(slot, practicePad) : this.gamepadMask(slot));
+  }
+
+  // Solo Drift/RC only. Keep the historical gamepad mapping for ranked modes.
+  practiceGamepadMask(slot, { jet, handbrake }) {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads || slot !== 0) return 0;
+    const pad = Array.from(navigator.getGamepads() || []).find(p => p?.connected && p.mapping === 'standard');
+    if (!pad) return this.gamepadMask(slot);
+    const b = (i) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.35;
+    const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+    return (b(7) || b(12) || y < -0.35 ? BTN.UP : 0)
+      | (b(6) || b(13) || y > 0.35 ? BTN.DOWN : 0)
+      | (b(14) || x < -0.35 ? BTN.LEFT : 0)
+      | (b(15) || x > 0.35 ? BTN.RIGHT : 0)
+      | (b(5) ? jet : 0)
+      | (b(0) ? handbrake : 0);
   }
 
   gamepadMask(slot) {

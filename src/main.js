@@ -43,6 +43,8 @@ import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/s
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
 
+const PRACTICE_PAD = Object.freeze({ jet: NITRO, handbrake: DRIFT });
+
 const TICK_MS = 1000 / 60;
 
 const canvas = document.getElementById('screen');
@@ -202,7 +204,7 @@ function frame(now) {
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet) && game.state.drift ? NITRO : 0));
+      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet) && game.state.drift ? NITRO : 0));
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
