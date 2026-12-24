@@ -103,7 +103,11 @@ window.addEventListener('keydown', e => {
   if(game.playing&&!game.paused&&game.state?.drift){
     const slot=roadSlotEvent(e,roadKeys);
     const requested=ROAD_SLOTS[slot];
-    if(requested&&(requested!=='drift'||game.state.drift.driftPractice)){e.preventDefault();chooseRoadMode(requested);}
+    if(requested&&(requested!=='drift'||game.state.drift.driftPractice)){
+      e.preventDefault();
+      chooseRoadMode(requested);
+      return;
+    }
   }
   if(!e.repeat&&e.code==='KeyV')visuals.toggle('waves');
   if(!e.repeat&&e.code==='KeyB')visuals.toggle('backdrop');
@@ -111,6 +115,11 @@ window.addEventListener('keydown', e => {
     e.preventDefault(); pauseBox.classList.add('hidden'); startRun();
   }
   if(!e.repeat&&e.code==='KeyF')visuals.toggle('atmosphere');
+  // Observe frame pacing without stealing a configured driving or road-mode key.
+  if(!e.defaultPrevented&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyM'){
+    game.meter = !game.meter;
+    e.preventDefault();
+  }
 });
 window.addEventListener('keyup', e => {
   handKeys.delete(e.code);
@@ -469,19 +478,6 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && game.playing && !visuals.modal.open && !rcTune.panel.open) {
     e.preventDefault();
     if (!e.repeat) togglePause();
-  }
-  // F for frames: how long the last frame took, how many simulation steps went
-  // into it, and how many triangles came out.
-  //
-  // It is here because of a question this could not otherwise answer. A car that
-  // appears to shiver at speed is either the road, the model or the frame rate,
-  // and the first two can be measured from a file while the third can only be
-  // measured on the machine it is happening on: if a frame runs over sixteen and
-  // a half milliseconds the loop puts two simulation steps into the next one,
-  // and one-two-one-two reads exactly like a vibration.
-  if ((e.key === 'm' || e.key === 'M') && !driveCodes().includes(e.code) && !rcTune.panel.open && !visuals.modal.open) {
-    game.meter = !game.meter;
-    e.preventDefault();
   }
 });
 
