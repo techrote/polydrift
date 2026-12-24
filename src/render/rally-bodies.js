@@ -1,5 +1,6 @@
 import {md,shade} from './colour.js';
 import { JDM_REFERENCE } from './jdm-reference.js';
+import { TOYOTA_PHOTO } from './toyota-photo.js';
 // Original chibi bodies. Front is +Z. Each station is [z, shoulder width/height,
 // upper width/height, surface extending to the previous station].
 const specs={
@@ -184,7 +185,7 @@ function scaleHeritage(id, spec){
  return {...make([name,group,note,paint,accent,[front,back,track*.5,radius,tread*.5],profile,head,tail,arch,aero,kit],true),style:'heritage',dimensions:d};
 }
 const chibi=Object.entries(specs).map(([key,s])=>[key,{...make(s),style:'chibi'}]);
-const heritage=Object.entries(specs).map(([key,s])=>[key+'-heritage',JDM_REFERENCE[key]??scaleHeritage(key,s)]);
+const heritage=Object.entries(specs).map(([key,s])=>[key+'-heritage',TOYOTA_PHOTO[key]??JDM_REFERENCE[key]??scaleHeritage(key,s)]);
 export const RALLY_BODIES=Object.freeze(Object.fromEntries([...heritage,...chibi]));
 export const BODY_KEY='polydrift.body.v1';
 export function bodyChoice(raw){return typeof raw==='string'&&Object.hasOwn(RALLY_BODIES,raw)?raw:'original';}

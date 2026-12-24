@@ -16,9 +16,9 @@ const meshes=new Set(),sideProfiles=new Set();
 for(const id of ids){
  const faces=garageFaces(id),m=RALLY_BODIES[id];
  if(m.meterShell){
-   const previous={'r34-heritage':564,'mr2-aw11-heritage':554,'ae86-heritage':560}[id];
+   const limit={'r34-heritage':4512,'mr2-aw11-heritage':6500,'ae86-heritage':6500}[id];
    const triangles=faces.reduce((total,f)=>total+f.p.length/3-2,0);
-   assert.ok(triangles>2500&&triangles<=(id==='ae86-heritage'?5500:8*previous),id+' triangle budget '+triangles);
+   assert.ok(triangles>2500&&triangles<=limit,id+' triangle budget '+triangles);
  }else assert.ok(faces.length>200&&faces.length<=420,id+' face budget '+faces.length);
  for(const {p} of faces){assert.ok(p.length>=9&&p.length<=24&&p.every(Number.isFinite));}
  const shell=RALLY_BODIES[id];
