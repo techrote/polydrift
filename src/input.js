@@ -239,8 +239,9 @@ export class InputDevices {
   // Solo Drift/RC only. Keep the historical gamepad mapping for ranked modes.
   practiceGamepadMask(slot, { jet, handbrake }) {
     if (typeof navigator === 'undefined' || !navigator.getGamepads || slot !== 0) return 0;
-    const pad = Array.from(navigator.getGamepads() || []).find(p => p?.connected && p.mapping === 'standard');
-    if (!pad) return this.gamepadMask(slot);
+    const pads = navigator.getGamepads() || [];
+    const pad = Array.from(pads).find(p => p?.connected && p.mapping === 'standard');
+    if (!pad) return pads[slot]?.connected === false ? 0 : this.gamepadMask(slot, pads);
     const b = (i) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.35;
     const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
     return (b(7) || b(12) || y < -0.35 ? BTN.UP : 0)
@@ -251,9 +252,9 @@ export class InputDevices {
       | (b(0) ? handbrake : 0);
   }
 
-  gamepadMask(slot) {
+  gamepadMask(slot, sampledPads) {
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return 0;
-    const pads = navigator.getGamepads();
+    const pads = sampledPads ?? navigator.getGamepads();
     const pad = pads ? pads[slot] : null;
     if (!pad) return 0;
     let m = 0;
