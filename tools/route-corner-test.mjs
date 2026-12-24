@@ -34,9 +34,12 @@ function pilot(s,c,layout,jetDone){
 }
 function fullLap(route,mode,layout,seed,strategy){
  const s=initial(route,mode,layout,seed), c=player(s);
- let i=0,peak=0,fast=0,jetDone=false,walls=0,error=0,peakX=0,jetPeak=0,unwrapped=0,maxS=0;
+ let i=0,peak=0,fast=0,jetDone=false,walls=0,error=0,peakX=0,jetPeak=0,unwrapped=0,maxS=0,jetStart=-1;
  for(;i<21590&&!s.finished&&unwrapped<s.route.metres;i++){
-  const {mask,bend}=pilot(s,c,layout,jetDone);
+  let {mask,bend}=pilot(s,c,layout,jetDone);
+  if(!jetDone&&(mask&NITRO))jetStart=i;
+  // Match the two-second held input used by the Basin boost regression.
+  if(jetStart>=0&&i<jetStart+120)mask=(mask&~BTN.DOWN)|BTN.UP|NITRO;
   if(strategy)strategy(s,c,bend);
   jetDone||=!!(mask&NITRO);
   const before=c.s; step(s,mask);

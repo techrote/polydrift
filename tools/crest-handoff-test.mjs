@@ -37,8 +37,12 @@ function pilot(s,c,jetDone){
 }
 function observe(route,seed){
   const {s,c}=newPractice(route,seed); const samples=[],masks=[];
+  let jetStart=-1;
   for(let t=0,jetDone=false;t<4200;t++){
-    const mask=pilot(s,c,jetDone);
+    let mask=pilot(s,c,jetDone);
+    if(!jetDone&&(mask&NITRO))jetStart=t;
+    // Match the two-second held input used by the Basin boost regression.
+    if(jetStart>=0&&t<jetStart+120)mask=(mask&~BTN.DOWN)|BTN.UP|NITRO;
     jetDone||=!!(mask&NITRO);
     masks.push(mask);step(s,mask);samples.push(sample(s,c));
   }
