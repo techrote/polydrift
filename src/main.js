@@ -33,7 +33,7 @@ import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
 import { DRIFT, freshDrift, driftResult } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
-import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling } from './game/rc-tuning.js';
+import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
 import { NITRO } from './game/ice-kart.js';
 import { isShiftJet, JetKeys } from './game/jet-keys.js';
 import { ROAD_MODES, ROAD_SLOTS, setRoadMode } from './game/road-modes.js';
@@ -425,8 +425,9 @@ function showResult(state) {
   const text = document.getElementById('overText');
 
   if (state.rc) {
-    title.textContent=done?'RC LAP COMPLETE':'RC SESSION OVER';
-    text.textContent='Unranked original-circuit run. No record saved.';
+    const result=rcResult(state);
+    title.textContent=result.title;
+    text.textContent=result.text;
   } else if (state.drift) {
     const result = driftResult(route, state);
     title.textContent = result.title;

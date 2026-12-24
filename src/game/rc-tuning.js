@@ -1,3 +1,5 @@
+import {formatTime,player} from './state.js';
+
 // Shared Classic Drift preset; RC allows independent unranked overrides.
 export const RC_KEY='polydrift.rc-tune.v1';
 export const RC_FIELDS=Object.freeze({
@@ -51,4 +53,15 @@ export function rcMotor(rc,forward) {
 export function capRcSpeed(rc,lit,speed,dt) {
  const cap=rc.driveTop/3.6;
  return lit?rc.jetTop/3.6:Math.max(cap,speed-(10+.09*speed)*dt);
+}
+
+// RC is for comparing setup changes, so show the measured lap and drift score
+// locally without reading or writing a practice or ranked record.
+export function rcResult(state) {
+ const lap=player(state).last;
+ const complete=state.finished && lap>0;
+ const time=complete ? 'Lap '+formatTime(lap) : 'No completed lap';
+ const points=Math.floor(state.drift.banked).toLocaleString();
+ return {title:complete?'RC LAP COMPLETE':'RC SESSION OVER',
+  text:time+' / '+points+' drift points. Unranked; no record saved.'};
 }
