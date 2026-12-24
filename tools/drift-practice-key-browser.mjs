@@ -38,4 +38,3 @@ try{
  assert.deepEqual(p.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
  await fs.writeFile(path.join(out,'browser-proof.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify(summary));
 }finally{await p?.close().catch(()=>{});br?.kill();server.close();}
-
