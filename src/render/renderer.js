@@ -315,6 +315,7 @@ export class Renderer {
     this.rt = graphics || new Batch(canvas);
     this.hudLayer = hudCanvas ? new Hud(hudCanvas) : null;
     this.cam = null;
+    this.tunedCameraTick = null;
     this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
     this.surf = 0;
     this.size(canvas.clientWidth || SCREEN_W, canvas.clientHeight || SCREEN_H);
@@ -323,6 +324,7 @@ export class Renderer {
   /** A new race: the camera must not glide in from where the last one ended. */
   reset() {
     this.cam = null;
+    this.tunedCameraTick = null;
     this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
   }
 
@@ -532,17 +534,43 @@ export class Renderer {
       roll: state.drift ? 0 : -p.yaw * 0.1 - back.bank * 0.22 - back.dish * 0.6,
     };
 
+    const tick=state.tick+(state.alpha||0);
+    const previousTick=this.tunedCameraTick;
     if (!this.cam) this.cam = { ...want };
     const cam = this.cam;
+    // Keep the tuned knob calibrated at 60 Hz at any render cadence.
+    // This path deliberately excludes Arcade and the untuned Basin camera.
+    const dt=previousTick==null ? 1 : Math.max(0,Math.min(6,tick-previousTick));
+    this.tunedCameraTick=rc?tick:null;
+    const response=rc ? (dt===0?0:-Math.expm1(dt*Math.log1p(-rc.cameraResponse))) : CAM_LAG;
     for (const key of ['x', 'y', 'z', 'pitch', 'roll']) {
-      cam[key] += (want[key] - cam[key]) * (rc?.cameraResponse??CAM_LAG);
+      cam[key] += (want[key] - cam[key]) * response;
+    }
+    if (rc) {
+      // Allow a little speed stretch but don't let render cadence turn the
+      // 2.4 m chase into a distant camera. Limit longitudinal lag only.
+      const sx=Math.sin(back.a), sz=Math.cos(back.a);
+      const along=(want.x-cam.x)*sx+(want.z-cam.z)*sz;
+      const ramp=(lo,hi,x)=>{
+        const u=Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
+        return u*u*(3-2*u);
+      };
+      const curve=Math.abs(Math.atan2(Math.sin(look.a-back.a),Math.cos(look.a-back.a)));
+      // Normalized damping already matches the 60 Hz feel through corners.
+      // Leave additional room for drift angle, runoff and tight approaches.
+      const straight=ramp(30,59,p.speed)*(1-ramp(.035,.12,curve))
+        *(1-ramp(.10,.32,Math.abs(p.yaw)))*(1-ramp(.43,.82,Math.abs(side)/Math.max(1,back.node.half)));
+      const allowance=1.65+(1-straight)*8;
+      const correction=Math.max(0,along-allowance);
+      cam.x+=sx*correction;
+      cam.z+=sz*correction;
     }
     // Heading is an angle, so it has to be eased the short way round or the
     // camera spins the wrong way through every hairpin that crosses north.
     let turn = want.yaw - cam.yaw;
     while (turn > Math.PI) turn -= Math.PI * 2;
     while (turn < -Math.PI) turn += Math.PI * 2;
-    cam.yaw += turn * (rc?Math.min(1,rc.cameraResponse+.12):CAM_LAG+.12);
+    cam.yaw += turn * (rc ? (dt===0?0:-Math.expm1(dt*Math.log1p(-Math.min(1,rc.cameraResponse+.12)))) : CAM_LAG+.12);
 
     /**
      * The lens, in pixels of the picture as it actually is.
@@ -572,7 +600,6 @@ export class Renderer {
     const view=projectedSide(cam,{x:anchor.x,y:spine.y+.8+runoffLift,z:anchor.z},this.rt.focal,this.rt.w);
     const half=state.drift&&route.basinScale?basinHalf(anchor.node,route):anchor.node.half;
     const target=edgeCameraTarget(side,half,view);
-    const tick=state.tick+(state.alpha||0);
     const easedEdge=easeEdgeCamera(this.edgeCamera,target,
       this.edgeCamera.tick===null?1:tick-this.edgeCamera.tick);
     this.edgeCamera={tick,...easedEdge};
