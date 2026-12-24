@@ -465,8 +465,8 @@ function togglePause() {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && game.playing && !visuals.modal.open && !rcTune.panel.open) {
-    togglePause();
     e.preventDefault();
+    if (!e.repeat) togglePause();
   }
   // F for frames: how long the last frame took, how many simulation steps went
   // into it, and how many triangles came out.
