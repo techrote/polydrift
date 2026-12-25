@@ -292,7 +292,9 @@
     <p>Original circuit · unranked. Changes apply in-place to the RC session. Body and collision scale are independent.</p>
     <div id="rcFields"></div>
     <label for="rcPreset">Shareable preset JSON</label><textarea id="rcPreset" rows="3" spellcheck="false"></textarea>
-    <div class="btns"><button type="button" id="rcApply">Apply settings</button><button type="button" id="rcExport">Show preset</button><button type="button" id="rcImport">Apply JSON</button><button type="button" id="rcReset">Reset to Classic preset</button></div>
+    <div class="btns"><button type="button" id="rcApply">Apply settings</button><button type="button" id="rcExport">Show preset</button><button type="button" id="rcImport">Apply JSON</button><button type="button" id="rcReset">Reset to Classic preset</button>
+      <button type="button" id="rcPrevious" aria-describedby="rcCompareHelp" disabled>Swap with previous tune</button></div>
+    <p id="rcCompareHelp" class="fineprint">Compare your last two tunes without restarting. Only the active tune is kept on reload.</p>
     <p id="rcStatus" role="status"></p>
   </dialog>
   <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">

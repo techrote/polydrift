@@ -2,12 +2,16 @@ import {RC_DEFAULTS,RC_FIELDS,RC_KEY,sanitizeRc} from './game/rc-tuning.js';
 export function wireRcPanel(onChange) {
  const panel=document.getElementById('rcDialog'), grid=document.getElementById('rcFields');
  const json=document.getElementById('rcPreset'), status=document.getElementById('rcStatus');
- let current=sanitizeRc({});
+ const previousButton=document.getElementById('rcPrevious');
+ let current=sanitizeRc({}), previous=null;
  try{current=sanitizeRc(JSON.parse(globalThis.localStorage?.getItem(RC_KEY)||'{}'));}catch{}
  const controls=new Map();
  function reflect(){for(const [key,node] of controls)node.value=current[key];}
  function apply(data,message) {
-  current=sanitizeRc(data);reflect();
+  const next=sanitizeRc(data);
+  if(Object.keys(next).some(key=>next[key]!==current[key]))previous=current;
+  current=next;reflect();
+  previousButton.disabled=previous===null;
   try{globalThis.localStorage?.setItem(RC_KEY,JSON.stringify(current));}catch{}
   status.textContent=message;onChange(get());
  }
@@ -35,6 +39,9 @@ export function wireRcPanel(onChange) {
  document.getElementById('rcApply').addEventListener('click',()=>commitFields('Applied to RC'));
  panel.addEventListener('cancel',()=>commitFields('Applied to RC'));
  document.getElementById('rcReset').addEventListener('click',()=>apply(RC_DEFAULTS,'Classic preset restored'));
+ previousButton.addEventListener('click',()=>{
+  if(previous!==null)apply(previous,'Swapped active and previous RC tunes');
+ });
  document.getElementById('rcExport').addEventListener('click',()=>{json.value=JSON.stringify(current,null,2);json.select();status.textContent='Preset ready to copy';});
  document.getElementById('rcImport').addEventListener('click',()=>{
   try{const p=JSON.parse(json.value);if(!p||typeof p!=='object'||Array.isArray(p))throw Error();
