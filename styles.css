@@ -144,6 +144,10 @@ button.primary {
 button.primary:hover { background: #ffdd85; }
 
 .panel.small button { width: 100%; margin-top: 8px; }
+#handlingReview { text-align:left;margin:8px 0; }
+#handlingReview summary { cursor:pointer; }
+#handlingReview p, #handlingReview ul { margin:4px 0; }
+#handlingReview ul { padding-left:1.3em; }
 
 .keys {
   width: 100%;

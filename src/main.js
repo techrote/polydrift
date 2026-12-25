@@ -64,7 +64,13 @@ const roadHUD=document.getElementById('roadModeHud');
 const roadStart=document.getElementById('roadModeStart');
 function chooseRoadMode(mode){
  if(!game.playing||game.paused||!game.state?.drift)return;
- if(setRoadMode(game.state,mode))renderDriftHUD(game.state);
+ const state=game.state;
+ if(setRoadMode(state,mode)){
+   const change=state.drift.modeChanges.at(-1);
+   change.atGrid=state.lights>0;
+   change.distance=Math.round(Math.max(0,player(state).s));
+   renderDriftHUD(state);
+ }
 }
 roadHUD.addEventListener('click',e=>{
  const button=e.target.closest('[data-road-mode]');
@@ -431,7 +437,27 @@ function finish(state) {
   showResult(state);
 }
 
+function renderHandlingReview(d) {
+  const details=document.getElementById('handlingReview');
+  details.hidden=!d;details.open=false;
+  const list=document.getElementById('handlingReviewList');
+  list.textContent='';
+  if(!d)return;
+  const changes=d.modeChanges??[], n=changes.length;
+  document.getElementById('handlingReviewLabel').textContent=
+    'Handling: '+(!n?'No switches':n===1?'1 switch':n+' switches');
+  document.getElementById('handlingReviewStart').textContent=
+    'Started in '+(ROAD_MODES[d.initialHandling]?.label??'Ice')+(n>4?' / Last 4 switches':'');
+  for(const {from,to,atGrid,distance} of changes.slice(-4)){
+    const item=document.createElement('li');
+    const where=atGrid?'Grid: ':Number.isFinite(distance)?distance+' m: ':'';
+    item.textContent=where+ROAD_MODES[from].label+' to '+ROAD_MODES[to].label;
+    list.appendChild(item);
+  }
+}
+
 function showResult(state) {
+  renderHandlingReview(state.drift);
   const p = player(state);
   const done = state.finished;
   const title = document.getElementById('overTitle');
