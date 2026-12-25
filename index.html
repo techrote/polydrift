@@ -140,8 +140,13 @@
           <label for="rallyBody">Body / Garage</label>
           <select id="rallyBody"><option value="original">Original Cloudline</option></select>
           <p id="rallyBodyNote" class="fineprint">Visual only. Handling and collision are unchanged.</p>
-          <canvas id="rallyBodyPreview" width="360" height="160" hidden aria-label="Selected rally body, rear three-quarter view"></canvas>
-          <button type="button" id="rallyBodyAngle" hidden>Show front</button>
+          <canvas id="rallyBodyPreview" width="360" height="160" aria-label="Original Cloudline, rear three-quarter view"></canvas>
+          <label for="rallyBodyAngle">Preview angle</label>
+          <select id="rallyBodyAngle">
+            <option value="rear">Rear three-quarter</option>
+            <option value="front">Front three-quarter</option>
+            <option value="side">Side profile</option>
+          </select>
         </div>
 
         </section>

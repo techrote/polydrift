@@ -38,8 +38,8 @@ export function paintPreview(canvas,id,yaw=.78){
 export function wireRallyGarage(){
  const select=document.getElementById('rallyBody'),note=document.getElementById('rallyBodyNote'),canvas=document.getElementById('rallyBodyPreview');
  const angle=document.getElementById('rallyBodyAngle');
- let choice='original',listener=()=>{},view=0;
- const views=[['rear three-quarter',.78,'Show front'],['front three-quarter',2.40,'Show side'],['side profile',Math.PI/2,'Show rear']];
+ let choice='original',listener=()=>{};
+ const views={rear:['rear three-quarter',.78],front:['front three-quarter',2.40],side:['side profile',Math.PI/2]};
  try{choice=bodyChoice(localStorage.getItem(BODY_KEY));}catch{}
  const requested=new URLSearchParams(location.search).get('body');
  if(requested && bodyChoice(requested)!=='original')choice=bodyChoice(requested);
@@ -52,16 +52,14 @@ export function wireRallyGarage(){
   select.append(opts);
  }
  function render(){
-  canvas.hidden=choice==='original';
   note.textContent=(RALLY_BODIES[choice]?.note?RALLY_BODIES[choice].note+' ':'')+ (RALLY_BODIES[choice]?.dimensions ? (RALLY_BODIES[choice].dimensions[3].toFixed(3)+' m reference wheelbase. ') : '') + 'Visual only; no change to handling or collision.';
-  angle.hidden=canvas.hidden;
-  const [label,yaw,next]=views[view];
-  canvas.setAttribute('aria-label','Selected body, '+label);
-  angle.textContent=next;
-  if(!canvas.hidden)paintPreview(canvas,choice,yaw);
+  const [label,yaw]=Object.hasOwn(views,angle.value)?views[angle.value]:views.rear;
+  const name=select.selectedOptions[0]?.textContent??'Original Cloudline';
+  canvas.setAttribute('aria-label',name+', '+label+' view');
+  paintPreview(canvas,choice,yaw);
  }
  select.value=choice;render();
- angle.addEventListener('click',()=>{view=(view+1)%views.length;render();});
+ angle.addEventListener('change',render);
  select.addEventListener('change',()=>{
   choice=bodyChoice(select.value);
   try{localStorage.setItem(BODY_KEY,choice);}catch{}
