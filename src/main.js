@@ -75,22 +75,34 @@ const visuals=wireGraphics({graphics,query:new URLSearchParams(location.search),
 }});
 const handKeys = new Set();
 const jetKeys=new JetKeys();
-let touchHand=false, touchJet=false;
-window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); touchHand=touchJet=false; touch.reset(); });
-const jetPad=document.getElementById('btnJet');
-for(const type of ['pointerdown','pointerup','lostpointercapture','pointercancel'])jetPad.addEventListener(type,e=>{
-  if(type==='pointerdown' && game.playing && !game.paused && game.state?.drift) {
-    jetPad.setPointerCapture(e.pointerId);
-    touchJet=true;
-  } else if(type!=='pointerdown') touchJet=false;
-  e.preventDefault();
-});
+function heldTouchAction(button) {
+  let owner = null;
+  const clear = () => {
+    const pointer = owner;
+    owner = null;
+    button.classList.remove('pressed');
+    if (pointer !== null && button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
+  };
+  button.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (owner !== null || !game.playing || game.paused || !game.state?.drift) return;
+    button.setPointerCapture(e.pointerId);
+    owner = e.pointerId;
+    button.classList.add('pressed');
+  });
+  for (const type of ['pointerup', 'lostpointercapture', 'pointercancel']) {
+    button.addEventListener(type, e => {
+      if (e.pointerId === owner) clear();
+    });
+  }
+  return { get active() { return owner !== null; }, clear };
+}
+const jetPad = document.getElementById('btnJet');
 const driftPad = document.getElementById('btnDrift');
-for (const type of ['pointerdown','pointerup','lostpointercapture','pointercancel']) driftPad.addEventListener(type, e => {
-  touchHand = type === 'pointerdown';
-  if (touchHand) driftPad.setPointerCapture(e.pointerId);
-  e.preventDefault();
-});
+const touchJet = heldTouchAction(jetPad);
+const touchHand = heldTouchAction(driftPad);
+function clearTouchActions() { touchHand.clear(); touchJet.clear(); }
+window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); clearTouchActions(); touch.reset(); });
 window.addEventListener('keydown', e => {
   if(visuals.modal.open||rcTune.panel.open||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
   const bound=ACTIONS.find(action=>bindings[0][action]===e.code);
@@ -211,7 +223,7 @@ function frame(now) {
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet) && game.state.drift ? NITRO : 0));
+      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
@@ -353,7 +365,7 @@ function startRun() {
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
   driftPad.hidden = jetPad.hidden = !game.state.drift;
-  handKeys.clear(); jetKeys.clear(); touchHand=touchJet=false;
+  handKeys.clear(); jetKeys.clear(); clearTouchActions();
   game.playing = true;
   game.paused = false;
   game.acc = 0;
@@ -395,6 +407,7 @@ function haunt(state) {
 }
 
 function toMenu() {
+  clearTouchActions();
   roadHUD.hidden=driftHUD.hidden=true;
   game.playing = false;
   game.paused = false;
@@ -409,6 +422,7 @@ function toMenu() {
 
 /** The end of a run: the board first, and the result card if it declines. */
 function finish(state) {
+  clearTouchActions();
   roadHUD.hidden=driftHUD.hidden=true;
   game.playing = false;
   sound.stop();
@@ -486,7 +500,7 @@ function setPaused(paused) {
   if (!game.playing || game.paused === paused) return;
   game.paused = paused;
   pauseBox.classList.toggle('hidden', !game.paused);
-  if (game.paused) { jetKeys.clear(); touchHand=touchJet=false; touch.reset(); sound.stop(); }
+  if (game.paused) { jetKeys.clear(); clearTouchActions(); touch.reset(); sound.stop(); }
   else { sound.start(); canvas.focus(); }
 }
 
