@@ -70,7 +70,7 @@ try {
   })()`);
   const receipt=()=>page.evaluate("({...__polydrift.game.state.coastCatch.result,heading:__polydrift.game.state.drift.handling,title:document.querySelector('#overTitle').textContent,pb:localStorage.getItem('polydrift.rocket-basin.best.coast')})");
   const done="!!__polydrift.game.state.coastCatch?.result && !__polydrift.game.playing";
-  await page.evaluate("document.querySelector('#coastCatch').click()");
+  await page.evaluate("document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#coastCatch').click()");
   await wait("!!__polydrift.game.state.coastCatch && __polydrift.game.playing");
   assert.equal(await page.evaluate('__polydrift.game.state.drift.handling'),'slide');
   await wait(done); const lateSlide=await receipt();

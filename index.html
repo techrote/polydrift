@@ -51,43 +51,22 @@
           <h1>POLY<span>DRIFT</span></h1>
           <p class="tag">Jet karts in an ocean of plasma. Throw it sideways, catch the slide, burn out of the corner.</p>
         </header>
-        <div class="launch-instrument">
-          <div><p class="eyebrow">RENDER SYSTEM</p><p id="gpuStatus" role="status" class="fineprint">Starting WebGPU.</p></div>
-          <button type="button" data-open-graphics><b>Graphics lab</b><small id="graphicsSummary"></small></button>
-        </div>
-        <section class="launch-drive" aria-label="Race setup">
-          <p class="eyebrow">01 / SESSION SETUP</p>
-        <div class="row">
-          <label>Session</label>
-          <div class="btns">
-            <button data-mode="drift" class="active">Drift attack</button>
-            <button data-mode="gp">Grand Prix</button>
-            <button data-mode="qual">Qualifying</button>
+        <nav class="menu-nav" aria-label="Main menu">
+          <button type="button" data-menu-page="drive" aria-controls="menu-drive" aria-pressed="true">Drive</button>
+          <button type="button" data-menu-page="challenges" aria-controls="menu-challenges" aria-pressed="false">Challenges</button>
+          <button type="button" data-menu-page="garage" aria-controls="menu-garage" aria-pressed="false">Garage</button>
+          <button type="button" data-menu-page="settings" aria-controls="menu-settings" aria-pressed="false">Settings</button>
+          <button type="button" data-menu-page="records" aria-controls="menu-records" aria-pressed="false">Records</button>
+        </nav>
+        <section class="launch-drive menu-page" id="menu-drive" aria-label="Drive">
+          <h2>Pick a session</h2>
+          <div class="session-grid" aria-label="Session">
+            <button type="button" data-mode="drift" class="active"><b>Drift Attack</b><small>Chain slides and chase a score</small></button>
+            <button type="button" data-mode="gp"><b>Grand Prix</b><small>Race seven rivals</small></button>
+            <button type="button" data-mode="qual"><b>Qualifying</b><small>Set your fastest solo lap</small></button>
+            <button type="button" data-mode="rc" id="rcModeEntry"><b>RC Mode</b><small>Unranked freedom to tune</small></button>
           </div>
-        </div>
-        <div class="launch-rc">
-          <button data-mode="rc" type="button" id="rcModeEntry"><b>RC Mode</b><small>Original circuits / unranked tuning</small></button>
-          <button id="rcSetup" type="button" data-open-rc>RC settings</button>
-        </div>
-        <div class="launch-rc"><button type="button" id="sweeperTrial"><b>Sweeper Trial</b><small>The Pass / 535 m / time and drift points</small></button>
-          <button type="button" id="reversalLab"><b>Reversal Lab</b><small>The Pass / 795 m / compare two lines</small></button></div>
-        <div class="launch-rc"><button type="button" id="jetExit"><b>Jet Exit</b><small>Coast / save half a tank for the exit</small></button>
-          <button type="button" id="coastCatch"><b>Coast Catch</b><small>Coast / drift, then thread a 14 m gate</small></button></div>
         <p id="modeBlurb" class="fineprint"></p>
-        <div class="row" id="driftVenueRow"><label for="driftVenue">Drift layout</label>
-          <select id="driftVenue">
-            <option value="auto">Auto · match circuit</option>
-            <option value="classic">Original circuit</option>
-            <option value="basin">Open plasma basin</option>
-          </select>
-        </div>
-        <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
-          <select id="roadModeStart"><option value="auto" selected>Auto / default</option><option value="ice">Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / always-on handbrake (practice)</option></select>
-          <label><input id="driftPractice" type="checkbox"> Equip Drift (separate practice scores)</label>
-          <label id="basinXRow" hidden><input id="basinX" type="checkbox"> Equip Basin X Lab (unranked). Brake to plant the car; test a sharper exit. <small id="basinXHint"></small></label>
-          <small id="handbrakeDefault" hidden>Handbrake held automatically; this does not change the selected handling profile.</small>
-        </div>
-
         <details class="circuit-picker">
           <summary><span>Circuit</span><b id="currentCircuit">The pass</b></summary>
           <label class="circuit-filter">Find a circuit <input id="circuitSearch" type="search" placeholder="e.g. Monaco" autocomplete="off"><small id="circuitCount">27 circuits</small></label>
@@ -120,8 +99,25 @@
             <button data-route="baku">Baku</button>
             <button data-route="losail">Losail</button>
           </div>
+          <p id="routeBlurb" class="fineprint"></p>
         </details>
-        <p id="routeBlurb" class="fineprint"></p>
+
+        <div class="menu-tuning">
+          <button id="rcSetup" type="button" data-open-rc hidden>RC settings</button>
+          <details class="drive-options"><summary>Session options</summary>
+        <div class="row" id="driftVenueRow"><label for="driftVenue">Drift layout</label>
+          <select id="driftVenue">
+            <option value="auto">Auto · match circuit</option>
+            <option value="classic">Original circuit</option>
+            <option value="basin">Open plasma basin</option>
+          </select>
+        </div>
+        <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
+          <select id="roadModeStart"><option value="auto" selected>Auto / default</option><option value="ice">Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / always-on handbrake (practice)</option></select>
+          <label><input id="driftPractice" type="checkbox"> Equip Drift (separate practice scores)</label>
+          <label id="basinXRow" hidden><input id="basinX" type="checkbox"> Equip Basin X Lab (unranked). Brake to plant the car; test a sharper exit. <small id="basinXHint"></small></label>
+          <small id="handbrakeDefault" hidden>Handbrake held automatically; this does not change the selected handling profile.</small>
+        </div>
 
         <div class="row" id="skillRow">
           <label>Skill</label>
@@ -142,8 +138,25 @@
           </div>
         </div>
         <p id="wingBlurb" class="fineprint"></p>
+          </details>
+        </div>
+        </section>
+
+        <section class="menu-page" id="menu-challenges" aria-label="Challenges" hidden>
+          <h2>Driving challenges</h2>
+          <p class="fineprint">Pick a short, unranked run. Your regular circuit selection stays put.</p>
+          <div class="challenge-grid">
+            <button type="button" id="sweeperTrial"><b>Sweeper Trial</b><small>The Pass · 535 m · Time and drift points</small></button>
+            <button type="button" id="reversalLab"><b>Reversal Lab</b><small>The Pass · 795 m · Compare two lines</small></button>
+            <button type="button" id="jetExit"><b>Jet Exit</b><small>Coast · Save half a tank for the exit</small></button>
+            <button type="button" id="coastCatch"><b>Coast Catch</b><small>Coast · Drift, then thread a 14 m gate</small></button>
+          </div>
+        </section>
+
+        <section class="menu-page" id="menu-garage" aria-label="Garage" hidden>
+          <h2>Garage</h2>
         <div class="rally-garage" aria-label="Car body">
-          <label for="rallyBody">Body / Garage</label>
+          <label for="rallyBody">Car body</label>
           <select id="rallyBody"><option value="original">Original Cloudline</option></select>
           <p id="rallyBodyNote" class="fineprint">Visual only. Handling and collision are unchanged.</p>
           <canvas id="rallyBodyPreview" width="360" height="160" aria-label="Original Cloudline, rear three-quarter view"></canvas>
@@ -156,7 +169,10 @@
         </div>
 
         </section>
-        <details class="launch-preferences"><summary>Race lighting & audio</summary>
+        <section class="menu-page settings-page" id="menu-settings" aria-label="Settings" hidden>
+          <h2>Settings</h2>
+          <button class="settings-graphics" type="button" data-open-graphics><b>Graphics & presets</b><small id="graphicsSummary"></small></button>
+          <details class="launch-preferences"><summary>Lighting & audio</summary>
         <div class="row">
           <label>Sunset</label>
           <div class="btns">
@@ -202,6 +218,8 @@
           <table aria-label="Drift quick slots"><thead><tr><th>Drift quick slot</th><th>Key</th></tr></thead><tbody id="roadKeysBody"></tbody></table>
           <button type="button" id="roadKeyReset">Reset handling keys</button>
           <p id="roadKeyNote" class="status" role="status">Picking an occupied slot key swaps the two. Driving keys are reserved.</p>
+        </details>
+        <details class="racing-tips"><summary>Racing tips</summary>
           <ul class="hints">
             <li><b>Two ways out.</b> Qualifying is an empty circuit and one
               number: your quickest single lap. A grand prix is seven other cars,
@@ -240,15 +258,22 @@
               race.</li>
           </ul>
         </details>
+        <p id="gpuStatus" role="status" class="fineprint">Starting WebGPU.</p>
+        </section>
 
-        <details id="scoresBox">
+        <section class="menu-page" id="menu-records" aria-label="Records" hidden>
+          <h2>Race records</h2>
+          <p id="recordsUnavailable" class="fineprint" hidden>Choose Grand Prix or Qualifying on the Drive page to view that circuit’s leaderboard.</p>
+        <details id="scoresBox" open>
           <summary>Score board <span id="scoresLevel" class="shape"></span></summary>
           <table class="scores"><tbody id="scoresBody"></tbody></table>
           <p id="scoresNote" class="fineprint"></p>
         </details>
 
+        </section>
         <div class="panelFooter">
-          <button id="start" class="primary">RACE</button>
+          <span id="driveSelection">The Pass</span>
+          <button id="start" class="primary">Start Drift Attack</button>
         </div>
       </div>
     </div>
@@ -272,15 +297,15 @@
 
     <div id="pause" class="overlay hidden">
       <div class="panel small">
-        <p class="eyebrow">CLOUDLINE // LIVE SESSION</p>
-        <h2>IN THE PITS</h2>
-        <p class="status">Esc to carry on, or press resume.</p>
+        <p class="eyebrow">CURRENT SESSION</p>
+        <h2>Paused</h2>
+
         <p id="pausePadHint" class="fineprint" hidden>On a standard controller, press Start to resume.</p>
-        <button id="resume" class="primary">RESUME</button>
-        <button id="retryPaused" type="button" data-retry-practice hidden>RESTART PRACTICE</button>
+        <button id="resume" class="primary">Resume driving</button>
+        <button id="retryPaused" type="button" data-retry-practice hidden>Restart practice</button>
     <button id="rcPause" type="button" data-open-rc hidden>RC settings</button>
-        <button type="button" data-open-graphics>GRAPHICS LAB</button>
-        <button id="quit">BACK TO THE MENU</button>
+        <button type="button" data-open-graphics>Graphics & presets</button>
+        <button id="quit">Main menu</button>
       </div>
     </div>
 
@@ -294,7 +319,7 @@
           <ul id="handlingReviewList"></ul>
         </details>
         <button id="retryResult" type="button" data-retry-practice hidden>TRY AGAIN</button>
-        <button id="overBack" class="primary">BACK TO THE MENU</button>
+        <button id="overBack" class="primary">Main menu</button>
       </div>
     </div>
   </div>

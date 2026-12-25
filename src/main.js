@@ -482,7 +482,7 @@ function haunt(state) {
   });
 }
 
-function toMenu() {
+function toMenu(page = 'drive') {
   clearTouchActions();
   roadHUD.hidden=driftHUD.hidden=true;
   game.playing = false;
@@ -490,6 +490,7 @@ function toMenu() {
   sound.stop();
   touch.show(false);
   menu.classList.remove('hidden');
+  showMenuPage(page, true);
   pauseBox.classList.add('hidden');
   renderer.reset();
   if(graphics)graphics.skyAxis=null;
@@ -629,6 +630,22 @@ window.addEventListener('keydown', (e) => {
 
 // --- The menu -----------------------------------------------------------------
 
+const menuPanel = menu.querySelector('.panel');
+const menuPages = [...menu.querySelectorAll('[data-menu-page]')];
+function showMenuPage(page, focus = false) {
+  for (const button of menuPages) {
+    const active = button.dataset.menuPage === page;
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+    if (active && focus) button.focus();
+  }
+  menu.querySelector('.panelFooter').hidden = page !== 'drive';
+  menuPanel.scrollTop = 0;
+}
+for (const button of menuPages) {
+  button.addEventListener('click', () => showMenuPage(button.dataset.menuPage));
+}
+
 function pick(attr, onPick) {
   for (const button of document.querySelectorAll(`[data-${attr}]`)) {
     button.addEventListener('click', () => {
@@ -652,11 +669,16 @@ circuitSearch.addEventListener('input',()=>{
     b.hidden=!b.textContent.toLowerCase().includes(needle);
     if(!b.hidden)hits++;
   }
-  document.getElementById('circuitCount').textContent=hits+' circuits';
+  document.getElementById('circuitCount').textContent=hits+(hits===1?' circuit':' circuits');
 });
 pick('route', (value) => {
   route = value;
   document.getElementById('currentCircuit').textContent=document.querySelector('[data-route="'+route+'"]').textContent;
+  const picker = circuitSearch.closest('details');
+  picker.open = false;
+  circuitSearch.value = '';
+  circuitSearch.dispatchEvent(new Event('input'));
+  picker.querySelector('summary').focus();
   renderMode();
   document.getElementById('routeBlurb').textContent = ROUTES[route].blurb;
   renderScores(mode, route, tier);
@@ -670,7 +692,10 @@ pick('skill', (value) => {
 
 venue.addEventListener('change',renderMode);
 function renderMode() {
-  document.getElementById('start').textContent=({drift:'Launch Drift Attack',rc:'Launch RC Mode',gp:'Start Grand Prix',qual:'Start qualifying'})[mode];
+  for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  document.getElementById('start').textContent=({drift:'Start Drift Attack',rc:'Start RC Mode',gp:'Start Grand Prix',qual:'Start Qualifying'})[mode];
+  document.getElementById('driveSelection').textContent = document.getElementById('currentCircuit').textContent;
+  document.getElementById('rcSetup').hidden = mode !== 'rc';
   document.getElementById('skillRow').classList.toggle('hidden',mode !== 'gp');
   document.getElementById('skillBlurb').hidden=mode !== 'gp';
   document.getElementById('wingRow').classList.toggle('hidden',mode === 'drift'||mode==='rc');
@@ -757,8 +782,7 @@ const nameEntry = new NameEntry(document.getElementById('hiscoreLetters'), (name
   pending.open = false;
   hiscoreBox.classList.add('hidden');
   renderScores(pending.mode, pending.route, pending.tier, place);
-  document.getElementById('scoresBox').open = true;
-  toMenu();
+  toMenu('records');
   syncScores();
 });
 
@@ -909,8 +933,10 @@ function boardName(m, r, t) {
 }
 
 function renderScores(m, r, t, freshPlace = 0) {
-  if (mode === 'drift'||mode==='rc') { document.querySelector('#scoresBox')?.classList.add('hidden'); return; }
-  document.querySelector('#scoresBox')?.classList.remove('hidden');
+  const hasBoard = m === 'gp' || m === 'qual';
+  document.getElementById('scoresBox').hidden = !hasBoard;
+  document.getElementById('recordsUnavailable').hidden = hasBoard;
+  if (!hasBoard) return;
   const body = document.getElementById('scoresBody');
   document.getElementById('scoresLevel').textContent = boardName(m, r, t);
   body.innerHTML = '';
