@@ -111,9 +111,7 @@ window.addEventListener('keydown', e => {
   }
   if(!e.repeat&&e.code==='KeyV')visuals.toggle('waves');
   if(!e.repeat&&e.code==='KeyB')visuals.toggle('backdrop');
-  if (!e.repeat && e.code==='KeyR' && game.state?.drift && (game.playing || overBox.classList.contains('hidden')===false)) {
-    e.preventDefault(); pauseBox.classList.add('hidden'); startRun();
-  }
+  if (!e.repeat && e.code==='KeyR' && retryPractice()) e.preventDefault();
   if(!e.repeat&&e.code==='KeyF')visuals.toggle('atmosphere');
   // Observe frame pacing without stealing a configured driving or road-mode key.
   if(!e.defaultPrevented&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyM'){
@@ -351,6 +349,7 @@ function startRun() {
     game.state.ghost = null;
   } else haunt(game.state);
   document.getElementById('rcPause').hidden=mode!=='rc';
+  for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
   driftPad.hidden = jetPad.hidden = !game.state.drift;
@@ -452,6 +451,15 @@ function showResult(state) {
   overBox.classList.remove('hidden');
 }
 
+function retryPractice() {
+  if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
+  pauseBox.classList.add('hidden');
+  touch.reset();
+  startRun();
+  return true;
+}
+const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
+for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
 document.getElementById('overBack').addEventListener('click', () => {
   overBox.classList.add('hidden');
