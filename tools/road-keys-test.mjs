@@ -25,3 +25,8 @@ assert.deepEqual(resolveRoadKeys(['KeyT','Digit4','Digit3'],['Digit1']),['KeyT',
 assert.deepEqual(assignRoadKey(DEFAULT_ROAD_KEYS,3,'Digit2'),['Digit1','Digit4','Digit3','Digit2']);
 assert.equal(roadSlotEvent({code:'Digit4'},DEFAULT_ROAD_KEYS),3);
 console.log('Road key checks pass: defaults, swaps, driving priority, persistence, corrupt settings, Shift drift, reserved input.');
+
+const {basinXKey}=await import('../src/game/road-keys.js');
+assert.equal(basinXKey(['Digit1','Digit2','Digit3','Digit4'],[]),'Digit5');
+assert.equal(basinXKey(['Digit1','Digit2','Digit5','Digit4'],['Digit6']),'Digit7');
+assert.equal(basinXKey(['Digit1','Digit2','Digit3','Digit4'],['Digit5','Digit6','Digit7','Digit8','Digit9','Numpad1']),'Numpad2');

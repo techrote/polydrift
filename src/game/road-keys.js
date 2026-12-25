@@ -38,6 +38,13 @@ export function assignRoadKey(keys,slot,code,driveCodes=[]){
  next[slot]=code;
  return next;
 }
+// One extra shortcut for an opt-in lab only: never displace a saved slot or driving key.
+export function basinXKey(roadKeys,driveCodes=[]){
+ const used=new Set([...roadKeys,...driveCodes]);
+ return ROAD_KEY_OPTIONS.find(k=>k.startsWith('Digit')&&Number(k.slice(-1))>=5&&!used.has(k))
+   ?? ROAD_KEY_OPTIONS.find(k=>k.startsWith('Numpad')&&!used.has(k))
+   ?? null;
+}
 export function roadSlotEvent(event,keys){
  if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.altKey||
     ['INPUT','SELECT','TEXTAREA','BUTTON'].includes(event.target?.tagName)||event.target?.isContentEditable)return -1;

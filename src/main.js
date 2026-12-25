@@ -41,7 +41,7 @@ import { NITRO } from './game/ice-kart.js';
 import { isShiftJet, JetKeys } from './game/jet-keys.js';
 import { ROAD_MODES, ROAD_SLOTS, setRoadMode } from './game/road-modes.js';
 import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
-  resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys } from './game/road-keys.js';
+  resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys, basinXKey } from './game/road-keys.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
@@ -123,7 +123,8 @@ window.addEventListener('keydown', e => {
   if(bound || Object.hasOwn(activeDriveAliases(bindings[0]),e.code))return;
   if(game.playing&&!game.paused&&game.state?.drift){
     const slot=roadSlotEvent(e,roadKeys);
-    const requested=ROAD_SLOTS[slot];
+    const experiment=game.state.drift.xLab?basinXKey(roadKeys,driveCodes()):null;
+    const requested=ROAD_SLOTS[slot]??(experiment&&roadSlotEvent(e,[experiment])===0?'x':null);
     if(requested&&(requested!=='drift'||game.state.drift.driftPractice)){
       e.preventDefault();
       chooseRoadMode(requested);
@@ -229,11 +230,16 @@ function pollPracticePause() {
   }
   const pad = selectedPracticePad(navigator.getGamepads?.());
   if (!pad) { lastPausePad = null; return; }
-  const held = !!pad.buttons[9]?.pressed;
-  const pressed = lastPausePad?.index === pad.index && lastPausePad.id === pad.id
-    && !lastPausePad.held && held;
-  lastPausePad = { index: pad.index, id: pad.id, held };
-  if (pressed && !document.querySelector('dialog[open]')) togglePause();
+  const held=!!pad.buttons[9]?.pressed, swap=!!pad.buttons[3]?.pressed;
+  const same=lastPausePad?.index===pad.index&&lastPausePad.id===pad.id;
+  const pressed=same&&!lastPausePad.held&&held;
+  const swapPressed=same&&!lastPausePad.swap&&swap;
+  lastPausePad={index:pad.index,id:pad.id,held,swap};
+  if(document.querySelector('dialog[open]'))return;
+  if(pressed){togglePause();return;}
+  if(swapPressed&&!game.paused&&game.state.drift.xLab){
+    chooseRoadMode(game.state.drift.handling==='x'?'slide':'x');
+  }
 }
 
 function frame(now) {
@@ -973,6 +979,11 @@ function renderRoadKeys(){
     button.textContent=roadKeyLabel(roadKeys[i])+' '+label;
     button.title=label+' handling / '+roadKeyLabel(roadKeys[i]);
   }
+  const key=basinXKey(roadKeys,usedDriving),xButton=document.getElementById('basinXLive');
+  xButton.textContent=key?roadKeyLabel(key)+' X':'X mode';
+  xButton.title='Basin X'+(key?' / '+roadKeyLabel(key):'')+' / Pad Y swaps Slide and X';
+  const xHint=document.getElementById('basinXHint');
+  xHint.textContent='Launch in X. '+(key?roadKeyLabel(key)+' selects X; ':'')+'pad Y swaps Slide and X.';
   document.getElementById('roadQuickHint').textContent=ROAD_SLOTS.map((mode,i)=>roadKeyLabel(roadKeys[i])+' '+ROAD_MODES[mode].label+(mode==='drift'?' (practice only)':'')).join(' / ');
 }
 document.getElementById('roadKeyReset').addEventListener('click',()=>{

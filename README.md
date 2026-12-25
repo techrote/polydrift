@@ -271,4 +271,4 @@ is MIT; see [LICENSE](LICENSE).
 
 ### Basin X Lab
 
-In Drift Attack on a Rocket Basin, enable **Basin X Lab** before starting. X has a stronger planting response under the normal brake and a sharper steering response than Grip. Switch to Grip or back to **X mode** from the driving HUD to compare without resetting the car, fuel or score. The whole session is unranked, even if you switch away from X. Classic circuits, RC, ranked races and the three standalone drills keep their existing handling.
+In Drift Attack on a Rocket Basin, enable **Basin X Lab** before starting. X has a stronger planting response under the normal brake and a sharper steering response than Grip. Switch to Slide with **2** by default and back to **X** with **5** (or the unused number shown in the HUD). On a standard controller, **Y** swaps Slide and X without taking your hands off steering or breaking the jet. Both switches preserve the existing momentum, fuel and score. The whole session is unranked, even if you switch away from X. Classic circuits, RC, ranked races and the three standalone drills keep their existing handling.
