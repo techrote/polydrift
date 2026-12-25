@@ -2,8 +2,16 @@ import { roadRecordSuffix } from './road-modes.js';
 
 export const DRIFT = 64;
 
+export function automaticHandbrake(d){
+  return d.holdHandbrake===true||d.handling==='drift';
+}
+
+export function driftHudCallout(d){
+  return d.callout || (automaticHandbrake(d)?'AUTO HANDBRAKE':'HOLD DRIFT IN A TURN')+' / STRAIGHTEN TO BANK';
+}
+
 export function freshDrift(){
-  return {handling:'ice',initialHandling:'ice',modeChanges:[],banked:0,chain:0,angle:0,quiet:.25,active:0,over:0,callout:'HOLD THROTTLE • TAP DRIFT IN A TURN'};
+  return {handling:'ice',initialHandling:'ice',modeChanges:[],banked:0,chain:0,angle:0,quiet:.25,active:0,over:0,callout:''};
 }
 
 export function tickDriftScore(d,c,events,dt,finished=false){

@@ -31,7 +31,7 @@ import { wireRallyGarage } from './rally-garage.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
-import { DRIFT, freshDrift, driftResult } from './game/drift.js';
+import { DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
 import { NITRO } from './game/ice-kart.js';
@@ -322,7 +322,7 @@ function renderDriftHUD(state) {
   for(const button of document.querySelectorAll('[data-road-mode]'))button.setAttribute('aria-pressed',String(button.dataset.roadMode===d.handling));
   const score = Math.floor(d.banked);
   const chain = Math.floor(d.chain);
-  const text = chain > 0 ? 'CHAIN +' + chain.toLocaleString() + ' / ' + Math.round(d.angle) + '°' : d.callout;
+  const text = chain > 0 ? 'CHAIN +' + chain.toLocaleString() + ' / ' + Math.round(d.angle) + '°' : driftHudCallout(d);
   const ice=player(state).ice;
   const fuel=Math.round((ice?.charge??1)*100)+'%';
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;

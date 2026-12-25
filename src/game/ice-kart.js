@@ -1,6 +1,6 @@
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
-import { DRIFT } from './drift.js';
+import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
@@ -55,7 +55,7 @@ export function iceStep(state,car,mask,dt){
   const k=car.ice??=( {vx:Math.sin(road.a)*car.speed,vz:Math.cos(road.a)*car.speed,
     heading:road.a,omega:0,wheel:0,brake:0,boost:0,charge:1,jetSpent:false} );
   const target=Number(!!(mask&BTN.RIGHT))-Number(!!(mask&BTN.LEFT));
-  const hand=state.drift.holdHandbrake===true||state.drift.handling==='drift'||!!(mask&DRIFT), brake=!!(mask&(BTN.DOWN|BTN.SWITCH));
+  const hand=automaticHandbrake(state.drift)||!!(mask&DRIFT), brake=!!(mask&(BTN.DOWN|BTN.SWITCH));
   const power=!!(mask&(BTN.UP|BTN.FIRE));
   const profile=blendRoadMode(state.drift,k,dt);
   const lift=Number(!power||brake)*clamp(Math.hypot(k.vx,k.vz)/12,0,1);
