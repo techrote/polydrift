@@ -457,22 +457,21 @@ document.getElementById('overBack').addEventListener('click', () => {
   overBox.classList.add('hidden');
   toMenu();
 });
-document.getElementById('resume').addEventListener('click', () => {
-  game.paused = false;
-  pauseBox.classList.add('hidden');
-});
+document.getElementById('resume').addEventListener('click', () => setPaused(false));
 document.getElementById('quit').addEventListener('click', () => {
   overBox.classList.add('hidden');
   toMenu();
 });
 document.getElementById('btnPause').addEventListener('click', togglePause);
 
-function togglePause() {
-  if (!game.playing) return;
-  game.paused = !game.paused;
+function togglePause() { setPaused(!game.paused); }
+
+function setPaused(paused) {
+  if (!game.playing || game.paused === paused) return;
+  game.paused = paused;
   pauseBox.classList.toggle('hidden', !game.paused);
   if (game.paused) { jetKeys.clear(); touchHand=touchJet=false; touch.reset(); sound.stop(); }
-  else sound.start();
+  else { sound.start(); canvas.focus(); }
 }
 
 window.addEventListener('keydown', (e) => {
