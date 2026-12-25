@@ -1,5 +1,15 @@
 # Handling changes across two-way Basin sectors
 
+## Try it on The Pass
+
+1. Choose **Drift attack → Open plasma basin → The pass**. Set **Starting handling** to **Ice / momentum**. Leave **Equip Drift** off for this comparison: Ice and Grip are available without enabling the fourth mode.
+2. Make one run staying on Ice. On a second run, try Grip as the steering direction reverses in the tight S-bend about 6.8 km along the course. Keep jet off through the pair so you can compare the catch, not the boost. Ice is normally **3** and Grip **1**; use the keys shown on the live handling buttons if you remapped them.
+3. Look for a cleaner catch and whether your first slide still banks. On a gentler pair such as The Boulevard, try keeping Ice to carry the slide instead. A run that uses multiple modes is recorded as mixed handling, not compared against a single-mode best.
+
+The replay found a small gain on The Pass: about 0.08 seconds over the 795 m sector, with the same banked score. Treat the cleaner catch as the useful thing to test. This is a suggested human drill, not a human-tested line or a full-lap advantage.
+
+## Replay and results
+
 Run `node tools/chicane-mode-study.mjs` from the repository. The replay uses the actual Basin layouts, normal 60 Hz game step and button masks, one fixed seed, no boost, and the same Ice approach in every arm. It drives from the starting grid rather than placing the car at a corner. The first sector button is issued at entry; mixed modes issue a second one at the geometry-defined reversal. The test checks that the switch itself writes no pose, momentum, fuel or score and that the mixed runs retain the Arsenal suffix.
 
 Each sector spans 795 metres. The Pass turns approximately −96.5° then +97.7° over the two measured 320 m arcs (switch at s=6,810 m). The Boulevard reverses +32.4°/−31.3° (11,870 m); The Grand Circuit +40.0°/−39.8° (16,590 m). Steering inputs adapt to the car using one common policy; identical approach is checked, not identical post-switch inputs. `pace` scales that policy’s target speed and is not a game setting.

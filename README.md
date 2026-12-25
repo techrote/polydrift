@@ -18,6 +18,8 @@ Open [localhost:8080](http://localhost:8080/). The server needs Node.js and the 
 - **Drift Attack → Open plasma basin:** use the whole floor. Ice is the momentum-oriented baseline; choose **Drift / always-on handbrake** if you want the brake held there too. The **Equip Drift** checkbox makes the Drift handling choice available in practice; it is not the same setting as the automatic handbrake. Check the HUD for **AUTO HANDBRAKE** or **HOLD DRIFT IN A TURN**.
 - **RC Mode:** unranked practice on the original circuits. Get to **RC settings** from the menu or the in-run pause screen. Adjust scale, camera and power independently. **Show preset** gives shareable JSON; **Apply JSON** imports it. **Swap with previous tune** compares the last two applied tunes in this session, without restarting the run. **Reset to Classic preset** restores the starting tune.
 
+Want to try switching handling mid-drift? Start with [the Ice-to-Grip drill on The Pass](docs/basin-chicane-mode-study.md#try-it-on-the-pass).
+
 **Graphics Lab** has Clear Line, Charged and Fever Dream presets. Check the Render System status first. If WebGPU isn't available, the compatibility renderer still runs the game, but not the WebGPU effects. To deliberately compare the fallback, open [localhost:8080/?gpu=off](http://localhost:8080/?gpu=off). That URL does not change your saved graphics preset.
 
 ---
