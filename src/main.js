@@ -474,6 +474,14 @@ document.getElementById('btnPause').addEventListener('click', togglePause);
 
 function togglePause() { setPaused(!game.paused); }
 
+document.addEventListener('visibilitychange', () => {
+  // Backgrounding solo practice must not cost a run. Never resume automatically.
+  if (!document.hidden || !game.playing || !game.state?.drift) return;
+  input.down.clear();
+  handKeys.clear();
+  setPaused(true);
+});
+
 function setPaused(paused) {
   if (!game.playing || game.paused === paused) return;
   game.paused = paused;
