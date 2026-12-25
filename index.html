@@ -316,6 +316,16 @@
       <p id="astraStatus" class="fineprint" role="status"></p>
       <div id="graphicsFields"></div>
       <button type="button" id="resetGraphics">Reset graphics</button>
+      <details class="fx-share">
+        <summary>Share a graphics look</summary>
+        <label for="graphicsShareText">Graphics code</label>
+        <textarea id="graphicsShareText" rows="4" cols="28" spellcheck="false"></textarea>
+        <div>
+          <button type="button" id="exportGraphicsLook">Get current code</button>
+          <button type="button" id="importGraphicsLook">Apply pasted code</button>
+        </div>
+        <p id="graphicsShareStatus" class="fineprint" role="status"></p>
+      </details>
     </fieldset>
   </dialog>
 

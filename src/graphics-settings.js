@@ -45,6 +45,20 @@ export function cleanGraphics(input={}) {
  }
  return out;
 }
+// A portable look is plain data, never a URL, script or drive tune.
+export function exportGraphicsLook(values,look){
+ return JSON.stringify({format:'polydrift.graphics',version:1,look,values:cleanGraphics(values)},null,2);
+}
+export function importGraphicsLook(source,looks){
+ let data;
+ try{data=JSON.parse(source);}catch{return null;}
+ if(data?.format!=='polydrift.graphics'||data.version!==1||
+    !looks.some(x=>x.id===data.look)||!data.values||Array.isArray(data.values))return null;
+ const values=cleanGraphics(data.values);
+ if(Object.keys(data.values).length!==Object.keys(values).length||
+    !Object.keys(values).every(key=>Object.hasOwn(data.values,key)&&data.values[key]===values[key]))return null;
+ return {look:data.look,values};
+}
 export function readGraphics(storage){
  try{return JSON.parse(storage?.getItem(GRAPHICS_KEY)||'null')||{};}catch{return {};}
 }
@@ -108,6 +122,18 @@ export function wireGraphics({graphics,onChange,query,root=document}){
  lookSelect.addEventListener('change',()=>{look=lookSelect.value;apply();});
  function choosePreset(id){state=cleanGraphics({...GRAPHICS_PRESETS[id],backdrop:state.backdrop,carEffects:state.carEffects});preset=id;apply();}
  for(const b of root.querySelectorAll('[data-visual-preset]'))b.addEventListener('click',()=>choosePreset(b.dataset.visualPreset));
+ const shareText=get('graphicsShareText'),shareStatus=get('graphicsShareStatus');
+ get('exportGraphicsLook').addEventListener('click',()=>{
+   shareText.value=exportGraphicsLook(state,look);
+   shareText.focus();shareText.select();
+   shareStatus.textContent='Graphics code selected. Copy it to share this look.';
+ });
+ get('importGraphicsLook').addEventListener('click',()=>{
+   const imported=importGraphicsLook(shareText.value,looks);
+   if(!imported){shareStatus.textContent='This is not a supported Polydrift graphics code. Current settings are unchanged.';return;}
+   state=imported.values;look=imported.look;preset=null;apply();
+   shareStatus.textContent='Imported graphics look. Driving settings are unchanged.';
+ });
  get('resetGraphics').addEventListener('click',()=>{look=DEFAULT_LOOK;state=cleanGraphics(GRAPHICS_PRESETS.Charged);preset='Charged';apply();});
  for(const b of root.querySelectorAll('[data-open-graphics]'))b.addEventListener('click',()=>{modal.showModal();});
  if(!graphics){get('graphicsUnavailable').hidden=false;get('graphicsControlBody').disabled=true;}

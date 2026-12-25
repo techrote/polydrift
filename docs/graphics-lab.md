@@ -21,3 +21,11 @@ WebGL fallback remains playable and disables unsupported GPU settings explicitly
 Kerr remains an optional local upstream renderer; its third-party files are
 not part of this checkout. Browser validation should compare the same Monaco
 camera, exercise real preset/slider state, and verify both menu and pause paths.
+
+To share an exact custom look, open **Share a graphics look**, choose **Get
+current code** and copy the selected text. Paste it into the same panel on
+another browser and choose **Apply pasted code**. The code includes the look
+bank selection and visual settings, including the backdrop and car effects.
+It contains no controls, driving tune, route, or records. An unsupported
+code does not replace your current look. The WebGL fallback leaves the
+WebGPU controls, including this panel, disabled.
