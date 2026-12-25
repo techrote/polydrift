@@ -169,6 +169,10 @@ export function rebindAction(bindings, action, code) {
   next[action]=code;
   return next;
 }
+export function selectedPracticePad(pads) {
+  return Array.from(pads ?? []).find(p => p?.connected && p.mapping === 'standard');
+}
+
 export class InputDevices {
   constructor(bindings = loadBindings(), { drivingAliases = false } = {}) {
     this.drivingAliases = drivingAliases;
@@ -240,7 +244,7 @@ export class InputDevices {
   practiceGamepadMask(slot, { jet, handbrake }) {
     if (typeof navigator === 'undefined' || !navigator.getGamepads || slot !== 0) return 0;
     const pads = navigator.getGamepads() || [];
-    const pad = Array.from(pads).find(p => p?.connected && p.mapping === 'standard');
+    const pad = selectedPracticePad(pads);
     if (!pad) return pads[slot]?.connected === false ? 0 : this.gamepadMask(slot, pads);
     const b = (i) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.35;
     const x = pad.axes[0] || 0, y = pad.axes[1] || 0;

@@ -23,7 +23,7 @@ import { Highscores, levelOf, makeId, NAME_LENGTH, placeOf } from './highscores.
 import { bestPosted, keepOwn, ownBest, postGhost } from './ghosts.js';
 import { pack, unpack } from './game/ghost.js';
 import {
-  ACTIONS, activeDriveAliases, InputDevices, keyLabel, loadBindings, PRESETS, rebindAction, saveBindings,
+  ACTIONS, activeDriveAliases, InputDevices, keyLabel, loadBindings, PRESETS, rebindAction, saveBindings, selectedPracticePad,
 } from './input.js';
 import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
@@ -217,10 +217,26 @@ const game = {
  * freeze the page for a second and then kill you at a corner you never saw.
  * Time missed while nobody was looking is simply forgiven.
  */
+let lastPausePad = null;
+function pollPracticePause() {
+  if (!game.playing || !game.state?.drift || document.hidden) {
+    lastPausePad = null;
+    return;
+  }
+  const pad = selectedPracticePad(navigator.getGamepads?.());
+  if (!pad) { lastPausePad = null; return; }
+  const held = !!pad.buttons[9]?.pressed;
+  const pressed = lastPausePad?.index === pad.index && lastPausePad.id === pad.id
+    && !lastPausePad.held && held;
+  lastPausePad = { index: pad.index, id: pad.id, held };
+  if (pressed && !document.querySelector('dialog[open]')) togglePause();
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(250, now - game.last);
   game.last = now;
+  pollPracticePause();
 
   let steps = 0;
   if (game.playing && !game.paused) {
@@ -347,6 +363,7 @@ function renderDriftHUD(state) {
   driftHUD.textContent = (state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
 function startRun() {
+  lastPausePad = null;
   sound.wake();
   game.state = makeRace({ route, mode: mode === 'drift' || mode === 'rc' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
   game.state.playerShell=garage.get();
@@ -367,6 +384,7 @@ function startRun() {
     game.state.ghost = null;
   } else haunt(game.state);
   document.getElementById('rcPause').hidden=mode!=='rc';
+  document.getElementById('pausePadHint').hidden=!game.state.drift;
   for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
@@ -517,6 +535,7 @@ function togglePause() { setPaused(!game.paused); }
 document.addEventListener('visibilitychange', () => {
   // Backgrounding solo practice must not cost a run. Never resume automatically.
   if (!document.hidden || !game.playing || !game.state?.drift) return;
+  lastPausePad = null;
   input.down.clear();
   handKeys.clear();
   setPaused(true);
