@@ -630,9 +630,19 @@ window.addEventListener('keydown', (e) => {
 
 // --- The menu -----------------------------------------------------------------
 
+// Let focused menu controls handle native activation before the keyboard
+// event reaches the driving handler on window. Do not suppress the default.
+for (const overlay of [menu, pauseBox, overBox]) {
+  overlay.addEventListener('keydown', (event) => {
+    if (['Enter', 'NumpadEnter', 'Space'].includes(event.code) &&
+      event.target?.closest?.('button, summary')) event.stopPropagation();
+  });
+}
+
 const menuPanel = menu.querySelector('.panel');
 const menuPages = [...menu.querySelectorAll('[data-menu-page]')];
 function showMenuPage(page, focus = false) {
+  if (page !== 'settings') cancelKeyRebind();
   for (const button of menuPages) {
     const active = button.dataset.menuPage === page;
     button.setAttribute('aria-pressed', String(active));
@@ -987,6 +997,17 @@ const KEY_LABELS = {
 };
 
 let binding = null;
+const controlsBox = document.getElementById('controlsBox');
+const bindHint = document.getElementById('bindHint');
+function cancelKeyRebind() {
+  if (!binding) return;
+  binding = null;
+  bindHint.textContent = 'Key change cancelled.';
+  renderKeys();
+}
+controlsBox.addEventListener('toggle', () => {
+  if (!controlsBox.open) cancelKeyRebind();
+});
 const roadKeyTable=document.getElementById('roadKeysBody');
 const roadKeyNote=document.getElementById('roadKeyNote');
 function renderRoadKeys(){
@@ -1042,8 +1063,13 @@ function renderKeys() {
     const td = document.createElement('td');
     const button = document.createElement('button');
     button.className = 'keyBtn';
+    button.dataset.bindAction = action;
     button.textContent = keyLabel(bindings[0][action]);
     button.addEventListener('click', () => {
+      if (binding && binding !== action) {
+        const previous = body.querySelector('[data-bind-action="' + binding + '"]');
+        previous.textContent = keyLabel(bindings[0][binding]);
+      }
       binding = action;
       button.textContent = '...';
       document.getElementById('bindHint').textContent = `Press a key for ${KEY_LABELS[action]}.`;
@@ -1081,6 +1107,9 @@ function renderKeys() {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (binding && (!controlsBox.open || menu.classList.contains('hidden') ||
+    document.getElementById('menu-settings').hidden || visuals.modal.open ||
+    rcTune.panel.open)) cancelKeyRebind();
   if (!binding) return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -1094,9 +1123,11 @@ window.addEventListener('keydown', (e) => {
       roadKeyNote.textContent='A handling shortcut moved to avoid a driving-key conflict.';
     }
   }
+  const action = binding;
   binding = null;
-  document.getElementById('bindHint').textContent = e.code==='Escape'?'Key change cancelled.':'Key applied and saved. Click another key to change it.';
+  bindHint.textContent = e.code==='Escape'?'Key change cancelled.':'Key applied and saved. Click another key to change it.';
   renderKeys();
+  document.querySelector('[data-bind-action="' + action + '"]').focus();
 }, true);
 
 // --- The picker's own input -----------------------------------------------------

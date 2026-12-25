@@ -31,7 +31,7 @@ handling only. No live preview, ranked scoring, track or physics changes.
 
 ## Try Coast Catch
 
-Open **Race Setup → Coast Catch**. You start in Slide on the Coast plasma basin.
+Open **Challenges → Coast Catch**. You start in Slide on the Coast plasma basin.
 Build a drift, then choose whether to keep it or straighten for the amber gate.
 Use **5** (X handling), **2** (Slide), or **Y** on a standard controller to
 switch between Slide and X. A clean Slide entry can fit; X is not required.

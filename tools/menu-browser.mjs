@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const root=fileURLToPath(new URL('../',import.meta.url));
+const root=process.env.POLY_MENU_ROOT ? path.resolve(process.env.POLY_MENU_ROOT) : fileURLToPath(new URL('../',import.meta.url));
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve(server.address().port)));
 const stop=server=>new Promise(resolve=>server.close(resolve));
 const debug=http.createServer();
@@ -56,7 +56,10 @@ try {
       }
     };
     const key=async (key,code)=>{
-      for(const type of ['keyDown','keyUp'])await page.send('Input.dispatchKeyEvent',{type,key,code});
+      const windowsVirtualKeyCode = {Escape:27,Enter:13,Space:32,Tab:9,KeyK:75}[code];
+      const text = {Enter:'\r',Space:' ',KeyK:'k'}[code] || '';
+      await page.send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode,text,unmodifiedText:text});
+      await page.send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode});
     };
     const shot=async prefix=>{
       if(!process.env.POLY_MENU_SHOTS)return;
@@ -81,6 +84,36 @@ try {
     await nav('settings');
     await click('#controlsBox summary');
     await assertPage('document.querySelectorAll("#keysBody tr").length>2');
+    if(width===1280){
+      const focus=selector=>page.evaluate('document.querySelector('+JSON.stringify(selector)+').focus()');
+      const bindings='localStorage.getItem("polydrift.bindings.v1")';
+      const original=await page.evaluate(bindings);
+
+      await click('#keysBody .keyBtn');
+      await assertPage('document.querySelector("#bindHint").textContent.startsWith("Press a key")');
+      await nav('drive');
+      await key('Tab','Tab'); // Drive -> Challenges
+      await assertPage('document.activeElement.dataset.menuPage==="challenges"');
+      await key('Enter','Enter');
+      await assertPage('!document.querySelector("#menu-challenges").hidden');
+      assert.equal(await page.evaluate(bindings),original,'Leaving Controls cancels rebind without consuming Enter');
+
+      await key('Tab','Tab'); // Challenges -> Garage
+      await key(' ','Space');
+      await assertPage('!document.querySelector("#menu-garage").hidden');
+      await nav('settings');
+      await click('#keysBody .keyBtn');
+      await click('#controlsBox summary');
+      await key('Enter','Enter'); // Re-open Controls, not a driving bind.
+      await assertPage('document.querySelector("#controlsBox").open');
+      assert.equal(await page.evaluate(bindings),original);
+
+      await focus('#keysBody .keyBtn');
+      await key('Enter','Enter');
+      await key('k','KeyK');
+      assert.notEqual(await page.evaluate(bindings),original,'An intentional in-panel binding saves');
+      await assertPage('document.activeElement.matches("#keysBody button") && document.querySelector("#bindHint").textContent.startsWith("Key applied")');
+    }
     await click('#controlsBox summary');
     await click('.settings-graphics');
     await wait('document.querySelector("#graphicsDialog").open');
@@ -108,10 +141,13 @@ try {
     await wait('document.querySelector("#rcDialog").open');
     await shot('rc-tuning');
     await click('#rcClose');
-    await click('#resume');
+    if(width===1280){
+      await page.evaluate('document.querySelector("#resume").focus()');
+      await key(' ','Space');
+    }else await click('#resume');
     await wait('!__polydrift.game.paused && __polydrift.game.playing');
     assert.deepEqual(page.logs.filter(x=>x.level==='error'),[]);
-    checks.push({width,realInputs:width===390?'touch emulation + keyboard':'mouse + keyboard',circuit:'Monaco',coastCatch:true,rcMenuAndPause:true});
+    checks.push({width,realInputs:width===390?'touch emulation + keyboard':'mouse + Tab/Enter/Space + rebind',circuit:'Monaco',coastCatch:true,rcMenuAndPause:true});
     await page.close();page=null;
   }
   console.log(JSON.stringify(checks));

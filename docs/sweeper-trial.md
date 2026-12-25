@@ -1,6 +1,6 @@
 # Sweeper Trial
 
-From Race Setup choose **Sweeper Trial**. It launches a standalone practice section on the existing **Pass / Open plasma basin**, with 250 m to accelerate before timing starts. Follow the main line. Keep faster handling for time, or switch for a better drift score; no switch is required and switching itself gives no points. The result reports elapsed gate-to-gate time and points actually banked during the section, not points already banked on the approach. Retry repeats the same start and seed. Back restores the prior menu selection.
+From Challenges choose **Sweeper Trial**. It launches a standalone practice section on the existing **Pass / Open plasma basin**, with 250 m to accelerate before timing starts. Follow the main line. Keep faster handling for time, or switch for a better drift score; no switch is required and switching itself gives no points. The result reports elapsed gate-to-gate time and points actually banked during the section, not points already banked on the approach. Retry repeats the same start and seed. Back restores the prior menu selection.
 
 The course and handling are unchanged. This standalone trial does not write local personal bests, ghosts, or online records. Original circuits, RC tuning, standard Drift and GP are untouched. The ordinary countdown and controls apply; the HUD separates distance to start from elapsed time and distance to exit. Gates are at 6830 m and 7365 m, and require forward travel in that order. No new art or terrain.
 
