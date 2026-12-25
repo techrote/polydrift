@@ -606,3 +606,8 @@ details>.fx-grid { margin-top:.55rem; }
 #rcModeEntry small{color:#d4bdf0;font-size:.82em;}
 
 .rally-garage{margin:.55rem 0 .9rem;display:grid;grid-template-columns:auto minmax(9em,1fr);align-items:center;gap:.45rem .8rem}.rally-garage .fineprint,.rally-garage canvas{grid-column:1/-1;margin:0}.rally-garage canvas{width:min(100%,360px);height:auto;border:1px solid #493d63;border-radius:6px;background:#151128}
+
+#menu #sweeperTrial{display:flex;align-items:baseline;gap:.7em;flex-wrap:wrap;border-color:#51a9bb;text-align:left}
+#sweeperTrial small{color:#a9dded;font-size:.82em}
+
+#driftHud.sweeper-trial{bottom:max(8%,48px);letter-spacing:0;padding:.35rem .55rem;}

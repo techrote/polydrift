@@ -33,6 +33,7 @@ import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
 import { DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
+import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from './game/sweeper-trial.js';
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
 import { NITRO } from './game/ice-kart.js';
 import { isShiftJet, JetKeys } from './game/jet-keys.js';
@@ -246,6 +247,8 @@ function frame(now) {
       game.acc -= TICK_MS;
       steps++;
       step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
+      const trial=game.state.sweeper;
+      if(trial&&stepSweeper(trial,game.state.tick,player(game.state).s,game.state.drift.banked))game.state.finished=true;
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
@@ -360,34 +363,43 @@ function renderDriftHUD(state) {
   const ice=player(state).ice;
   const fuel=Math.round((ice?.charge??1)*100)+'%';
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
+  if(state.sweeper){
+    driftHUD.textContent = sweeperHUD(state.sweeper,state.tick,player(state).s)+' / '+score.toLocaleString()+' pts / '+jet;
+    return;
+  }
   driftHUD.textContent = (state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
-function startRun() {
+function startRun(drill=false) {
+  const trial=drill===true;
+  const sessionMode=trial?'drift':mode;
+  const sessionRoute=trial?SWEEPER.route:route;
   lastPausePad = null;
   sound.wake();
-  game.state = makeRace({ route, mode: mode === 'drift' || mode === 'rc' ? 'qual' : mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
+  game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
   game.state.playerShell=garage.get();
-  if (mode === 'drift' || mode === 'rc') {
+  if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
-    game.state.route = driftCourse(game.state.route,mode==='rc'?'classic':venue.value,ROUTES[route].real);
+    game.state.route = driftCourse(game.state.route,trial?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
     const start=initialRoadHandling(roadStart.value);
-    game.state.drift.holdHandbrake=holdHandbrakeByDefault(mode,!game.state.route.basinScale);
+    game.state.drift.holdHandbrake=holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
     game.state.drift.driftPractice=start==='drift'||document.getElementById('driftPractice').checked;
     game.state.drift.initialHandling=game.state.drift.handling=start;
-    if(mode==='rc')game.state.rc=rcTune.get();
-    game.state.classicTune = fixedClassicTune(mode, game.state.route);
+    if(sessionMode==='rc')game.state.rc=rcTune.get();
+    game.state.classicTune = fixedClassicTune(sessionMode, game.state.route);
     game.state.laps = 1;
     game.state.clock = 360;
     game.state.lights = 60;
     const kart=player(game.state);
-    kart.s=0;kart.lap=0;kart.x=0;
+    kart.s=trial?SWEEPER.spawn:0;kart.lap=0;kart.x=0;
+    if(trial)game.state.sweeper=startSweeper();
     game.state.ghost = null;
   } else haunt(game.state);
-  document.getElementById('rcPause').hidden=mode!=='rc';
+  document.getElementById('rcPause').hidden=sessionMode!=='rc';
   document.getElementById('pausePadHint').hidden=!game.state.drift;
   for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
+  driftHUD.classList.toggle('sweeper-trial',trial);
   driftPad.hidden = jetPad.hidden = !game.state.drift;
   handKeys.clear(); jetKeys.clear(); clearTouchActions();
   game.playing = true;
@@ -481,7 +493,10 @@ function showResult(state) {
   const title = document.getElementById('overTitle');
   const text = document.getElementById('overText');
 
-  if (state.rc) {
+  if(state.sweeper){
+    const result=sweeperResult(state.sweeper);
+    title.textContent=result.title;text.textContent=result.text;
+  } else if (state.rc) {
     const result=rcResult(state);
     title.textContent=result.title;
     text.textContent=result.text;
@@ -513,12 +528,13 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  startRun();
+  startRun(!!game.state.sweeper);
   return true;
 }
 const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
+document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));
 document.getElementById('overBack').addEventListener('click', () => {
   overBox.classList.add('hidden');
   toMenu();
