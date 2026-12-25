@@ -383,7 +383,7 @@ function renderDriftHUD(state) {
     driftHUD.textContent = sweeperHUD(state.sweeper,state.tick,player(state).s)+' / '+score.toLocaleString()+' pts / '+jet;
     return;
   }
-  driftHUD.textContent = (state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
+  driftHUD.textContent = (d.xLab?'BASIN X UNRANKED / ':state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
 function startRun(drill=false) {
   const reversal=drill==="reversal";
@@ -399,7 +399,9 @@ function startRun(drill=false) {
   if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
     game.state.route = driftCourse(game.state.route,trial?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
-    const start=jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
+    const xLab=!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked;
+    game.state.drift.xLab=xLab;
+    const start=xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
     game.state.drift.holdHandbrake=holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
     game.state.drift.driftPractice=!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
     game.state.drift.initialHandling=game.state.drift.handling=start;
@@ -419,6 +421,7 @@ function startRun(drill=false) {
   document.getElementById('pausePadHint').hidden=!game.state.drift;
   for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
+  document.getElementById('basinXLive').classList.toggle('hidden',!game.state.drift?.xLab);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
   driftHUD.classList.toggle('sweeper-trial',trial);
   driftPad.hidden = jetPad.hidden = !game.state.drift;
@@ -656,6 +659,7 @@ function renderMode() {
   document.getElementById('driftVenueRow').classList.toggle('hidden',mode !== 'drift');
   document.getElementById('roadModeRow').classList.toggle('hidden',mode !== 'drift'&&mode!=='rc');
   const classic=mode==='rc'||venue.value==='classic'||(venue.value==='auto'&&ROUTES[route].real);
+  document.getElementById('basinXRow').hidden=mode!=='drift'||classic;
   const held=holdHandbrakeByDefault(mode,classic);
   roadStart.options[0].textContent=held?'Auto / Ice + held handbrake':'Auto / Ice (momentum)';
   document.getElementById('handbrakeDefault').hidden=!held;

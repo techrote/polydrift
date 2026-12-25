@@ -31,7 +31,7 @@ function pulse(mode,turn){
  }
  return {entry,peak,yaw,recovery,exit:c.speed,score:s.drift.banked,x:c.x,wall,spin};
 }
-const arms=Object.fromEntries(Object.keys(ROAD_MODES).map(mode=>[mode,[pulse(mode,BTN.RIGHT),pulse(mode,BTN.LEFT)]]));
+const arms=Object.fromEntries(Object.keys(ROAD_MODES).filter(mode=>mode!=='x').map(mode=>[mode,[pulse(mode,BTN.RIGHT),pulse(mode,BTN.LEFT)]]));
 console.log(JSON.stringify(arms,null,2));
 for(let side=0;side<2;side++){
  assert.ok(arms.grip[side].peak<arms.slide[side].peak-3,'Grip catches quicker than loose Slide');

@@ -55,6 +55,8 @@ export function driftResult(route, state) {
   const suffix = roadRecordSuffix(d);
   const key = route + (state.route.basinScale ? '' : state.classicTune ? (d.holdHandbrake ? '/classic/scale-v2/held' : '/classic/scale-v2') : '/classic') + suffix;
   const score = Math.floor(d.banked);
+  if(d.xLab)return {title:'BASIN X / '+(state.finished?'LAP COMPLETE':'SESSION OVER'),
+    text:score.toLocaleString()+' points / Experimental session. No record saved.'};
   const category = suffix === '/practice-drift' ? 'practice'
     : suffix === '/arsenal' ? 'mixed-handling'
     : suffix ? suffix.slice(1).replace(/^./, c => c.toUpperCase()) : 'Ice';

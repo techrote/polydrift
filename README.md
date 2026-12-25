@@ -267,3 +267,8 @@ The fifth game built this way, after
 Circuit geometry for the twenty-four real ones is derived from OpenStreetMap and
 carries **ODbL 1.0** — see [docs/CIRCUITS.md](docs/CIRCUITS.md). Everything else
 is MIT; see [LICENSE](LICENSE).
+
+
+### Basin X Lab
+
+In Drift Attack on a Rocket Basin, enable **Basin X Lab** before starting. X has a stronger planting response under the normal brake and a sharper steering response than Grip. Switch to Grip or back to **X mode** from the driving HUD to compare without resetting the car, fuel or score. The whole session is unranked, even if you switch away from X. Classic circuits, RC, ranked races and the three standalone drills keep their existing handling.

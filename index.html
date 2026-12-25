@@ -30,6 +30,7 @@
       <button type="button" data-road-mode="slide" aria-pressed="false">2 Slide</button>
       <button type="button" data-road-mode="ice" aria-pressed="true">3 Ice</button>
       <button type="button" id="driftPracticeLive" class="hidden" data-road-mode="drift" aria-pressed="false">Drift</button>
+      <button type="button" id="basinXLive" class="hidden" data-road-mode="x" aria-pressed="false">X mode</button>
     </div>
 
     <div id="touch" class="hidden">
@@ -82,6 +83,7 @@
         <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
           <select id="roadModeStart"><option value="auto" selected>Auto / default</option><option value="ice">Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / always-on handbrake (practice)</option></select>
           <label><input id="driftPractice" type="checkbox"> Equip Drift (separate practice scores)</label>
+          <label id="basinXRow" hidden><input id="basinX" type="checkbox"> Equip Basin X Lab (unranked). Brake to plant the car; test a sharper exit.</label>
           <small id="handbrakeDefault" hidden>Handbrake held automatically; this does not change the selected handling profile.</small>
         </div>
 

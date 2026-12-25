@@ -4,13 +4,14 @@ export const ROAD_MODES=Object.freeze({
  grip:Object.freeze({label:'Grip',yaw:1.58,handYaw:1.08,align:1.12,side:4.65,handSide:2.25,liftYaw:.12,brakeGrip:.82,liftSlip:0}),
  slide:Object.freeze({label:'Slide',yaw:1.75,handYaw:1.75,align:.70,side:3.10,handSide:2.30,liftYaw:.95,brakeGrip:-.95,liftSlip:.72}),
  ice:Object.freeze({label:'Ice',yaw:1.85,handYaw:1.68,align:.56,side:2.15,handSide:1.60,liftYaw:0,brakeGrip:0,liftSlip:0}),
+ x:Object.freeze({label:'X',yaw:1.68,handYaw:1.38,align:1.64,side:7.15,handSide:2.35,liftYaw:.30,brakeGrip:2.65,liftSlip:.10}),
  drift:Object.freeze({label:'Drift',yaw:1.56,handYaw:2.85,align:1.24,side:4.90,handSide:3.65,liftYaw:.52,brakeGrip:-.53,liftSlip:.60})
 });
 export const ROAD_SLOTS=Object.freeze(['grip','slide','ice','drift']);
 const coeffs=Object.keys(ROAD_MODES.ice).filter(key=>key!=='label');
 export function setRoadMode(state,mode){
  const d=state?.drift;
- if(!d||!Object.hasOwn(ROAD_MODES,mode)||(mode==='drift'&&!d.driftPractice)||d.handling===mode||state.finished||state.over)return false;
+ if(!d||!Object.hasOwn(ROAD_MODES,mode)||(mode==='drift'&&!d.driftPractice)||(mode==='x'&&(!d.xLab||!state.route?.basinScale))||d.handling===mode||state.finished||state.over)return false;
  const from=d.handling??'ice';
  d.handling=mode;
  (d.modeChanges??=[]).push({tick:state.tick,from,to:mode});
