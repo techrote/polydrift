@@ -28,3 +28,19 @@ measure recovery via player inputs on varied entries before choosing the final w
 
 Run `node tools/basin-x-exit-gate.mjs`. The fixture measures stock simulation
 handling only. No live preview, ranked scoring, track or physics changes.
+
+## Try Coast Catch
+
+Open **Race Setup → Coast Catch**. You start in Slide on the Coast plasma basin.
+Build a drift, then choose whether to keep it or straighten for the amber gate.
+Use **5** (X handling), **2** (Slide), or **Y** on a standard controller to
+switch between Slide and X. A clean Slide entry can fit; X is not required.
+Continue past the gate to bank the attempt. The result separates clearance,
+elapsed time and drift points. **Try Again** returns to the same start. The
+trial does not write a ranked time or use the garage's Classic tune.
+
+The two world-space posts define a 14 m opening. At the first forward
+crossing the test checks a conservative yaw-adjusted 3.0 m × 5.2 m
+vehicle envelope, independently of the chosen paint/body mesh. Posts are
+visual references, not hard collision objects; a miss can continue into
+the run-out. Existing wall contacts still disqualify the attempt.

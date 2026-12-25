@@ -34,6 +34,7 @@ import { wireGraphics } from './graphics-settings.js';
 import { DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
+import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
 import { REVERSAL, startReversal, stepReversal, reversalHUD, reversalResult } from './game/reversal-lab.js';
 import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from './game/sweeper-trial.js';
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
@@ -260,6 +261,9 @@ function frame(now) {
       if(trial&&stepSweeper(trial,game.state.tick,player(game.state).s,game.state.drift.banked))game.state.finished=true;
       const jetExit=game.state.jetExit;
       if(jetExit&&stepJetExit(jetExit,game.state.tick,player(game.state),game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
+      const catchTrial=game.state.coastCatch;
+      if(catchTrial&&stepCoastCatch(catchTrial,game.state.tick,game.state.route,player(game.state),game.state.drift.banked,
+        game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
       const lab=game.state.reversal;
       if(lab&&stepReversal(lab,game.state.tick,player(game.state).s,game.state.drift.banked,
         game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
@@ -377,6 +381,10 @@ function renderDriftHUD(state) {
   const ice=player(state).ice;
   const fuel=Math.round((ice?.charge??1)*100)+'%';
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
+  if(state.coastCatch){
+    driftHUD.textContent=coastCatchHUD(state.coastCatch,player(state).s,d.banked);
+    return;
+  }
   if(state.jetExit){
     driftHUD.textContent=jetExitHUD(state.jetExit,state.tick,player(state).s,ice?.charge??1);
     return;
@@ -395,9 +403,10 @@ function startRun(drill=false) {
   const reversal=drill==="reversal";
   const sweeper=drill===true;
   const jetExit=drill==="jet-exit";
-  const trial=sweeper||reversal||jetExit;
+  const coastCatch=drill==='coast-catch';
+  const trial=sweeper||reversal||jetExit||coastCatch;
   const sessionMode=trial?'drift':mode;
-  const sessionRoute=jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
+  const sessionRoute=coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
   lastPausePad = null;
   sound.wake();
   game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
@@ -405,11 +414,11 @@ function startRun(drill=false) {
   if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
     game.state.route = driftCourse(game.state.route,trial?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
-    const xLab=!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked;
+    const xLab=coastCatch||(!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked);
     game.state.drift.xLab=xLab;
-    const start=xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
+    const start=coastCatch?'slide':xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
     game.state.drift.holdHandbrake=holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
-    game.state.drift.driftPractice=!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
+    game.state.drift.driftPractice=!coastCatch&&!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
     game.state.drift.initialHandling=game.state.drift.handling=start;
     if(sessionMode==='rc')game.state.rc=rcTune.get();
     game.state.classicTune = fixedClassicTune(sessionMode, game.state.route);
@@ -417,10 +426,11 @@ function startRun(drill=false) {
     game.state.clock = 360;
     game.state.lights = 60;
     const kart=player(game.state);
-    kart.s=jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:0;kart.lap=0;kart.x=0;
+    kart.s=coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:0;kart.lap=0;kart.x=0;
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
     if(jetExit)game.state.jetExit=startJetExit();
+    if(coastCatch)game.state.coastCatch=startCoastCatch();
     game.state.ghost = null;
   } else haunt(game.state);
   document.getElementById('rcPause').hidden=sessionMode!=='rc';
@@ -523,7 +533,9 @@ function showResult(state) {
   const title = document.getElementById('overTitle');
   const text = document.getElementById('overText');
 
-  if(state.jetExit){
+  if(state.coastCatch){
+    const result=coastCatchResult(state.coastCatch);title.textContent=result.title;text.textContent=result.text;
+  }else if(state.jetExit){
     const result=jetExitResult(state.jetExit);title.textContent=result.title;text.textContent=result.text;
   }else if(state.reversal){
     const lab=state.reversal;
@@ -565,13 +577,14 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  startRun(game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper);
+  startRun(game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper);
   return true;
 }
 const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
+document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));
 document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));
 document.getElementById('reversalLab').addEventListener('click',()=>{
   reversalReference=null;
