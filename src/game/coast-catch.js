@@ -3,7 +3,7 @@ import {wrapAngle} from './ice-kart.js';
 
 // This is an unranked clearance trial, not a new collision barrier. Inner post
 // faces are at ±7 m. Use a conservative oriented envelope, independent of skin.
-export const CATCH=Object.freeze({route:'coast',spawn:1160,start:1400,gate:1805,exit:1885,half:7,carHalfWidth:1.5,carHalfLength:2.6});
+export const CATCH=Object.freeze({route:'coast',spawn:1160,start:1400,gate:1805,exit:1885,half:7,carHalfWidth:1.5,carHalfLength:2.6,bankTarget:120});
 export function startCoastCatch(){
  return {previous:null,start:null,gate:null,bank0:0,walls:0,result:null};
 }
@@ -28,8 +28,10 @@ export function stepCoastCatch(run,tick,route,car,bank,wall=false){
   run.gate={offset,yaw,margin:gateMargin(offset,yaw),tick};
  }
  if(run.gate&&crosses(CATCH.exit)){
-  run.result={cleared:run.gate.margin>=0&&run.walls===0,ticks:tick-run.start,
-   points:Math.floor(bank-run.bank0),walls:run.walls,offset:run.gate.offset,margin:run.gate.margin};
+  const cleared=run.gate.margin>=0&&run.walls===0;
+  const points=Math.floor(Math.max(0,bank-run.bank0));
+  run.result={cleared,bankedLine:cleared&&points>=CATCH.bankTarget,ticks:tick-run.start,
+   points,walls:run.walls,offset:run.gate.offset,margin:run.gate.margin};
  }
  return run.result;
 }
@@ -43,6 +45,7 @@ export function coastCatchResult(run){
  if(!r)return {title:'COAST CATCH INCOMPLETE',text:'Retry from the same approach.'};
  const outcome=r.margin<0?(r.offset<0?'Wide left':'Wide right')+' by '+(-r.margin).toFixed(1)+' m':
    r.walls?'Wall contact':r.margin.toFixed(1)+' m spare at the gate';
- return {title:r.cleared?'COAST CATCH CLEARED':'COAST CATCH ATTEMPT',text:
-  outcome+' / '+(r.ticks/60).toFixed(2)+'s / '+r.points.toLocaleString()+' drift points / unranked.'};
+ const goal=r.bankedLine?'Banked line':r.cleared?(CATCH.bankTarget-r.points)+' more points for a banked line':'Clear the gate and run-out to count the line';
+ return {title:r.bankedLine?'COAST CATCH / BANKED LINE':r.cleared?'COAST CATCH CLEARED':'COAST CATCH ATTEMPT',text:
+  outcome+' / '+(r.ticks/60).toFixed(2)+'s / '+r.points.toLocaleString()+' drift points / '+goal+' / unranked.'};
 }

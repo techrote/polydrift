@@ -17,3 +17,15 @@ step(q,1804,0,100);step(q,1806,0,101);step(q,1884,0,102,0,true);step(q,1886,0,10
 assert.ok(q.gate.margin>0&&q.result.walls===1&&!q.result.cleared);
 const z=startCoastCatch();step(z,1399,0,1);step(z,1430,0,2);assert.equal(z.start,null);
 console.log('Coast Catch: oriented envelope, interpolation, forward gates, ordered finish, wall guard, separate points and fresh reset.');
+const finishLine=(points,wall=false,existing=0)=>{
+ const line=startCoastCatch();
+ step(line,1399,0,0,existing);step(line,1401,0,1,existing);
+ step(line,1804,0,2,existing);step(line,1806,0,3,existing);
+ step(line,1884,0,4,existing+points,wall);step(line,1886,0,5,existing+points);
+ return line.result;
+};
+assert.equal(finishLine(119).cleared,true);
+assert.equal(finishLine(119).bankedLine,false);
+assert.equal(finishLine(120).bankedLine,true);
+assert.equal(finishLine(1000,true).bankedLine,false);
+assert.equal(finishLine(0,false,500).bankedLine,false);
