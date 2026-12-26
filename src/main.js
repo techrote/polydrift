@@ -31,7 +31,7 @@ import { wireRallyGarage } from './rally-garage.js';
 import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
-import { DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
+import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse } from './game/ice-kart.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
 import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
@@ -398,7 +398,8 @@ function renderDriftHUD(state) {
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
   if(state.freeBasin){
     driftHUD.textContent='FREE BASIN / '+d.handling.toUpperCase()+' / '+jet+
-      ' / '+(chain>0?'CHAIN +'+chain.toLocaleString():score.toLocaleString()+' BANKED');
+      ' / '+(chain>0?'CHAIN +'+chain.toLocaleString():score.toLocaleString()+' BANKED')+
+      ' / '+Math.round(d.angle)+'° SLIP / '+basinDriftCue(d,player(state));
     return;
   }
   if(state.brakeBox){

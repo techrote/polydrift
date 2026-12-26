@@ -1,6 +1,22 @@
 import { roadRecordSuffix } from './road-modes.js';
 
 export const DRIFT = 64;
+const DRIFT_START_SPEED = 8.5;
+const SCORING_SLIP_MIN = 10;
+const SCORING_SLIP_MAX = 65;
+const BANK_SLIP_LIMIT = 8;
+const OVERROTATION_SLIP = 74;
+
+/** Free Basin coaching only. Read stock scoring state without changing it. */
+export function basinDriftCue(d, c) {
+  if (c.spinT > 0) return 'RECOVER';
+  if (d.angle > OVERROTATION_SLIP && c.speed > 4) return 'COUNTERSTEER';
+  if (d.chain > 0 && d.angle < BANK_SLIP_LIMIT) return 'HOLD STRAIGHT TO BANK';
+  if (d.chain > 0) return 'STRAIGHTEN TO BANK';
+  if (c.speed <= DRIFT_START_SPEED) return 'BUILD SPEED';
+  if (d.angle >= SCORING_SLIP_MIN && d.angle <= SCORING_SLIP_MAX) return 'HOLD THE SLIDE';
+  return 'ENTER A TURN';
+}
 
 export function automaticHandbrake(d){
   return d.holdHandbrake===true||d.handling==='drift';
@@ -21,8 +37,8 @@ export function tickDriftScore(d,c,events,dt,finished=false){
     if(d.chain>0)d.callout='CHAIN LOST';
     d.chain=0;d.active=0;d.quiet=.25;d.over=0;return;
   }
-  const moving=c.speed>8.5 && d.angle>=10 && d.angle<=65;
-  if(d.angle>74 && c.speed>4){
+  const moving=c.speed>DRIFT_START_SPEED && d.angle>=SCORING_SLIP_MIN && d.angle<=SCORING_SLIP_MAX;
+  if(d.angle>OVERROTATION_SLIP && c.speed>4){
     d.over+=dt;d.quiet=0;
     if(d.over>.36 && d.chain>0){d.callout='OVERROTATED';d.chain=0;d.active=0;}
   } else {
@@ -30,7 +46,7 @@ export function tickDriftScore(d,c,events,dt,finished=false){
     if(moving&&!finished){
       d.active+=dt;d.quiet=0;
       if(d.active>.10)d.chain+=dt*c.speed*d.angle*.18*(1+Math.min(2,d.active/2.5));
-    } else if(d.angle<8){
+    } else if(d.angle<BANK_SLIP_LIMIT){
       d.quiet+=dt;d.active=0;
       if(d.chain>0&&(d.quiet>.22||finished)){
         d.banked+=d.chain;d.callout='BANKED +'+Math.floor(d.chain);d.chain=0;

@@ -52,9 +52,14 @@ try {
   const s='__polydrift.game.state', car='__polydrift.player('+s+')';
   assert.equal(await page.evaluate(s+'.lights'),0);
   assert.ok(await page.evaluate(s+'.route.basinScale>1 && !'+s+'.rc'));
+  const hud='document.getElementById("driftHud")';
+  await wait(hud+'.textContent.includes("0° SLIP / BUILD SPEED")');
   await set(s+'.clock=0');
   await page.key('keyDown','KeyW',87,'w');
   await wait(car+'.speed>18&&'+car+'.s>10');
+  await wait(hud+'.textContent.includes("ENTER A TURN")');
+  assert.ok(await page.evaluate(hud+'.getBoundingClientRect().left>=0&&'+hud+'.getBoundingClientRect().right<=innerWidth'));
+
   await page.key('keyDown','ShiftLeft',16,'Shift');
   await wait(car+'.ice.boost>0');
   assert.ok(await page.evaluate("document.getElementById('driftHud').textContent.includes('FREE BASIN')"));
@@ -95,7 +100,7 @@ try {
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.monza')"),'7654321');
   assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
-  console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,markedRestartAndClear:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
+  console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,liveSlipCoach:true,markedRestartAndClear:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
 }finally{
   await page?.close();browser?.kill();await new Promise(resolve=>server.close(resolve));
 }
