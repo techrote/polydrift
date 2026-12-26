@@ -616,6 +616,10 @@ details>.fx-grid { margin-top:.55rem; }
 .menu-page h2 { color:#f1e8ff;font-size:1rem;letter-spacing:.04em;margin:0 0 .55rem; }
 .launch-drive.menu-page { border:0;padding:0; }
 .session-grid,.challenge-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px; }
+.free-basin-card { display:grid;gap:5px;grid-column:1 / -1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center; }
+.free-basin-card label { grid-column:1;font-size:.75rem; }
+.free-basin-card select { grid-column:1;width:100%;min-height:38px;color:#eafcff;background:#15202b;border:1px solid #668292;border-radius:5px;font:inherit; }
+.free-basin-card button { grid-column:2;grid-row:1 / span 2; }
 #menu :is(.session-grid,.challenge-grid) button,#menu .settings-graphics { margin:0;text-align:left;letter-spacing:normal;padding:9px 10px;min-height:54px; }
 .menu-page button b { display:block;font-size:.9rem; }
 .menu-page button small { display:block;opacity:.82;font-size:.72rem;line-height:1.3;margin-top:.25em; }

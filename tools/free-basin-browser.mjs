@@ -47,10 +47,11 @@ try {
     await page.key('keyUp',code,n,key);
   };
   const set=expr=>page.evaluate('(()=>{'+expr+';return true})()');
-  await set("localStorage.setItem('polydrift.rocket-basin.best.monza','7654321');document.querySelector('[data-route=monza]').click();document.querySelector('[data-mode=gp]').click();document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#freeBasin').click()");
+  await set("localStorage.setItem('polydrift.rocket-basin.best.monza','7654321');document.querySelector('[data-route=monza]').click();document.querySelector('[data-mode=gp]').click();document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#freeBasinRoute').value='coast';document.querySelector('#freeBasin').click()");
   await wait('__polydrift.game.state.freeBasin && __polydrift.game.playing');
   const s='__polydrift.game.state', car='__polydrift.player('+s+')';
   assert.equal(await page.evaluate(s+'.lights'),0);
+  assert.equal(await page.evaluate(s+'.route.key'),'coast');
   assert.ok(await page.evaluate(s+'.route.basinScale>1 && !'+s+'.rc'));
   const hud='document.getElementById("driftHud")';
   await wait(hud+'.textContent.includes("0° SLIP / BUILD SPEED")');
@@ -89,6 +90,7 @@ try {
   await set("document.getElementById('retryPaused').click()");
   assert.ok(await page.evaluate(s+'.freeBasin&&'+s+'.clock===360&&'+s+'.drift.banked===0&&'+s+'.lights===0'));
   assert.deepEqual(await position(),marked,'Restart goes to the same longitudinal and lateral coordinates');
+  assert.equal(await page.evaluate(s+'.route.key'),'coast');
   assert.equal(await page.evaluate(car+'.speed'),0);
   await tap('Escape','Escape',27);
   assert.equal(await page.evaluate(markButton+'.textContent'),'Clear basin mark');
@@ -99,6 +101,15 @@ try {
   await set("document.getElementById('quit').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.monza')"),'7654321');
+  assert.equal(await page.evaluate("document.querySelector('#freeBasinRoute').value"),'coast');
+  for (const circuit of ['grand','pass']) {
+    await set("document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#freeBasinRoute').value="+JSON.stringify(circuit)+";document.querySelector('#freeBasin').click()");
+    await wait('__polydrift.game.state.freeBasin && __polydrift.game.playing');
+    assert.equal(await page.evaluate(s+'.route.key'),circuit);
+    await tap('Escape','Escape',27);
+    await set("document.getElementById('quit').click()");
+    assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')"));
+  }
   assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
   console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,liveSlipCoach:true,markedRestartAndClear:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
 }finally{

@@ -424,7 +424,8 @@ function renderDriftHUD(state) {
   }
   driftHUD.textContent = (d.xLab?'BASIN X UNRANKED / ':state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
-function startRun(drill=false, retryAt=null, basinMark=null) {
+const freeBasinRoute=document.getElementById("freeBasinRoute");
+function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasinRoute.value) {
   const reversal=drill==="reversal";
   const sweeper=drill===true;
   const jetExit=drill==="jet-exit";
@@ -433,7 +434,7 @@ function startRun(drill=false, retryAt=null, basinMark=null) {
   const freeBasin=drill==='free-basin';
   const trial=sweeper||reversal||jetExit||coastCatch||brakeBox;
   const sessionMode=trial||freeBasin?'drift':mode;
-  const sessionRoute=freeBasin?(ROUTES[route].real?'pass':route):brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
+  const sessionRoute=freeBasin?basinRoute:brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
   lastPracticePad = null;
   sound.wake();
   game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
@@ -441,6 +442,7 @@ function startRun(drill=false, retryAt=null, basinMark=null) {
   if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
     game.state.freeBasin=freeBasin;
+    if(freeBasin)game.state.basinRoute=sessionRoute;
     game.state.basinMark=freeBasin&&basinMark?.route===sessionRoute?basinMark:null;
     game.state.route = driftCourse(game.state.route,brakeBox?'classic':trial||freeBasin?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
     const xLab=coastCatch||(!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked);
@@ -621,7 +623,7 @@ function retryPractice() {
   pauseBox.classList.add('hidden');
   touch.reset();
   const next=game.state.freeBasin?'free-basin':game.state.brakeBox?'brake-box':game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
-  startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null);
+  startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute);
   return true;
 }
 const rcRetryButton=document.getElementById('rcRetryPoint');
@@ -650,7 +652,7 @@ rcRetryButton.addEventListener('click',()=>{
   if(!game.playing||!game.paused||!(state?.rc||state?.freeBasin)||rcRetryButton.disabled)return;
   if(state.freeBasin){
     const {s,x}=player(state);
-    state.basinMark=state.basinMark?null:{s,x,route:ROUTES[route].real?'pass':route};
+    state.basinMark=state.basinMark?null:{s,x,route:state.basinRoute};
   }else state.rcRetryAt=state.rcRetryAt===null?Math.round(player(state).s):null;
   syncRCRetryPoint();
 });

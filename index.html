@@ -146,7 +146,15 @@
           <h2>Driving challenges</h2>
           <p class="fineprint">Pick an unranked drill or drive freely. Your regular circuit selection stays put.</p>
           <div class="challenge-grid">
-            <button type="button" id="freeBasin"><b>Free Basin</b><small>Plasma Ocean / No clock or finish. Try each handling mode.</small></button>
+            <div class="free-basin-card">
+              <label for="freeBasinRoute">Free Basin route</label>
+              <select id="freeBasinRoute">
+                <option value="pass">The Pass</option>
+                <option value="coast">The Boulevard</option>
+                <option value="grand">The Grand Circuit</option>
+              </select>
+              <button type="button" id="freeBasin"><b>Start Free Basin</b><small>Plasma Ocean / No clock or finish.</small></button>
+            </div>
             <button type="button" id="sweeperTrial"><b>Sweeper Trial</b><small>The Pass · 535 m · Time and drift points</small></button>
             <button type="button" id="reversalLab"><b>Reversal Lab</b><small>The Pass · 795 m · Compare two lines</small></button>
             <button type="button" id="jetExit"><b>Jet Exit</b><small>Coast · Save half a tank for the exit</small></button>
