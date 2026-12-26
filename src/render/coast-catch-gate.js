@@ -1,3 +1,4 @@
+import {BOX} from '../game/brake-box.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -71,5 +72,27 @@ export function drawJetExit(g,state,car){
    face(g,r,color,[s-.45,x,.56],[s-.45,x+1.2,.56],[s+.45,x+1.2,.56],[s+.45,x,.56]);
   }
  }
+ g.emissive=old;
+}
+
+// Amber timing line and segmented box edges follow actual road height.
+export function drawBrakeBox(g,state,car){
+ if(car.s>BOX.far+10)return;
+ const r=state.route, old=g.emissive, blue=md(86,221,255);
+ g.emissive=2;
+ for(const s of [BOX.entry,BOX.near,BOX.far]){
+  const ink=s===BOX.entry?AMBER:blue;
+  for(let x=-BOX.half;x<BOX.half;x+=1.5)
+   face(g,r,ink,[s-.28,x,.12],[s-.28,x+1,.12],[s+.28,x+1,.12],[s+.28,x,.12]);
+  for(const sign of [-1,1]){
+   const x=sign*(BOX.half+.75)-.28;
+   box(g,r,s,x,.56,1.65,.7,.12,ink);
+  }
+ }
+ for(let s=BOX.near;s<BOX.far;s+=3)
+  for(const sign of [-1,1]){
+   const x=sign*BOX.half;
+   face(g,r,blue,[s,x-.17,.13],[s,x+.17,.13],[s+2,x+.17,.13],[s+2,x-.17,.13]);
+  }
  g.emissive=old;
 }
