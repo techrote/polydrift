@@ -31,7 +31,7 @@ const CHROMES = [
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Start a browser, or use one that is already listening on the port. */
-export async function launch({ width = 1600, height = 900 } = {}) {
+export async function launch({ width = 1600, height = 900, extraArgs = [] } = {}) {
   try {
     const res = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
     if (res.ok) return { kill() {} };
@@ -55,6 +55,7 @@ export async function launch({ width = 1600, height = 900 } = {}) {
         '--no-first-run',
         '--disable-extensions',
         `--window-size=${width},${height}`,
+        ...extraArgs,
         'about:blank',
       ], { stdio: 'ignore' });
       proc.on('error', () => {});

@@ -1,5 +1,6 @@
 import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
+import { BasinAfterwake } from './mimir/basin-afterwake.js';
 import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom} from './coast-catch-gate.js';
 import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
@@ -423,6 +424,11 @@ export class Renderer {
 
     this.shine(state, theme, p);
     this.ground(state, theme, p);
+    // Depth-tested on the floor, separate from the live wake at the car.
+    this.afterwake ??= new BasinAfterwake();
+    const wakePose = state.drift && state.route.basinScale && rt.worldSky && rt.visual?.wakes !== false
+      ? this.at(state, p) : null;
+    this.afterwake.draw(rt, state, p, wakePose);
     if (rt.worldSky&&(!state.drift||state.route.basinScale)) electroZone(rt,state,p);
     if(state.coastCatch)drawCoastCatch(rt,state,p);
     if(state.jetExit)drawJetExit(rt,state,p);
