@@ -63,17 +63,39 @@ try {
     const shot=await page.send('Page.captureScreenshot',{format:'png'});
     await fs.writeFile(process.env.FREE_BASIN_SHOT,Buffer.from(shot.data,'base64'));
   }
-  await page.key('keyUp','ShiftLeft',16,'Shift');await page.key('keyUp','KeyW',87,'w');
+  await page.key('keyUp','ShiftLeft',16,'Shift');
+  await page.key('keyDown','KeyD',68,'d');
+  await wait('Math.abs('+car+'.x)>0.25');
   await tap('Escape','Escape',27);
+  await page.key('keyUp','KeyD',68,'d');
+  await page.key('keyUp','KeyW',87,'w');
   assert.ok(await page.evaluate('__polydrift.game.paused'));
+  const markButton="document.getElementById('rcRetryPoint')";
+  assert.ok(await page.evaluate(markButton+".getClientRects().length>0"));
+  const position=()=>page.evaluate('({s:'+car+'.s,x:'+car+'.x})');
+  const marked=await position();
+  await set(markButton+'.click()');
+  assert.deepEqual(await position(),marked,'Marking does not move the car');
+  await tap('Escape','Escape',27);
+  await page.key('keyDown','KeyW',87,'w');
+  await wait(car+'.s>'+marked.s+'+10');
+  await tap('Escape','Escape',27);
+  await page.key('keyUp','KeyW',87,'w');
   await set("document.getElementById('retryPaused').click()");
   assert.ok(await page.evaluate(s+'.freeBasin&&'+s+'.clock===360&&'+s+'.drift.banked===0&&'+s+'.lights===0'));
+  assert.deepEqual(await position(),marked,'Restart goes to the same longitudinal and lateral coordinates');
+  assert.equal(await page.evaluate(car+'.speed'),0);
+  await tap('Escape','Escape',27);
+  assert.equal(await page.evaluate(markButton+'.textContent'),'Clear basin mark');
+  await set(markButton+'.click()');
+  await set("document.getElementById('retryPaused').click()");
+  assert.deepEqual(await position(),{s:0,x:0},'Clearing restores the original grid');
   await tap('Escape','Escape',27);
   await set("document.getElementById('quit').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.monza')"),'7654321');
   assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
-  console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
+  console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,markedRestartAndClear:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
 }finally{
   await page?.close();browser?.kill();await new Promise(resolve=>server.close(resolve));
 }
