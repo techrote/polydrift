@@ -572,6 +572,7 @@ function showResult(state) {
         + `${state.field}. Checkpoints are the only thing that puts seconds back.`;
   }
   overBox.classList.remove('hidden');
+  document.getElementById(state.drift ? 'retryResult' : 'overBack').focus({preventScroll:true});
 }
 
 function retryPractice() {
@@ -617,7 +618,10 @@ function setPaused(paused) {
   if (!game.playing || game.paused === paused) return;
   game.paused = paused;
   pauseBox.classList.toggle('hidden', !game.paused);
-  if (game.paused) { jetKeys.clear(); clearTouchActions(); touch.reset(); sound.stop(); }
+  if (game.paused) {
+    jetKeys.clear(); clearTouchActions(); touch.reset(); sound.stop();
+    document.getElementById('resume').focus({preventScroll:true});
+  }
   else { sound.start(); canvas.focus(); }
 }
 

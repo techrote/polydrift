@@ -68,7 +68,8 @@ try {
     await page.send('Input.dispatchMouseEvent',{type:'mouseReleased',...target,button:'left',clickCount:1});
   };
   const tap=async (key,code,n)=>{
-    await page.key('keyDown',code,n,key);
+    const text=code==='Enter'?'\r':code==='Space'?' ':'';
+    await page.send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:n,text,unmodifiedText:text});
     await page.key('keyUp',code,n,key);
   };
   const inject=()=>page.evaluate(`(() => {
@@ -95,14 +96,22 @@ try {
   assert.ok(rc);
   await tap('Escape','Escape',27);
   assert.ok((await read()).retryPaused,'No visible mouse/touch retry from the RC pause menu');
+  assert.equal((await read()).focus,'resume','Escape makes Resume keyboard-ready');
+  await tap(' ','Space',32);
+  await wait('__polydrift.game.playing && !__polydrift.game.paused');
+  assert.equal((await read()).focus,'screen');
+  await tap('Escape','Escape',27);
+  await tap('Tab','Tab',9);
+  assert.equal((await read()).focus,'retryPaused','Tab reaches restart directly from Resume');
   await inject();
-  await click('#retryPaused');
+  await tap('Enter','Enter',13);
   await fresh(rc);
   await inject();
   await page.evaluate('__polydrift.game.state.lights=0;__polydrift.game.state.clock=0');
   await wait("!document.querySelector('#gameover').classList.contains('hidden')");
   assert.ok((await read()).retryResult);
-  await click('#retryResult');
+  assert.equal((await read()).focus,'retryResult','Practice results put focus on Try Again');
+  await tap('Enter','Enter',13);
   await fresh(rc);
   await inject();
   await tap('r','KeyR',82);
@@ -123,7 +132,7 @@ try {
   const ranked=await read();
   assert.ok(ranked.pauseShown&&!ranked.retryPaused,'Grand Prix must not gain a practice restart');
   assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
-  console.log('RC pause/result buttons, R key, Classic Drift retry and hidden ranked retry passed.');
+  console.log('Keyboard-only pause/resume/retry, R key, Classic Drift mouse retry and hidden ranked retry passed.');
 } finally {
   await page?.close().catch(()=>{});
   browser?.kill();
