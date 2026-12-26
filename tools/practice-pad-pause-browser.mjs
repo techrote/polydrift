@@ -53,7 +53,7 @@ try {
     "document.getElementById('roadModeStart').value='ice';document.querySelector('#start').click();");
   const sample=()=>page.evaluate("(()=>{const g=__polydrift.game;return {paused:g.paused,tick:g.state.tick,clock:g.state.clock,visible:!document.querySelector('#pause').classList.contains('hidden')}})()");
   const frame=()=>page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
-  const setPad=(held,index=1,mapping='standard')=>page.evaluate(`globalThis.padSlots=[]; padSlots[${index}]={id:'test-pad',index:${index},connected:true,mapping:${JSON.stringify(mapping)},axes:[0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===9&&${held},value:i===9&&${held}?1:0}))};true`);
+  const setPad=(held,index=1,mapping='standard',button=9)=>page.evaluate(`globalThis.padSlots=[]; padSlots[${index}]={id:'test-pad',index:${index},connected:true,mapping:${JSON.stringify(mapping)},axes:[0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===${button}&&${held},value:i===${button}&&${held}?1:0}))};true`);
   await page.evaluate("globalThis.padSlots=[];Object.defineProperty(navigator,'getGamepads',{value:()=>padSlots});true");
   await setPad(false);
   await run('drift');
@@ -99,6 +99,25 @@ try {
   await page.evaluate("document.getElementById('test-modal').close();true");
   await frame();
   assert.equal((await sample()).paused,true,'Closing a dialog must not replay a held Start press');
+  await page.evaluate("document.querySelector('#quit').click()");
+  await setPad(false,0);await frame();
+  await run('rc');
+  await tap('Escape','Escape',27);
+  await page.evaluate('globalThis.beforeRetry=__polydrift.game.state');
+  await setPad(true,0,'standard',8);await frame();
+  assert.ok(await page.evaluate('__polydrift.game.state!==beforeRetry&&!__polydrift.game.paused&&__polydrift.game.state.rc'),
+    'View / Select restarts the current RC session from pause');
+  await page.evaluate('globalThis.beforeRetry=__polydrift.game.state');await frame();
+  assert.ok(await page.evaluate('__polydrift.game.state===beforeRetry'),'Held retry does not repeat');
+  await page.evaluate('__polydrift.game.state.lights=0;__polydrift.game.state.finished=true');
+  await wait("!__polydrift.game.playing&&!document.getElementById('gameover').classList.contains('hidden')");
+  assert.equal(await page.evaluate("document.getElementById('resultPadHint').hidden"),false);
+  assert.ok(await page.evaluate('__polydrift.game.state===beforeRetry'),'Held retry does not dismiss results');
+  await setPad(false,0,'standard',8);await frame();
+  await setPad(true,0,'standard',8);await frame();
+  assert.ok(await page.evaluate('__polydrift.game.state!==beforeRetry&&__polydrift.game.playing&&__polydrift.game.state.rc'),
+    'Fresh View / Select retries from results');
+  await tap('Escape','Escape',27);
   await page.evaluate("document.querySelector('#quit').click()");
   await run('gp');
   await setPad(false,0);await frame();

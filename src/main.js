@@ -228,7 +228,8 @@ const game = {
 let lastPracticePad = null;
 let reversalReference = null;
 function pollPracticePad() {
-  if (!game.playing || !game.state?.drift || document.hidden) {
+  const resultOpen=!game.playing&&!overBox.classList.contains('hidden');
+  if ((!game.playing&&!resultOpen) || !game.state?.drift || document.hidden) {
     lastPracticePad = null;
     return;
   }
@@ -236,14 +237,18 @@ function pollPracticePad() {
   if (!pad) { lastPracticePad = null; return; }
   const held=!!pad.buttons[9]?.pressed, swap=!!pad.buttons[3]?.pressed;
   const next=!!pad.buttons[4]?.pressed, previous=!!pad.buttons[2]?.pressed;
+  const retry=!!pad.buttons[8]?.pressed;
   const same=lastPracticePad?.index===pad.index&&lastPracticePad.id===pad.id;
   const pressed=same&&!lastPracticePad.held&&held;
+  const retryPressed=same&&!lastPracticePad.retry&&retry;
   const swapPressed=same&&!lastPracticePad.swap&&swap;
   const nextPressed=same&&!lastPracticePad.next&&next;
   const previousPressed=same&&!lastPracticePad.previous&&previous;
-  lastPracticePad={index:pad.index,id:pad.id,held,swap,next,previous};
+  lastPracticePad={index:pad.index,id:pad.id,held,swap,next,previous,retry};
   if(document.querySelector('dialog[open]'))return;
-  if(pressed){togglePause();return;}
+  if(pressed&&!resultOpen){togglePause();return;}
+  if(retryPressed&&!held&&(game.paused||resultOpen)){retryPractice();return;}
+  if(resultOpen)return;
   if(game.paused)return;
   const drift=game.state.drift;
   if(swapPressed&&drift.xLab){
@@ -487,6 +492,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   } else haunt(game.state);
   document.getElementById('rcPause').hidden=sessionMode!=='rc';
   document.getElementById('pausePadHint').hidden=!game.state.drift;
+  document.getElementById('resultPadHint').hidden=!game.state.drift;
   for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
   document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
   document.getElementById('basinXLive').classList.toggle('hidden',!game.state.drift?.xLab);
