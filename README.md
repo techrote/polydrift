@@ -269,6 +269,8 @@ carries **ODbL 1.0** — see [docs/CIRCUITS.md](docs/CIRCUITS.md). Everything el
 is MIT; see [LICENSE](LICENSE).
 
 
+In Drift and RC, standard controller **LB** cycles Grip → Slide → Ice and **X** cycles back. The optional Drift slot joins the cycle only when equipped. Keep holding **RB** for jet while you switch. Basin X Lab’s **Y** shortcut still swaps Slide and X; ranked modes keep their existing controls.
+
 ### Basin X Lab
 
 In Drift Attack on a Rocket Basin, enable **Basin X Lab** before starting. X has a stronger planting response under the normal brake and a sharper steering response than Grip. Switch to Slide with **2** by default and back to **X** with **5** (or the unused number shown in the HUD). On a standard controller, **Y** swaps Slide and X without taking your hands off steering or breaking the jet. Both switches preserve the existing momentum, fuel and score. The whole session is unranked, even if you switch away from X. Classic circuits, RC, ranked races and the three standalone drills keep their existing handling.

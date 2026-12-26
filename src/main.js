@@ -223,32 +223,44 @@ const game = {
  * freeze the page for a second and then kill you at a corner you never saw.
  * Time missed while nobody was looking is simply forgiven.
  */
-let lastPausePad = null;
+let lastPracticePad = null;
 let reversalReference = null;
-function pollPracticePause() {
+function pollPracticePad() {
   if (!game.playing || !game.state?.drift || document.hidden) {
-    lastPausePad = null;
+    lastPracticePad = null;
     return;
   }
   const pad = selectedPracticePad(navigator.getGamepads?.());
-  if (!pad) { lastPausePad = null; return; }
+  if (!pad) { lastPracticePad = null; return; }
   const held=!!pad.buttons[9]?.pressed, swap=!!pad.buttons[3]?.pressed;
-  const same=lastPausePad?.index===pad.index&&lastPausePad.id===pad.id;
-  const pressed=same&&!lastPausePad.held&&held;
-  const swapPressed=same&&!lastPausePad.swap&&swap;
-  lastPausePad={index:pad.index,id:pad.id,held,swap};
+  const next=!!pad.buttons[4]?.pressed, previous=!!pad.buttons[2]?.pressed;
+  const same=lastPracticePad?.index===pad.index&&lastPracticePad.id===pad.id;
+  const pressed=same&&!lastPracticePad.held&&held;
+  const swapPressed=same&&!lastPracticePad.swap&&swap;
+  const nextPressed=same&&!lastPracticePad.next&&next;
+  const previousPressed=same&&!lastPracticePad.previous&&previous;
+  lastPracticePad={index:pad.index,id:pad.id,held,swap,next,previous};
   if(document.querySelector('dialog[open]'))return;
   if(pressed){togglePause();return;}
-  if(swapPressed&&!game.paused&&game.state.drift.xLab){
-    chooseRoadMode(game.state.drift.handling==='x'?'slide':'x');
+  if(game.paused)return;
+  const drift=game.state.drift;
+  if(swapPressed&&drift.xLab){
+    chooseRoadMode(drift.handling==='x'?'slide':'x');
+    return;
   }
+  if(nextPressed===previousPressed || (next&&previous))return;
+  const available=drift.driftPractice?ROAD_SLOTS:ROAD_SLOTS.slice(0,3);
+  const index=available.indexOf(drift.handling);
+  const target=index<0 ? (nextPressed?0:available.length-1)
+    : (index+(nextPressed?1:-1)+available.length)%available.length;
+  chooseRoadMode(available[target]);
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(250, now - game.last);
   game.last = now;
-  pollPracticePause();
+  pollPracticePad();
 
   let steps = 0;
   if (game.playing && !game.paused) {
@@ -415,7 +427,7 @@ function startRun(drill=false, retryAt=null) {
   const trial=sweeper||reversal||jetExit||coastCatch||brakeBox;
   const sessionMode=trial?'drift':mode;
   const sessionRoute=brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
-  lastPausePad = null;
+  lastPracticePad = null;
   sound.wake();
   game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
   game.state.playerShell=garage.get();
@@ -642,7 +654,7 @@ function togglePause() { setPaused(!game.paused); }
 document.addEventListener('visibilitychange', () => {
   // Backgrounding solo practice must not cost a run. Never resume automatically.
   if (!document.hidden || !game.playing || !game.state?.drift) return;
-  lastPausePad = null;
+  lastPracticePad = null;
   input.down.clear();
   handKeys.clear();
   setPaused(true);
