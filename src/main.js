@@ -396,6 +396,11 @@ function renderDriftHUD(state) {
   const ice=player(state).ice;
   const fuel=Math.round((ice?.charge??1)*100)+'%';
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
+  if(state.freeBasin){
+    driftHUD.textContent='FREE BASIN / '+d.handling.toUpperCase()+' / '+jet+
+      ' / '+(chain>0?'CHAIN +'+chain.toLocaleString():score.toLocaleString()+' BANKED');
+    return;
+  }
   if(state.brakeBox){
     driftHUD.textContent=brakeBoxHUD(state.brakeBox,player(state));
     return;
@@ -424,16 +429,18 @@ function startRun(drill=false, retryAt=null) {
   const jetExit=drill==="jet-exit";
   const coastCatch=drill==='coast-catch';
   const brakeBox=drill==='brake-box';
+  const freeBasin=drill==='free-basin';
   const trial=sweeper||reversal||jetExit||coastCatch||brakeBox;
-  const sessionMode=trial?'drift':mode;
-  const sessionRoute=brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
+  const sessionMode=trial||freeBasin?'drift':mode;
+  const sessionRoute=freeBasin?(ROUTES[route].real?'pass':route):brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
   lastPracticePad = null;
   sound.wake();
   game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
   game.state.playerShell=garage.get();
   if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
-    game.state.route = driftCourse(game.state.route,brakeBox?'classic':trial?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
+    game.state.freeBasin=freeBasin;
+    game.state.route = driftCourse(game.state.route,brakeBox?'classic':trial||freeBasin?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
     const xLab=coastCatch||(!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked);
     game.state.drift.xLab=xLab;
     const start=brakeBox?'grip':coastCatch?'slide':xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
@@ -447,7 +454,7 @@ function startRun(drill=false, retryAt=null) {
     game.state.classicTune = fixedClassicTune(sessionMode, game.state.route);
     game.state.laps = 1;
     game.state.clock = 360;
-    game.state.lights = 60;
+    game.state.lights = freeBasin?0:60;
     const kart=player(game.state);
     kart.s=brakeBox?BOX.spawn:coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:sessionMode==='rc'?(retryAt??0):0;kart.lap=0;kart.x=0;
     if(sweeper)game.state.sweeper=startSweeper();
@@ -464,6 +471,8 @@ function startRun(drill=false, retryAt=null) {
   document.getElementById('basinXLive').classList.toggle('hidden',!game.state.drift?.xLab);
   roadHUD.hidden = driftHUD.hidden = !game.state.drift;
   driftHUD.classList.toggle('sweeper-trial',trial);
+  driftHUD.classList.toggle('free-basin',freeBasin);
+  roadHUD.classList.toggle('free-basin',freeBasin);
   driftPad.hidden = jetPad.hidden = !game.state.drift;
   handKeys.clear(); jetKeys.clear(); clearTouchActions();
   game.playing = true;
@@ -605,7 +614,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.brakeBox?'brake-box':game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.freeBasin?'free-basin':game.state.brakeBox?'brake-box':game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null);
   return true;
 }
@@ -630,6 +639,7 @@ rcRetryButton.addEventListener('click',()=>{
 const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
+document.getElementById('freeBasin').addEventListener('click',()=>startRun('free-basin'));
 document.getElementById('brakeBox').addEventListener('click',()=>startRun('brake-box'));
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
 document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));

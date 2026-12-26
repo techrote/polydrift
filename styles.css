@@ -510,6 +510,8 @@ details .keys { margin-top: 0; }
 #driftHud[hidden],#btnDrift[hidden]{display:none}
 #roadModeHud{position:fixed;left:50%;bottom:max(12%,calc(6% + 3rem));transform:translateX(-50%);display:flex;gap:4px;z-index:3;padding:4px;background:#0d141de8;border:1px solid #546a78;border-radius:5px}
 #roadModeHud[hidden]{display:none}
+#driftHud.free-basin{bottom:max(13%,55px)}
+#roadModeHud.free-basin{bottom:max(calc(13% + 38px),100px)}
 #roadModeHud button{font:bold clamp(11px,1.4vw,15px) monospace;min-height:32px;padding:.3em .6em;color:#bed6d7;background:#1c2833;border:1px solid #475e65}
 #roadModeHud button[aria-pressed=true]{color:#031410;background:#8ff0d4;border-color:#b8ffe9}
 @media(max-height:460px){#roadModeHud{bottom:max(16%,calc(6% + 3rem))}}

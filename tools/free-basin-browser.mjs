@@ -1,0 +1,79 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+const portPicker = http.createServer();
+process.env.CHROME_PORT = await listen(portPicker);
+await new Promise(resolve => portPicker.close(resolve));
+const {launch, open, sleep} = await import('./browser.js');
+const server = http.createServer(async (req, res) => {
+  try {
+    const name = new URL(req.url, 'http://127.0.0.1').pathname.slice(1) || 'index.html';
+    const file = path.resolve(root, name);
+    if (path.relative(root, file).startsWith('..')) return res.writeHead(403).end();
+    const type = {'.js':'application/javascript','.css':'text/css','.html':'text/html','.png':'image/png'}[path.extname(file)];
+    if (type) res.setHeader('Content-Type', type);
+    res.end(await fs.readFile(file));
+  } catch { res.writeHead(404).end(); }
+});
+let browser, page;
+try {
+  const port = await listen(server);
+  browser = await launch({width:390, height:740});
+  page = await open('about:blank', {width:390, height:740});
+  await page.send('Page.enable');
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', {urls:['https://*']});
+  const wait = async expr => {
+    for (let i=0; i<620; i++) {
+      if (await page.evaluate(expr)) return;
+      await sleep(50);
+    }
+    throw new Error(expr + ' unavailable ' + JSON.stringify(page.logs.slice(-8)));
+  };
+  const url='http://127.0.0.1:'+port+'/?gpu=off&drift-test=1';
+  await page.send('Page.navigate', {url});
+  await wait('!!globalThis.__polydrift');
+  await page.evaluate(`(async () => {
+    const {Sound} = await import('/src/audio.js');
+    Sound.prototype.wake = Sound.prototype.start = Sound.prototype.stop = () => {};
+  })()`);
+  const tap=async (key,code,n)=>{
+    await page.key('keyDown',code,n,key);
+    await page.key('keyUp',code,n,key);
+  };
+  const set=expr=>page.evaluate('(()=>{'+expr+';return true})()');
+  await set("localStorage.setItem('polydrift.rocket-basin.best.monza','7654321');document.querySelector('[data-route=monza]').click();document.querySelector('[data-mode=gp]').click();document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#freeBasin').click()");
+  await wait('__polydrift.game.state.freeBasin && __polydrift.game.playing');
+  const s='__polydrift.game.state', car='__polydrift.player('+s+')';
+  assert.equal(await page.evaluate(s+'.lights'),0);
+  assert.ok(await page.evaluate(s+'.route.basinScale>1 && !'+s+'.rc'));
+  await set(s+'.clock=0');
+  await page.key('keyDown','KeyW',87,'w');
+  await wait(car+'.speed>18&&'+car+'.s>10');
+  await page.key('keyDown','ShiftLeft',16,'Shift');
+  await wait(car+'.ice.boost>0');
+  assert.ok(await page.evaluate("document.getElementById('driftHud').textContent.includes('FREE BASIN')"));
+  assert.ok(await page.evaluate("document.getElementById('driftHud').textContent.includes('JET FIRING')"));
+  if(process.env.FREE_BASIN_SHOT){
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    await fs.writeFile(process.env.FREE_BASIN_SHOT,Buffer.from(shot.data,'base64'));
+  }
+  await page.key('keyUp','ShiftLeft',16,'Shift');await page.key('keyUp','KeyW',87,'w');
+  await tap('Escape','Escape',27);
+  assert.ok(await page.evaluate('__polydrift.game.paused'));
+  await set("document.getElementById('retryPaused').click()");
+  assert.ok(await page.evaluate(s+'.freeBasin&&'+s+'.clock===360&&'+s+'.drift.banked===0&&'+s+'.lights===0'));
+  await tap('Escape','Escape',27);
+  await set("document.getElementById('quit').click()");
+  assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
+  assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.monza')"),'7654321');
+  assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
+  console.log(JSON.stringify({freeDriveAtZeroClock:true,noGridDelay:true,heldJet:true,retryAndReturn:true,rankedSetupAndRecordUnchanged:true}));
+}finally{
+  await page?.close();browser?.kill();await new Promise(resolve=>server.close(resolve));
+}

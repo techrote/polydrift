@@ -1993,16 +1993,23 @@ export class Renderer {
     // The clock, in the middle, big, and red when it is nearly gone.
     const urgent = state.clock < 10;
     const clockColour = urgent && (state.tick % 30) < 15 ? BAD : state.clock < 20 ? WARN : HUD_TEXT;
-    rt.panel(W / 2 - 26, 3, 52, 22, HUD_BACK, HUD_EDGE);
-    rt.textMid(formatClock(state.clock), W / 2, 7, clockColour, 2);
+    if (!state.freeBasin) {
+      rt.panel(W / 2 - 26, 3, 52, 22, HUD_BACK, HUD_EDGE);
+      rt.textMid(formatClock(state.clock), W / 2, 7, clockColour, 2);
+    }
 
     // The lap you are on and how long you have been on it, top left.
     rt.panel(4, 3, 92, 20, HUD_BACK, HUD_EDGE);
-    rt.text('LAP', 8, 6, HUD_DIM);
-    rt.text(`${Math.min(state.laps, lapOf(p) + 1)}/${state.laps}`, 28, 6, HUD_TEXT);
-    rt.text(formatTime(state.elapsed - p.lapFrom), 50, 6, HUD_TEXT);
-    rt.rect(8, 16, 84, 2, shade(HUD_EDGE, 0.6));
-    rt.rect(8, 16, Math.round(84 * progress(state)), 2, GOOD);
+    if (state.freeBasin) {
+      rt.text('DRIVE', 8, 6, HUD_DIM);
+      rt.text(formatTime(state.elapsed), 46, 6, HUD_TEXT);
+    } else {
+      rt.text('LAP', 8, 6, HUD_DIM);
+      rt.text(`${Math.min(state.laps, lapOf(p) + 1)}/${state.laps}`, 28, 6, HUD_TEXT);
+      rt.text(formatTime(state.elapsed - p.lapFrom), 50, 6, HUD_TEXT);
+      rt.rect(8, 16, 84, 2, shade(HUD_EDGE, 0.6));
+      rt.rect(8, 16, Math.round(84 * progress(state)), 2, GOOD);
+    }
 
     // The circuit from above, with everybody on it. The one thing the view out
     // of the cockpit cannot tell you is what the next corner but one is.
@@ -2011,7 +2018,10 @@ export class Renderer {
     // Top right: where you are, or what you came out here to beat.
     rt.panel(W - 84, 3, 80, 26, HUD_BACK,
       (qual ? p.best && state.lapNote > 0 : state.place === 1) ? WARN : HUD_EDGE);
-    if (qual) {
+    if (state.freeBasin) {
+      rt.text("PRACTICE", W - 80, 6, HUD_DIM);
+      rt.text("UNRANKED", W - 80, 16, GOOD);
+    } else if (qual) {
       rt.text('BEST', W - 80, 6, HUD_DIM);
       rt.text(p.best ? formatTime(p.best) : '-:--.--', W - 80, 16, p.best ? WARN : HUD_DIM);
     } else {
@@ -2068,7 +2078,10 @@ export class Renderer {
     // to get there.
     rt.panel(4, SCREEN_H - 34, 104, 30, HUD_BACK, HUD_EDGE);
     const row = SCREEN_H - 30;
-    if (qual) {
+    if (state.freeBasin) {
+      rt.text('NO FINISH LINE', 8, row, GOOD);
+      rt.text('R TO RESTART', 8, row + 10, HUD_DIM);
+    } else if (qual) {
       rt.text('LAST', 8, row, HUD_DIM);
       rt.text(p.last ? formatTime(p.last) : '-:--.--', 34, row,
         p.last && p.last === p.best ? WARN : HUD_TEXT);
