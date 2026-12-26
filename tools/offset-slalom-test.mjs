@@ -5,7 +5,7 @@ import {freshDrift} from '../src/game/drift.js';
 import {rocketBasin,wrapAngle} from '../src/game/ice-kart.js';
 import {makeRace,step} from '../src/game/sim.js';
 import {player,worldOf} from '../src/game/state.js';
-import {SLALOM as C,startSlalom,stepSlalom,slalomResult} from '../src/game/offset-slalom.js';
+import {SLALOM as C,startSlalom,stepSlalom,slalomResult,slalomHUD} from '../src/game/offset-slalom.js';
 
 export function slalomInput(s,car,run,aimAtGates){
  const v=car.speed, now=worldOf(s.route,car.s,car.x), probe=car.s+Math.max(18,v*.72);
@@ -33,6 +33,20 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  assert.ok(steered.result?.passed);
  assert.ok(centre.result&&!centre.result.passed&&centre.result.cleared===0&&!centre.result.walls);
  assert.match(slalomResult(centre).text,/missed 1, 2, 3/);
+ assert.match(slalomResult(centre).text,/Tightest: gate [123], [0-9.]+m outside; move (left|right)/);
+ assert.match(slalomResult(steered).text,/Tightest: gate [123], [0-9.]+m spare/);
+ assert.match(slalomHUD(centre,C.gates.at(-1).s+8),/WIDE/);
+ assert.doesNotMatch(slalomHUD(centre,C.gates.at(-1).s+41),/WIDE/);
+ const fixtureRoute=makeRace({route:C.route,mode:'qual',seed:9}).route;
+ for(const [offset,yaw,expected] of [[6,0,/move left/],[-6,0,/move right/],[3.7,Math.PI/4,/straighten or move left/]]){
+  const r=startSlalom(), g=C.gates[0], h=worldOf(fixtureRoute,g.s,0).a+yaw;
+  r.start=1;
+  stepSlalom(r,2,fixtureRoute,{s:g.s-1,x:g.x+offset,ice:{heading:h}});
+  stepSlalom(r,3,fixtureRoute,{s:g.s+1,x:g.x+offset,ice:{heading:h}});
+  assert.ok(r.gates[0].margin<0);
+  r.result={cleared:0,passed:false,walls:0,ticks:2};
+  assert.match(slalomResult(r).text,expected);
+ }
  const bogus=startSlalom(), s=makeRace({route:C.route,mode:'qual',seed:9});
  stepSlalom(bogus,0,s.route,{s:C.start-15,x:0});
  stepSlalom(bogus,1,s.route,{s:C.finish+20,x:0});

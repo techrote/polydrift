@@ -18,8 +18,9 @@ export function stepSlalom(run,tick,route,car,wall=false){
   const f=(gate.s-prev.s)/ds;
   const x=prev.x+(car.x-prev.x)*f;
   const yaw=wrapAngle(prev.heading+wrapAngle(heading-prev.heading)*f-worldOf(route,gate.s,0).a);
-  const margin=SLALOM.half-Math.abs(x-gate.x)-1.5*Math.abs(Math.cos(yaw))-2.6*Math.abs(Math.sin(yaw));
-  run.gates.push({tick,margin,cleared:margin>=0});
+  const offset=x-gate.x;
+  const margin=SLALOM.half-Math.abs(offset)-1.5*Math.abs(Math.cos(yaw))-2.6*Math.abs(Math.sin(yaw));
+  run.gates.push({tick,margin,offset,yaw,cleared:margin>=0});
  }
  if(crosses(SLALOM.finish)){
   const cleared=run.gates.filter(g=>g.cleared).length;
@@ -30,13 +31,28 @@ export function stepSlalom(run,tick,route,car,wall=false){
 export function slalomHUD(run,s){
  const i=run.gates.length, g=SLALOM.gates[i];
  const aim=g?'GATE '+(i+1)+' '+(g.x<0?'LEFT':'RIGHT'):'FINISH';
- return aim+' '+Math.max(0,Math.ceil((g?.s??SLALOM.finish)-s))+'m / '+run.gates.filter(x=>x.cleared).length+'/3 CLEAR';
+ const last=SLALOM.gates[i-1], pass=run.gates[i-1];
+ const recent=last&&s>=last.s&&s-last.s<40?' / '+(pass.cleared?'CLEAN':'WIDE'):'';
+ return aim+' '+Math.max(0,Math.ceil((g?.s??SLALOM.finish)-s))+'m / '+run.gates.filter(x=>x.cleared).length+'/3 CLEAR'+recent;
 }
 export function slalomResult(run){
  const r=run.result;
  if(!r)return {title:'OFFSET SLALOM INCOMPLETE',text:'Retry from the same approach.'};
  const miss=SLALOM.gates.flatMap((_,i)=>run.gates[i]?.cleared?[]:[i+1]);
+ const worst=run.gates.reduce((a,g,i)=>!a||g.margin<a.g.margin?{g,i}:a,null);
+ let coaching='';
+ if(worst){
+  const {g,i}=worst;
+  const n=i+1;
+  if(!g.cleared){
+   const side=g.offset>0?'left':'right';
+   const fix=Math.abs(g.offset)+1.5<=SLALOM.half?'straighten or move '+side:'move '+side;
+   coaching=' Tightest: gate '+n+', '+(-g.margin).toFixed(1)+'m outside; '+fix+'.';
+  }else{
+   coaching=' Tightest: gate '+n+', '+g.margin.toFixed(1)+'m spare.';
+  }
+ }
  return {title:r.passed?'OFFSET SLALOM CLEARED':'OFFSET SLALOM ATTEMPT',
   text:r.cleared+'/3 gates / '+(r.ticks/60).toFixed(2)+'s'+(miss.length?' / missed '+miss.join(', '):'')+
-  (r.walls?' / wall contact':'')+' / unranked.'};
+  (r.walls?' / wall contact':'')+' / unranked.'+coaching};
 }

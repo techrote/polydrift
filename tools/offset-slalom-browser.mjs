@@ -79,12 +79,14 @@ try {
   const aimed=await receipt();
   assert.ok(aimed.passed&&aimed.cleared===3&&aimed.walls===0,JSON.stringify(aimed));
   assert.equal(aimed.title,'OFFSET SLALOM CLEARED');
+  assert.match(aimed.note,/Tightest: gate [123], [0-9.]+m spare/);
   await page.evaluate("aimAtGates=false; document.querySelector('#retryResult').click()");
   await wait(`__polydrift.game.playing&&${s}.slalom&&${s}.slalom.gates.length===0`);
   await wait(done);
   const centre=await receipt();
   assert.ok(!centre.passed&&centre.cleared===0&&centre.walls===0,JSON.stringify(centre));
   assert.match(centre.note,/missed 1, 2, 3/);
+  assert.match(centre.note,/Tightest: gate [123], [0-9.]+m outside; move (left|right)/);
   await page.evaluate("document.querySelector('#overBack').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.grand')"),'7654321');
