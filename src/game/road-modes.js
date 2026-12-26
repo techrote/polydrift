@@ -9,9 +9,14 @@ export const ROAD_MODES=Object.freeze({
 });
 export const ROAD_SLOTS=Object.freeze(['grip','slide','ice','drift']);
 const coeffs=Object.keys(ROAD_MODES.ice).filter(key=>key!=='label');
+export function roadModeAvailable(state,mode){
+ const d=state?.drift;
+ return !!d&&Object.hasOwn(ROAD_MODES,mode)&&(mode!=='drift'||d.driftPractice)
+   &&(mode!=='x'||(d.xLab&&!!state.route?.basinScale));
+}
 export function setRoadMode(state,mode){
  const d=state?.drift;
- if(!d||!Object.hasOwn(ROAD_MODES,mode)||(mode==='drift'&&!d.driftPractice)||(mode==='x'&&(!d.xLab||!state.route?.basinScale))||d.handling===mode||state.finished||state.over)return false;
+ if(!roadModeAvailable(state,mode)||d.handling===mode||state.finished||state.over)return false;
  const from=d.handling??'ice';
  d.handling=mode;
  (d.modeChanges??=[]).push({tick:state.tick,from,to:mode});

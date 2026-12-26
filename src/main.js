@@ -42,7 +42,7 @@ import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from '.
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
 import { NITRO } from './game/ice-kart.js';
 import { isShiftJet, JetKeys } from './game/jet-keys.js';
-import { ROAD_MODES, ROAD_SLOTS, setRoadMode } from './game/road-modes.js';
+import { ROAD_MODES, ROAD_SLOTS, roadModeAvailable, setRoadMode } from './game/road-modes.js';
 import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
   resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys, basinXKey } from './game/road-keys.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
@@ -432,7 +432,7 @@ function renderDriftHUD(state) {
   driftHUD.textContent = (d.xLab?'BASIN X UNRANKED / ':state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
 const freeBasinRoute=document.getElementById("freeBasinRoute");
-function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasinRoute.value) {
+function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasinRoute.value, basinHandling=null) {
   const reversal=drill==="reversal";
   const sweeper=drill===true;
   const jetExit=drill==="jet-exit";
@@ -458,7 +458,8 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     const start=brakeBox||slalom?'grip':coastCatch?'slide':xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
     game.state.drift.holdHandbrake=!brakeBox&&holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
     game.state.drift.driftPractice=!slalom&&!brakeBox&&!coastCatch&&!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
-    game.state.drift.initialHandling=game.state.drift.handling=start;
+    game.state.drift.initialHandling=game.state.drift.handling=
+      freeBasin&&roadModeAvailable(game.state,basinHandling)?basinHandling:start;
     if(sessionMode==='rc'){
       game.state.rc=rcTune.get();
       game.state.rcRetryAt=retryAt;
@@ -635,7 +636,8 @@ function retryPractice() {
   pauseBox.classList.add('hidden');
   touch.reset();
   const next=game.state.freeBasin?'free-basin':game.state.slalom?'offset-slalom':game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
-  startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute);
+  startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
+    game.state.freeBasin?game.state.drift.handling:null);
   return true;
 }
 const rcRetryButton=document.getElementById('rcRetryPoint');
@@ -649,8 +651,8 @@ function syncRCRetryPoint(){
     const mark=state.basinMark;
     rcRetryButton.disabled=false;
     rcRetryButton.textContent=mark?'Clear basin mark':'Mark this spot';
-    rcRetryHint.textContent=mark?'Restart Practice returns here, stopped and facing the same way. This session only.':
-      'Save this spot and facing direction to practise the same approach again.';
+    rcRetryHint.textContent=mark?'Restart returns here, stopped and facing the same way, with the current handling mode.':
+      'Save this spot and facing direction to repeat the approach. Restart keeps the current handling mode.';
     return;
   }
   const at=state.rcRetryAt;

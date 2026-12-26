@@ -55,6 +55,9 @@ try {
   assert.ok(await page.evaluate(s+'.route.basinScale>1 && !'+s+'.rc'));
   const hud='document.getElementById("driftHud")';
   await wait(hud+'.textContent.includes("0° SLIP / BUILD SPEED")');
+  assert.equal(await page.evaluate(s+'.drift.handling'),'ice');
+  await tap('1','Digit1',49);
+  await wait(s+'.drift.handling==="grip"');
   await set(s+'.clock=0');
   await page.key('keyDown','KeyW',87,'w');
   await wait(car+'.speed>18&&'+car+'.s>10');
@@ -87,10 +90,15 @@ try {
   await tap('Escape','Escape',27);
   await page.key('keyDown','KeyW',87,'w');
   await wait(car+'.s>'+marked.s+'+10');
+  await tap('2','Digit2',50);
+  await wait(s+'.drift.handling==="slide"');
   await tap('Escape','Escape',27);
   await page.key('keyUp','KeyW',87,'w');
   await set("document.getElementById('retryPaused').click()");
   assert.ok(await page.evaluate(s+'.freeBasin&&'+s+'.clock===360&&'+s+'.drift.banked===0&&'+s+'.lights===0'));
+  assert.equal(await page.evaluate(s+'.drift.handling'),'slide','Retry keeps the live handling, not the menu default or saved pose handling');
+  assert.equal(await page.evaluate(s+'.drift.initialHandling'),'slide');
+  assert.deepEqual(await page.evaluate(s+'.drift.modeChanges'),[]);
   assert.deepEqual(await position(),marked,'Restart goes to the same longitudinal and lateral coordinates');
   assert.equal(await page.evaluate(s+'.route.key'),'coast');
   assert.equal(await page.evaluate(car+'.speed'),0);
@@ -116,6 +124,7 @@ try {
     await set("document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#freeBasinRoute').value="+JSON.stringify(circuit)+";document.querySelector('#freeBasin').click()");
     await wait('__polydrift.game.state.freeBasin && __polydrift.game.playing');
     assert.equal(await page.evaluate(s+'.route.key'),circuit);
+    assert.equal(await page.evaluate(s+'.drift.handling'),'ice','A new Free Basin session still honors the menu');
     await tap('Escape','Escape',27);
     await set("document.getElementById('quit').click()");
     assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')"));
