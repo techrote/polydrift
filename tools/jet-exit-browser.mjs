@@ -65,7 +65,7 @@ try {
     document.querySelector('[data-mode=gp]').click();
     localStorage.setItem('polydrift.rocket-basin.best.coast','7654321');
   })()`);
-  await page.evaluate("document.querySelector('#jetExit').click()");
+  await page.evaluate("document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#jetExit').click()");
   await wait('!!__polydrift.game.state.jetExit && __polydrift.game.state.lights<60');
   assert.equal(await page.evaluate('__polydrift.game.state.drift.handling'),'grip');
   await wait('__polydrift.game.state.jetExit.entry!==null');
@@ -76,6 +76,11 @@ try {
   assert.equal(early.title,'JET EXIT ATTEMPT');assert.ok(early.charge<.50);
   await page.evaluate("jetTiming='late'; document.querySelector('#retryResult').click()");
   await wait('__polydrift.game.state.jetExit.entry===null && __polydrift.game.playing');
+  await wait('__polydrift.player(__polydrift.game.state).s>=1780 && __polydrift.game.playing');
+  if(process.env.JET_EXIT_APPROACH){
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    await fs.writeFile(process.env.JET_EXIT_APPROACH,Buffer.from(shot.data,'base64'));
+  }
   await wait('__polydrift.game.state.jetExit.result!==null && !__polydrift.game.playing');
   const late=await receipt();
   assert.equal(late.title,'JET EXIT CLEARED');assert.equal(late.walls,0);

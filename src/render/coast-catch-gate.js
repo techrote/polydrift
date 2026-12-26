@@ -1,4 +1,5 @@
 import {CATCH} from '../game/coast-catch.js';
+import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
 
@@ -44,5 +45,31 @@ export function drawCoastCatch(g,state,car){
  g.emissive=2;
  for(let i=-6;i<7;i+=2)face(g,r,ink,[CATCH.gate-.35,i,.55],[CATCH.gate-.35,i+1,.55],
   [CATCH.gate+.35,i+1,.55],[CATCH.gate+.35,i,.55]);
+ g.emissive=old;
+}
+
+// The player gets two visual landmarks without changing the driveable basin.
+// A release beacon means "jet from here"; the finish checker ends the burn.
+export function drawJetExit(g,state,car){
+ const run=state.jetExit, r=state.route;
+ if(!run)return;
+ const release=JET_EXIT.release, finish=JET_EXIT.finish;
+ const old=g.emissive, cyan=md(92,224,255), white=md(216,240,255);
+ for(const [s,isFinish] of [[release,false],[finish,true]]){
+  if(car.s<s-250||car.s>s+23)continue;
+  const ink=isFinish?cyan:run.release===null?AMBER:run.charge>=JET_EXIT.reserve?MINT:RED;
+  for(const side of [-1,1]){
+   const x=side<0?-13.25:12;
+   g.emissive=0;
+   box(g,r,s,x,1.25,5.5,1.65,0,BASE);
+   g.emissive=2;
+   box(g,r,s,x,1.25,5.6,1.7,3.9,ink);
+  }
+  g.emissive=2;
+  for(let x=-12;x<12;x+=2){
+   const color=isFinish&&((x+12)/2)%2===0?white:ink;
+   face(g,r,color,[s-.45,x,.56],[s-.45,x+1.2,.56],[s+.45,x+1.2,.56],[s+.45,x,.56]);
+  }
+ }
  g.emissive=old;
 }
