@@ -158,7 +158,14 @@
             <button type="button" id="sweeperTrial"><b>Sweeper Trial</b><small>The Pass · 535 m · Time and drift points</small></button>
             <button type="button" id="reversalLab"><b>Reversal Lab</b><small>The Pass · 795 m · Compare two lines</small></button>
             <button type="button" id="jetExit"><b>Jet Exit</b><small>Coast · Save half a tank for the exit</small></button>
-            <button type="button" id="brakeBox"><b>Brake Box</b><small>Monza / Carry speed through amber, then stop in the blue box</small></button>
+            <div class="free-basin-card">
+              <label for="brakeBoxVariant">Brake Box</label>
+              <select id="brakeBoxVariant">
+                <option value="brake-box">Classic Stop</option>
+                <option value="jet-brake-box">Jet Stop</option>
+              </select>
+              <button type="button" id="brakeBox"><b>Start Brake Box</b><small>Monza / Jet Stop: light the jet before amber, release and brake for blue.</small></button>
+            </div>
         <button type="button" id="coastCatch"><b>Coast Catch</b><small>Coast · Clear the 14 m gate; bank 120 pts for a bonus line</small></button>
           </div>
         </section>

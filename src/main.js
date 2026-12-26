@@ -35,7 +35,7 @@ import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from '.
 import { driftCourse } from './game/ice-kart.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
 import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
-import { BOX,startBrakeBox,stepBrakeBox,brakeBoxHUD,brakeBoxResult } from './game/brake-box.js';
+import { BOX,JET_BOX,startBrakeBox,stepBrakeBox,brakeBoxHUD,brakeBoxResult } from './game/brake-box.js';
 import { REVERSAL, startReversal, stepReversal, reversalHUD, reversalResult } from './game/reversal-lab.js';
 import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from './game/sweeper-trial.js';
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
@@ -430,11 +430,11 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   const sweeper=drill===true;
   const jetExit=drill==="jet-exit";
   const coastCatch=drill==='coast-catch';
-  const brakeBox=drill==='brake-box';
+  const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
   const freeBasin=drill==='free-basin';
   const trial=sweeper||reversal||jetExit||coastCatch||brakeBox;
   const sessionMode=trial||freeBasin?'drift':mode;
-  const sessionRoute=freeBasin?basinRoute:brakeBox?BOX.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
+  const sessionRoute=freeBasin?basinRoute:brakeBox?brakeBox.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
   lastPracticePad = null;
   sound.wake();
   game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
@@ -460,7 +460,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     game.state.clock = 360;
     game.state.lights = freeBasin?0:60;
     const kart=player(game.state);
-    kart.s=brakeBox?BOX.spawn:coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:sessionMode==='rc'?(retryAt??0):0;kart.lap=0;kart.x=0;
+    kart.s=brakeBox?brakeBox.spawn:coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:sessionMode==='rc'?(retryAt??0):0;kart.lap=0;kart.x=0;
     if(game.state.basinMark){
       kart.s=game.state.basinMark.s;
       kart.x=game.state.basinMark.x;
@@ -469,7 +469,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     if(reversal)game.state.reversal=startReversal(reversalReference);
     if(jetExit)game.state.jetExit=startJetExit();
     if(coastCatch)game.state.coastCatch=startCoastCatch();
-    if(brakeBox)game.state.brakeBox=startBrakeBox();
+    if(brakeBox)game.state.brakeBox=startBrakeBox(brakeBox);
     game.state.ghost = null;
   } else haunt(game.state);
   document.getElementById('rcPause').hidden=sessionMode!=='rc';
@@ -622,7 +622,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.freeBasin?'free-basin':game.state.brakeBox?'brake-box':game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.freeBasin?'free-basin':game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute);
   return true;
 }
@@ -660,7 +660,7 @@ const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
 document.getElementById('freeBasin').addEventListener('click',()=>startRun('free-basin'));
-document.getElementById('brakeBox').addEventListener('click',()=>startRun('brake-box'));
+document.getElementById('brakeBox').addEventListener('click',()=>startRun(document.getElementById('brakeBoxVariant').value));
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
 document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));
 document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));

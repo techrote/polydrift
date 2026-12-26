@@ -44,19 +44,22 @@ try {
   })()`);
 
 
+  const jet=process.env.TEST_JET_BOX==="1";
   await page.evaluate(`(()=>{
-    globalThis.testBrakeAt=120;
+    globalThis.testBrakeAt=${jet?165:120};
+    globalThis.jetProof=${jet};
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
       const {game,player}=__polydrift,s=game.state;
       if(!s?.brakeBox||!game.playing)return [];
-      const go=player(s).s<testBrakeAt;
+      const car=player(s),go=car.s<testBrakeAt,jet=jetProof&&go&&car.s>=65;
       return [{id:'brake-proof',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
-        buttons:Array.from({length:17},(_,i)=>({pressed:i===(go?7:6),value:i===(go?7:6)?1:0}))}];
+        buttons:Array.from({length:17},(_,i)=>({pressed:(i===(go?7:6)||jet&&i===5),value:(i===(go?7:6)||jet&&i===5)?1:0}))}];
     }});
     document.querySelector('[data-route=spa]').click();
     document.querySelector('[data-mode=gp]').click();
     localStorage.setItem('polydrift.rocket-basin.best.monza','7654321');
     document.querySelector('[data-menu-page=challenges]').click();
+    if(jetProof)document.querySelector('#brakeBoxVariant').value='jet-brake-box';
     document.querySelector('#brakeBox').click();
   })()`);
   await wait('!!__polydrift.game.state.brakeBox && __polydrift.game.state.lights<60');
@@ -65,18 +68,18 @@ try {
   await wait('__polydrift.game.state.brakeBox.result!==null && !__polydrift.game.playing');
   const receipt=()=>page.evaluate("({...__polydrift.game.state.brakeBox.result,title:document.querySelector('#overTitle').textContent,pb:localStorage.getItem('polydrift.rocket-basin.best.monza')})");
   const late=await receipt();
-  assert.equal(late.title,'BRAKE BOX ATTEMPT');assert.equal(late.reason,'overshot the box');
-  await page.evaluate("testBrakeAt=85; document.querySelector('#retryResult').click()");
+  assert.equal(late.title,(jet?'JET ':'')+'BRAKE BOX ATTEMPT');assert.equal(late.reason,'overshot the box');
+  await page.evaluate(`testBrakeAt=${jet?130:85}; document.querySelector('#brakeBoxVariant').value='brake-box'; document.querySelector('#retryResult').click()`);
   await wait('__polydrift.game.state.brakeBox.started===null && __polydrift.game.playing');
-  await wait('__polydrift.player(__polydrift.game.state).s>=105 && __polydrift.game.playing');
+  await wait("__polydrift.player(__polydrift.game.state).s>="+(jet?150:105)+" && __polydrift.game.playing");
   if(process.env.BRAKE_BOX_SHOT){
     const shot=await page.send('Page.captureScreenshot',{format:'png'});
     await fs.writeFile(process.env.BRAKE_BOX_SHOT,Buffer.from(shot.data,'base64'));
   }
   await wait('__polydrift.game.state.brakeBox.result!==null && !__polydrift.game.playing');
   const good=await receipt();
-  assert.equal(good.title,'BRAKE BOX CLEARED');assert.equal(good.reason,'stopped in box');
-  assert.ok(good.entryKmh>=260);assert.equal(good.pb,'7654321');
+  assert.equal(good.title,(jet?'JET ':'')+'BRAKE BOX CLEARED');assert.equal(good.reason,'stopped in box');
+  assert.ok(good.entryKmh>=(jet?380:260));assert.equal(good.pb,'7654321');
   await page.evaluate("document.querySelector('#overBack').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=spa]').classList.contains('active')"));
   assert.deepEqual(page.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
