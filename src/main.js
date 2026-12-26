@@ -399,7 +399,7 @@ function renderDriftHUD(state) {
   }
   driftHUD.textContent = (d.xLab?'BASIN X UNRANKED / ':state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
 }
-function startRun(drill=false) {
+function startRun(drill=false, retryAt=null) {
   const reversal=drill==="reversal";
   const sweeper=drill===true;
   const jetExit=drill==="jet-exit";
@@ -420,13 +420,16 @@ function startRun(drill=false) {
     game.state.drift.holdHandbrake=holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
     game.state.drift.driftPractice=!coastCatch&&!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
     game.state.drift.initialHandling=game.state.drift.handling=start;
-    if(sessionMode==='rc')game.state.rc=rcTune.get();
+    if(sessionMode==='rc'){
+      game.state.rc=rcTune.get();
+      game.state.rcRetryAt=retryAt;
+    }
     game.state.classicTune = fixedClassicTune(sessionMode, game.state.route);
     game.state.laps = 1;
     game.state.clock = 360;
     game.state.lights = 60;
     const kart=player(game.state);
-    kart.s=coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:0;kart.lap=0;kart.x=0;
+    kart.s=coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:sessionMode==='rc'?(retryAt??0):0;kart.lap=0;kart.x=0;
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
     if(jetExit)game.state.jetExit=startJetExit();
@@ -579,9 +582,28 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  startRun(game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper);
+  const next=game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  startRun(next,game.state.rcRetryAt??null);
   return true;
 }
+const rcRetryButton=document.getElementById('rcRetryPoint');
+const rcRetryHint=document.getElementById('rcRetryHint');
+function syncRCRetryPoint(){
+  const state=game.state;
+  const active=game.playing&&game.paused&&!!state?.rc;
+  rcRetryButton.hidden=rcRetryHint.hidden=!active;
+  if(!active)return;
+  const at=state.rcRetryAt;
+  rcRetryButton.disabled=at===null&&Math.round(player(state).s)<=0;
+  rcRetryButton.textContent=at===null?'Mark retry here':'Clear retry point';
+  rcRetryHint.textContent=at===null?'Restart from this distance, stopped at the centre of the road.':
+    'Restart point: '+at.toLocaleString()+' m. This session only.';
+}
+rcRetryButton.addEventListener('click',()=>{
+  if(!game.playing||!game.paused||!game.state?.rc||rcRetryButton.disabled)return;
+  game.state.rcRetryAt=game.state.rcRetryAt===null?Math.round(player(game.state).s):null;
+  syncRCRetryPoint();
+});
 const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
@@ -618,6 +640,7 @@ function setPaused(paused) {
   if (!game.playing || game.paused === paused) return;
   game.paused = paused;
   pauseBox.classList.toggle('hidden', !game.paused);
+  syncRCRetryPoint();
   if (game.paused) {
     jetKeys.clear(); clearTouchActions(); touch.reset(); sound.stop();
     document.getElementById('resume').focus({preventScroll:true});
