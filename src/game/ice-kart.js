@@ -48,12 +48,16 @@ export function runoffGrip(route,s,x){
   return 1+.10*u*u*(3-2*u);
 }
 
+export function freshIceKart(heading,speed=0){
+  return {vx:Math.sin(heading)*speed,vz:Math.cos(heading)*speed,
+    heading,omega:0,wheel:0,brake:0,boost:0,charge:1,jetSpent:false};
+}
+
 export function iceStep(state,car,mask,dt){
   const road=worldOf(state.route,car.s,car.x);
   const rc=courseTune(state);
   const halfWidth=CAR_HALF*(rc?.collisionScale??1);
-  const k=car.ice??=( {vx:Math.sin(road.a)*car.speed,vz:Math.cos(road.a)*car.speed,
-    heading:road.a,omega:0,wheel:0,brake:0,boost:0,charge:1,jetSpent:false} );
+  const k=car.ice??=freshIceKart(road.a,car.speed);
   const target=Number(!!(mask&BTN.RIGHT))-Number(!!(mask&BTN.LEFT));
   const hand=automaticHandbrake(state.drift)||!!(mask&DRIFT), brake=!!(mask&(BTN.DOWN|BTN.SWITCH));
   const power=!!(mask&(BTN.UP|BTN.FIRE));

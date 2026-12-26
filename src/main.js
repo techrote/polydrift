@@ -32,7 +32,7 @@ import { DriftGPU } from './render/mimir/drift-gpu.js';
 import { wireRcPanel } from './rc-panel.js';
 import { wireGraphics } from './graphics-settings.js';
 import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
-import { driftCourse } from './game/ice-kart.js';
+import { driftCourse, freshIceKart } from './game/ice-kart.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
 import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
 import { BOX,JET_BOX,startBrakeBox,stepBrakeBox,brakeBoxHUD,brakeBoxResult } from './game/brake-box.js';
@@ -464,6 +464,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     if(game.state.basinMark){
       kart.s=game.state.basinMark.s;
       kart.x=game.state.basinMark.x;
+      if(Number.isFinite(game.state.basinMark.heading))kart.ice=freshIceKart(game.state.basinMark.heading);
     }
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
@@ -637,8 +638,8 @@ function syncRCRetryPoint(){
     const mark=state.basinMark;
     rcRetryButton.disabled=false;
     rcRetryButton.textContent=mark?'Clear basin mark':'Mark this spot';
-    rcRetryHint.textContent=mark?'Restart Practice returns here, stopped. This session only.':
-      'Save this exact spot to practise the same approach again.';
+    rcRetryHint.textContent=mark?'Restart Practice returns here, stopped and facing the same way. This session only.':
+      'Save this spot and facing direction to practise the same approach again.';
     return;
   }
   const at=state.rcRetryAt;
@@ -651,8 +652,8 @@ rcRetryButton.addEventListener('click',()=>{
   const state=game.state;
   if(!game.playing||!game.paused||!(state?.rc||state?.freeBasin)||rcRetryButton.disabled)return;
   if(state.freeBasin){
-    const {s,x}=player(state);
-    state.basinMark=state.basinMark?null:{s,x,route:state.basinRoute};
+    const {s,x,ice}=player(state);
+    state.basinMark=state.basinMark?null:{s,x,heading:ice?.heading,route:state.basinRoute};
   }else state.rcRetryAt=state.rcRetryAt===null?Math.round(player(state).s):null;
   syncRCRetryPoint();
 });

@@ -71,7 +71,7 @@ try {
   }
   await page.key('keyUp','ShiftLeft',16,'Shift');
   await page.key('keyDown','KeyD',68,'d');
-  await wait('Math.abs('+car+'.x)>0.25');
+  await wait('Math.abs('+car+'.x)>1&&Math.abs('+car+'.ice.heading)>.14');
   await tap('Escape','Escape',27);
   await page.key('keyUp','KeyD',68,'d');
   await page.key('keyUp','KeyW',87,'w');
@@ -80,6 +80,8 @@ try {
   assert.ok(await page.evaluate(markButton+".getClientRects().length>0"));
   const position=()=>page.evaluate('({s:'+car+'.s,x:'+car+'.x})');
   const marked=await position();
+  const heading=await page.evaluate(car+'.ice.heading');
+  assert.ok(Number.isFinite(heading));
   await set(markButton+'.click()');
   assert.deepEqual(await position(),marked,'Marking does not move the car');
   await tap('Escape','Escape',27);
@@ -92,6 +94,14 @@ try {
   assert.deepEqual(await position(),marked,'Restart goes to the same longitudinal and lateral coordinates');
   assert.equal(await page.evaluate(s+'.route.key'),'coast');
   assert.equal(await page.evaluate(car+'.speed'),0);
+  const pose=await page.evaluate('({heading:'+car+'.ice?.heading,vx:'+car+'.ice?.vx,vz:'+car+'.ice?.vz,omega:'+car+'.ice?.omega,charge:'+car+'.ice?.charge})');
+  assert.deepEqual(pose,{heading,vx:0,vz:0,omega:0,charge:1},'Marked heading survives without carrying momentum, yaw or spent jet fuel');
+  await page.key('keyDown','KeyW',87,'w');
+  await wait(car+'.speed>3');
+  await page.key('keyUp','KeyW',87,'w');
+  const exitAngle=await page.evaluate('Math.atan2('+car+'.ice.vx,'+car+'.ice.vz)');
+  assert.ok(Math.abs(Math.atan2(Math.sin(exitAngle-heading),Math.cos(exitAngle-heading)))<.2,'Throttle launches in the marked direction');
+  console.log(JSON.stringify({marked,heading,exitAngle}));
   await tap('Escape','Escape',27);
   assert.equal(await page.evaluate(markButton+'.textContent'),'Clear basin mark');
   await set(markButton+'.click()');
