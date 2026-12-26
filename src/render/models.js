@@ -22,6 +22,7 @@
 
 import { C, CROWD, DUST, SMOKE, TEAM_COLOURS } from './palette.js';
 import { mix, shade } from './colour.js';
+import { RALLY_BODIES } from './rally-bodies.js';
 
 /**
  * Puts local coordinates into the world.
@@ -1475,7 +1476,8 @@ const TYRE_SEGS = 10;
  * a highlight that runs round it, which is what makes it read as round rather
  * than as a decagon.
  */
-function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
+function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0, radius = TYRE_R, rimFraction = .40, detail = null) {
+  const seg=detail?24:TYRE_SEGS;
   const sin = Math.sin(steer);
   const cos = Math.cos(steer);
   // Steering turns the wheel about its own centre, so the corners are worked out
@@ -1486,13 +1488,13 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
     out[at + 2] = cz + ox * sin + oz * cos;
   };
   const p = new Float64Array(12);
-  for (let i = 0; i < TYRE_SEGS; i++) {
-    const a0 = (i / TYRE_SEGS) * Math.PI * 2;
-    const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
-    const y0 = TYRE_R + Math.sin(a0) * TYRE_R;
-    const z0 = Math.cos(a0) * TYRE_R;
-    const y1 = TYRE_R + Math.sin(a1) * TYRE_R;
-    const z1 = Math.cos(a1) * TYRE_R;
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * Math.PI * 2;
+    const a1 = ((i + 1) / seg) * Math.PI * 2;
+    const y0 = radius + Math.sin(a0) * radius;
+    const z0 = Math.cos(a0) * radius;
+    const y1 = radius + Math.sin(a1) * radius;
+    const z1 = Math.cos(a1) * radius;
     // The tread.
     put3(p, 0, -width, y0, z0);
     put3(p, 3, width, y0, z0);
@@ -1501,7 +1503,7 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
     put.face(rt, tyre, p);
     // And a sidewall each side, as a fan back to the hub.
     for (const side of [-width, width]) {
-      put3(p, 0, side, TYRE_R, 0);
+      put3(p, 0, side, radius, 0);
       put3(p, 3, side, y0, z0);
       put3(p, 6, side, y1, z1);
       put.face(rt, wall, p.subarray(0, 9));
@@ -1515,14 +1517,46 @@ function wheel(rt, tyre, wall, rim, cx, cz, width, steer = 0) {
    * like from any distance at all. Two fifths, in something nearer to the colour
    * of a brake drum than to chrome, is a wheel with a rim in it.
    */
-  for (const side of [-width - 0.012, width + 0.012]) {
-    for (let i = 0; i < TYRE_SEGS; i++) {
-      const a0 = (i / TYRE_SEGS) * Math.PI * 2;
-      const a1 = ((i + 1) / TYRE_SEGS) * Math.PI * 2;
-      put3(p, 0, side, TYRE_R, 0);
-      put3(p, 3, side, TYRE_R + Math.sin(a0) * TYRE_R * 0.40, Math.cos(a0) * TYRE_R * 0.40);
-      put3(p, 6, side, TYRE_R + Math.sin(a1) * TYRE_R * 0.40, Math.cos(a1) * TYRE_R * 0.40);
+  if(!detail)for (const side of [-width - 0.012, width + 0.012]) {
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2;
+      const a1 = ((i + 1) / seg) * Math.PI * 2;
+      put3(p, 0, side, radius, 0);
+      put3(p, 3, side, radius + Math.sin(a0) * radius * rimFraction, Math.cos(a0) * radius * rimFraction);
+      put3(p, 6, side, radius + Math.sin(a1) * radius * rimFraction, Math.cos(a1) * radius * rimFraction);
       put.face(rt, rim, p.subarray(0, 9));
+    }
+  }
+  if(detail){
+    // Deep cast wheel faces under the rim lip; spokes and lug circle are true mesh.
+    for(const sign of [-1,1]){
+      const sx=sign*(width+.018),circle=(a,k)=>[radius+Math.sin(a)*radius*k,Math.cos(a)*radius*k];
+      const plate=(color,corners)=>{
+        for(let i=0;i<corners.length;i++)put3(p,i*3,sx,corners[i][0],corners[i][1]);
+        put.face(rt,color,p.subarray(0,corners.length*3));
+      };
+      const faceR=.68;
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
+        plate(shade(wall,.83),[circle(a,.0),circle(a,faceR),circle(b,faceR)]);
+        plate(rim,[circle(a,.66),circle(a,.72),circle(b,.72),circle(b,.66)]);
+      }
+      const count=detail===1?6:detail===2?8:16;
+      for(let i=0;i<count;i++){
+        const a=i*Math.PI*2/count+.15;
+        if(detail===3){
+          plate(rim,[circle(a-.16,.25),circle(a+.14,.69),circle(a+.215,.69),circle(a-.095,.25)]);
+          plate(shade(rim,.85),[circle(a+.14,.26),circle(a-.225,.69),circle(a-.15,.69),circle(a+.21,.26)]);
+        }else plate(rim,[circle(a-.22,.19),circle(a-.115,.68),circle(a+.10,.68),circle(a+.20,.19)]);
+      }
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+        plate(shade(rim,.86),[circle(a,.0),circle(a,.17),circle(b,.17)]);
+      }
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5, c=circle(a,.108),e=radius*.028;
+        plate(wall,[[c[0]-e,c[1]],[c[0],c[1]+e],[c[0]+e,c[1]],[c[0],c[1]-e]]);
+      }
     }
   }
 }
@@ -1619,9 +1653,25 @@ function wingPlane(rt, colour, edge, { hw, zFront, zBack, yFront, yBack, thick, 
  * buffer that resolves differently every frame as the camera moves, and it reads
  * as the whole car shivering.
  */
-export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
+export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0, scale = 1, shape = 'original') {
+  const shell = Object.hasOwn(RALLY_BODIES,shape) ? RALLY_BODIES[shape] : null;
+  rt.beginVehicle?.();
+  if(shell){
+    // Body-kit framing only: the source proportions and the user's RC scale remain separate.
+    put.set(x,y,z,yaw,car.roll||0,scale*(shell.drawScale??.82),pitch+(car.icePitch??0));
+    const tyre=tint(C.tyre),wall=tint(shade(C.tyre,1.2)),rim=tint(shade(C.metal,shape==='ae86-heritage'?1.55:.9));
+    for(const side of [-1,1]) for(const front of [-1,1])
+      wheel(rt,tyre,wall,rim,side*(front>0?shell.wheelX:shell.rearWheelX??shell.wheelX),front>0?shell.wheelZ:shell.rearWheelZ,shell.wheelWidth,front>0?(car.wheel||0)*.38:0,shell.wheelRadius,shell.meterShell ? 0 : .59,shell.meterShell?(shape.startsWith("r34")?1:shape.startsWith("mr2")?2:3):null);
+    rt.shine=1;
+    rt.beginCar?.(x,y,z,yaw,Math.max(car.driftCharge||0,Math.min(.5,(car.slide||0)*.035)));
+    for(const [colour,poly] of shell.shell)put.face(rt,tint(colour),poly);
+    rt.endCar?.();
+    rt.endVehicle?.();
+    rt.shine=0;
+    return;
+  }
   const pal = TEAM_COLOURS[car.team % TEAM_COLOURS.length];
-  put.set(x, y, z, yaw, car.roll || 0, 1, pitch);
+  put.set(x, y, z, yaw, car.roll || 0, scale, pitch);
 
   const body = tint(pal.body);
   const dark = tint(shade(pal.body, 0.86));
@@ -1666,6 +1716,7 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
   // Everything from here on is painted, and the shader gives paint a highlight.
   // The wheels above are not: a tyre with a gloss on it is a balloon.
   rt.shine = 1;
+  rt.beginCar?.(x,y,z,yaw,Math.max(car.driftCharge || 0, Math.min(0.5,car.slide * .035)));
 
   /**
    * The tub, lofted from the nose to the gearbox.
@@ -1804,6 +1855,8 @@ export function drawRacer(rt, car, x, y, z, yaw, tint, night = 0, pitch = 0) {
   // from behind and what a tow looks like here. After dark it is not tinted at
   // all: a light is a light, and the one thing that should not get darker when
   // the sun goes down is the thing you are following.
+  rt.endCar?.();
+  rt.endVehicle?.();
   rt.shine = 0;
   const lamp = night > 0.35 ? C.tail : tint(C.kerbA);
   rt.emissive = night > 0.35 ? 1 : 0;

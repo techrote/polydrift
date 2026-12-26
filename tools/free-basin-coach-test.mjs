@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {basinDriftCue,freshDrift,tickDriftScore} from '../src/game/drift.js';
+const d=freshDrift(), c={vx:0,speed:5,yaw:0,spinT:0,outside:0,slipAngle:0};
+const sample=(angle,ticks=1)=>{
+  c.slipAngle=angle*Math.PI/180;
+  for(let i=0;i<ticks;i++)tickDriftScore(d,c,[],1/60);
+  return basinDriftCue(d,c);
+};
+assert.equal(sample(0),'BUILD SPEED');
+c.speed=20;
+assert.equal(sample(0),'ENTER A TURN');
+assert.equal(sample(30),'HOLD THE SLIDE');
+assert.equal(sample(30,10),'STRAIGHTEN TO BANK');
+assert.ok(d.chain>0);
+assert.equal(sample(5),'HOLD STRAIGHT TO BANK');
+assert.equal(sample(5,20),'ENTER A TURN');
+assert.ok(d.banked>0 && d.chain===0);
+assert.equal(sample(80),'COUNTERSTEER');
+c.spinT=.2;assert.equal(sample(80),'RECOVER');
+console.log('Free Basin coach follows actual stock slip, chain and banking without mutating them.');

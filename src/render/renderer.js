@@ -1,3 +1,10 @@
+import { courseTune } from '../game/rc-tuning.js';
+import { electroZone, plasmaWake } from './mimir/electro-zone.js';
+import { BasinAfterwake } from './mimir/basin-afterwake.js';
+import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom} from './coast-catch-gate.js';
+import {emitBasaltShore} from './mimir/basalt-shore.js';
+import { basinHalf } from '../game/ice-kart.js';
+import { ocean } from '../game/plasma-ocean.js';
 /**
  * Drawing. Reads the state, never writes to it.
  *
@@ -40,9 +47,11 @@ import {
   progress, racing, worldOf,
 } from '../game/state.js';
 import { drawProp, drawRacer, drawShadow, drawSmoke } from './models.js';
+import { RALLY_BODIES } from './rally-bodies.js';
 import { C, lit, SUN_BEARING, TEAM_COLOURS, THEMES, TIMES } from './palette.js';
 import { md, mix, shade } from './colour.js';
 import { Batch } from './gl.js';
+import { edgeCameraTarget, easeEdgeCamera, projectedSide } from './edge-camera.js';
 import { Hud, HUD_BASE_H } from './hud.js';
 
 /**
@@ -303,11 +312,13 @@ export class Renderer {
    * @param hudCanvas the one over the top of it, in 2D. Optional: the tools that
    *   only want the world do not pass one.
    */
-  constructor(canvas, hudCanvas = null) {
+  constructor(canvas, hudCanvas = null, graphics = null) {
     this.canvas = canvas;
-    this.rt = new Batch(canvas);
+    this.rt = graphics || new Batch(canvas);
     this.hudLayer = hudCanvas ? new Hud(hudCanvas) : null;
     this.cam = null;
+    this.tunedCameraTick = null;
+    this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
     this.surf = 0;
     this.size(canvas.clientWidth || SCREEN_W, canvas.clientHeight || SCREEN_H);
   }
@@ -315,6 +326,8 @@ export class Renderer {
   /** A new race: the camera must not glide in from where the last one ended. */
   reset() {
     this.cam = null;
+    this.tunedCameraTick = null;
+    this.edgeCamera = {tick: null, lift: 0, pitch: 0, pan: 0};
   }
 
   /** Lets go of the circuit that was built, so the next race builds its own. */
@@ -343,9 +356,10 @@ export class Renderer {
    */
   at(state, car) {
     const a = state.alpha || 0;
-    if (!a) return worldOf(state.route, car.s, car.x);
-    const on = a / TICK_RATE;
-    return worldOf(state.route, car.s + car.speed * on, car.x + car.vx * on);
+    const on=a/TICK_RATE;
+    const p=worldOf(state.route,car.s+(car.along??car.speed)*on,car.x+car.vx*on);
+    if(state.drift&&state.route.basinScale)p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
+    return p;
   }
 
   /**
@@ -391,6 +405,8 @@ export class Renderer {
     const p = player(state);
     const cam = this.follow(state, p);
     this.surf += 0.05;
+    rt.sceneTime = (state.tick + (state.alpha || 0)) / TICK_RATE;
+    rt.skyRouteKey=state.route.key;
 
     // The time of day, worked out once and then applied to every colour that
     // goes into the world. The head-up display does not get it: a dashboard is
@@ -403,11 +419,21 @@ export class Renderer {
     // the other way it looks almost right, which is worse than looking wrong.
     const lift = Math.tan(cam.pitch) * rt.focal / rt.h;
     rt.begin(this.sky(theme).map(([at, colour]) => [at - lift, colour]));
-    this.sun(cam);
+    if (!rt.worldSky) this.sun(cam);
     rt.setCamera(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.roll);
 
     this.shine(state, theme, p);
     this.ground(state, theme, p);
+    // Depth-tested on the floor, separate from the live wake at the car.
+    this.afterwake ??= new BasinAfterwake();
+    const wakePose = state.drift && state.route.basinScale && rt.worldSky && rt.visual?.wakes !== false
+      ? this.at(state, p) : null;
+    this.afterwake.draw(rt, state, p, wakePose);
+    if (rt.worldSky&&(!state.drift||state.route.basinScale)) electroZone(rt,state,p);
+    if(state.coastCatch)drawCoastCatch(rt,state,p);
+    if(state.jetExit)drawJetExit(rt,state,p);
+    if(state.brakeBox)drawBrakeBox(rt,state,p);
+    if(state.slalom)drawOffsetSlalom(rt,state,p);
     this.cars(state, theme, p);
 
     rt.blit();
@@ -444,6 +470,7 @@ export class Renderer {
    */
   follow(state, p) {
     const route = state.route;
+    const rc=courseTune(state);
     const rush = Math.max(0, Math.min(1, (p.speed - 24) / (TOP_SPEED - 24)));
     const eased = rush * rush;
     /**
@@ -471,39 +498,90 @@ export class Renderer {
     // sits on the car, so a camera built from the tick judders exactly as much
     // as the car would.
     const on = (state.alpha || 0) / TICK_RATE;
-    const here = p.s + p.speed * on;
+    const here = p.s + (p.along ?? p.speed) * on;
     const side = p.x + p.vx * on;
-    const back = worldOf(route, here - (CAM_BACK + (CAM_BACK_FAST - CAM_BACK) * eased), side * 0.94);
-    const look = worldOf(route, here + CAM_AHEAD, side * 0.5);
-    const high = CAM_HIGH + (CAM_HIGH_FAST - CAM_HIGH) * eased;
+    const followBack=rc?.cameraBack??(state.drift?10.7:CAM_BACK + (CAM_BACK_FAST-CAM_BACK)*eased);
+    const lookAhead=rc?.cameraAhead??(state.drift?14.0:CAM_AHEAD);
+    const back = worldOf(route, here - followBack, side*(state.drift?.89:.94));
+    const look = worldOf(route, here + lookAhead, side*(state.drift?.79:.5));
+    // Drift camera vertical framing follows the broad route grade, never the
+    // kart suspension, waves, or the local bank beneath its lateral position.
+    const high = rc?.cameraHeight??(state.drift ? 4.2 : CAM_HIGH + (CAM_HIGH_FAST-CAM_HIGH)*eased);
+    const backSpine=state.drift?worldOf(route,here-followBack,0):back;
+    const lookSpine=state.drift?worldOf(route,here+lookAhead,0):look;
+    // Keep the camera on its steady grade; add only positive static terrain
+    // clearance on uphill runoff, never tyre bob, bank or ocean displacement.
+    let runoffLift=0, cameraGround=backSpine.y, runoffBlend=0, carBearing=0;
+    if(state.drift&&!route.basinScale&&Math.abs(side)>back.node.half){
+      const at=worldOf(route,here,side);
+      const amount=Math.abs(side)-at.node.half;
+      const u=Math.max(0,Math.min(1,amount/1.5));
+      runoffBlend=u*u*(3-2*u);
+      carBearing=Math.atan2(at.x-back.x,at.z-back.z);
+      const carFloor=carSurfaceY(route,here,side);
+      const cameraFloor=carSurfaceY(route,here-followBack,side*.89);
+      const clear=Math.max(0, cameraFloor+.28-backSpine.y-high, carFloor+.60-backSpine.y-high);
+      runoffLift=clear*runoffBlend;
+      cameraGround+=runoffLift;
+    }
     const dx = look.x - back.x;
     const dz = look.z - back.z;
     const flat = Math.hypot(dx, dz) || 1;
+    const trackHeading=Math.atan2(dx,dz), offset=carBearing-trackHeading;
+    const error=Math.atan2(Math.sin(offset),Math.cos(offset));
+    const pan=runoffBlend*Math.sign(error)*Math.max(0,Math.abs(error)-.30);
     const want = {
       x: back.x,
-      y: back.y + high,
+      y: cameraGround + high,
       z: back.z,
-      yaw: Math.atan2(dx, dz),
-      pitch: Math.atan2(back.y + high - (look.y + 1.1), flat),
+      yaw: trackHeading+pan,
+      pitch: Math.atan2(cameraGround + high - (lookSpine.y + 1.1 + runoffLift),
+        state.drift?Math.hypot(lookSpine.x-backSpine.x,lookSpine.z-backSpine.z)||1:flat)+(rc?.cameraPitch??0)*Math.PI/180,
       // Rolled with the road, but not all the way with it. A camera bolted to
       // the car would roll the full eighteen degrees through Tarzan and you
       // would see a level road and a world on its ear; at nought this is a
       // level world and a road on its ear. Six tenths splits it, which is about
       // what a camera hanging behind the car would actually do.
-      roll: -p.yaw * 0.1 - back.bank * 0.22 - back.dish * 0.6,
+      roll: state.drift ? 0 : -p.yaw * 0.1 - back.bank * 0.22 - back.dish * 0.6,
     };
 
+    const tick=state.tick+(state.alpha||0);
+    const previousTick=this.tunedCameraTick;
     if (!this.cam) this.cam = { ...want };
     const cam = this.cam;
+    // Keep the tuned knob calibrated at 60 Hz at any render cadence.
+    // This path deliberately excludes Arcade and the untuned Basin camera.
+    const dt=previousTick==null ? 1 : Math.max(0,Math.min(6,tick-previousTick));
+    this.tunedCameraTick=rc?tick:null;
+    const response=rc ? (dt===0?0:-Math.expm1(dt*Math.log1p(-rc.cameraResponse))) : CAM_LAG;
     for (const key of ['x', 'y', 'z', 'pitch', 'roll']) {
-      cam[key] += (want[key] - cam[key]) * CAM_LAG;
+      cam[key] += (want[key] - cam[key]) * response;
+    }
+    if (rc) {
+      // Allow a little speed stretch but don't let render cadence turn the
+      // 2.4 m chase into a distant camera. Limit longitudinal lag only.
+      const sx=Math.sin(back.a), sz=Math.cos(back.a);
+      const along=(want.x-cam.x)*sx+(want.z-cam.z)*sz;
+      const ramp=(lo,hi,x)=>{
+        const u=Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
+        return u*u*(3-2*u);
+      };
+      const curve=Math.abs(Math.atan2(Math.sin(look.a-back.a),Math.cos(look.a-back.a)));
+      // Normalized damping already matches the 60 Hz feel through corners.
+      // Leave additional room for drift angle, runoff and tight approaches.
+      const straight=ramp(30,59,p.speed)*(1-ramp(.035,.12,curve))
+        *(1-ramp(.10,.32,Math.abs(p.yaw)))*(1-ramp(.43,.82,Math.abs(side)/Math.max(1,back.node.half)));
+      const allowance=1.65+(1-straight)*8;
+      const correction=Math.max(0,along-allowance);
+      cam.x+=sx*correction;
+      cam.z+=sz*correction;
     }
     // Heading is an angle, so it has to be eased the short way round or the
     // camera spins the wrong way through every hairpin that crosses north.
     let turn = want.yaw - cam.yaw;
     while (turn > Math.PI) turn -= Math.PI * 2;
     while (turn < -Math.PI) turn += Math.PI * 2;
-    cam.yaw += turn * (CAM_LAG + 0.12);
+    cam.yaw += turn * (rc ? (dt===0?0:-Math.expm1(dt*Math.log1p(-Math.min(1,rc.cameraResponse+.12)))) : CAM_LAG+.12);
 
     /**
      * The lens, in pixels of the picture as it actually is.
@@ -515,16 +593,29 @@ export class Renderer {
      * more at the sides. Scaled by the width instead, a widescreen monitor would
      * show the same road through a letterbox, which is the wrong way round.
      */
-    this.rt.focal = (FOCAL + (FOCAL_FAST - FOCAL) * eased) * (this.rt.h / SCREEN_H);
+    this.rt.focal = rc ? this.rt.h/(2*Math.tan(rc.cameraFov*Math.PI/360))
+      : (FOCAL + (FOCAL_FAST - FOCAL) * eased) * (this.rt.h / SCREEN_H);
 
     // A shiver that grows with speed, and a proper thump when something hits.
-    const buzz = eased * 0.35 + state.shake;
+    const buzz = (eased * 0.35 + state.shake)*(rc?.cameraShake??1);
     if (buzz > 0.02) {
       cam.x += this.wob(state.tick * 1.9) * buzz * 0.34;
-      cam.y += this.wob(state.tick * 2.7 + 5) * buzz * 0.22;
-      cam.roll += this.wob(state.tick * 3.3 + 9) * buzz * 0.022;
+      if(!state.drift)cam.y += this.wob(state.tick * 2.7 + 5) * buzz * 0.22;
+      if(!state.drift)cam.roll += this.wob(state.tick * 3.3 + 9) * buzz * 0.022;
     }
-    return cam;
+    // Use the underlying camera to measure the edge, avoiding feedback from
+    // the assist itself. The visual anchor follows the route grade only: no
+    // suspension, ocean displacement, body roll or banking in this channel.
+    const anchor=worldOf(route,here,side);
+    const spine=state.drift?worldOf(route,here,0):anchor;
+    const view=projectedSide(cam,{x:anchor.x,y:spine.y+.8+runoffLift,z:anchor.z},this.rt.focal,this.rt.w);
+    const half=state.drift&&route.basinScale?basinHalf(anchor.node,route):anchor.node.half;
+    const target=edgeCameraTarget(side,half,view);
+    const easedEdge=easeEdgeCamera(this.edgeCamera,target,
+      this.edgeCamera.tick===null?1:tick-this.edgeCamera.tick);
+    this.edgeCamera={tick,...easedEdge};
+    const assist=rc?.edgeAssist??1;
+    return {...cam,y:cam.y+easedEdge.lift*assist,pitch:cam.pitch+easedEdge.pitch*assist,yaw:cam.yaw+easedEdge.pan*assist};
   }
 
   wob(t) {
@@ -807,6 +898,40 @@ export class Renderer {
    * What still changes is drawn by `live` below. There are three kinds: the cars
    * and their smoke, the props that move or light up, and the surf.
    */
+  keepBasin(route) {
+    const g=this.rt;
+    g.record();
+    const v=(n,x,y=0)=>[n.x+n.nx*x,roadY(n,x)+y,n.z+n.nz*x];
+    for(let i=0;i<route.nodes.length;i++){
+      g.mark();
+      const a=nodeStep(route,i,0),b=nodeStep(route,i,1), aw=basinHalf(a,route),bw=basinHalf(b,route);
+      g.ground=4;
+      const slice=route.basinScale?32:20,sub=route.basinScale?6:3,blend=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t);
+      for(let lane=0;lane<slice;lane++){
+        const f0=lane/slice*2-1,f1=(lane+1)/slice*2-1;
+        const l=v(a,f0*aw),r=v(a,f1*aw),ls=v(b,f0*bw),rs=v(b,f1*bw);
+        for(let z=0;z<sub;z++){
+          const u=z/sub,w=(z+1)/sub;
+          g.quad(...blend(l,ls,u),...blend(r,rs,u),...blend(r,rs,w),...blend(l,ls,w),md(35,50,63));
+        }
+      }
+      g.ground=0;
+      for(const side of [-1,1]){
+        const aa=side*aw,bb=side*bw;
+        // One actual containing wall, not tarmac-edge markers or mid-floor obstacles.
+        g.ground=5;
+        g.quad(...v(a,aa),...v(b,bb),...v(b,bb,.48),...v(a,aa,.48),md(46,34,66));
+        g.ground=0;
+        g.quad(...v(a,aa+side*28,-5),...v(b,bb+side*28,-5),
+          ...v(b,bb+side*163,-14),...v(a,aa+side*163,-14),md(20,14,39));
+      }
+      g.ground=6;
+      emitBasaltShore(g,a,b,aw,bw,i,v,md);
+      g.ground=0;
+    }
+    g.mark();
+    this.world=g.keep();
+  }
   keepWorld(state, theme) {
     const rt = this.rt;
     const route = state.route;
@@ -819,9 +944,12 @@ export class Renderer {
      * every time one started. It would also rebuild it on every click in the
      * menu, because the car driving round behind the menu is a race too.
      */
-    if (this.world && this.worldOf === route.key) return;
+    const basin=state.drift&&route.basinScale;
+    const worldKey=route.key+(basin?'/ice-basin':'');
+    if (this.world && this.worldOf===worldKey) return;
     rt.forget(this.world);
-    this.worldOf = route.key;
+    this.worldOf=worldKey;
+    if(basin){this.keepBasin(route);return;}
     const started = performance.now();
     rt.record();
 
@@ -1306,7 +1434,7 @@ export class Renderer {
       ? [[marks[from], marks[to] - marks[from]]]
       : [[marks[from], marks[n] - marks[from]], [marks[0], marks[to]]];
     rt.show(this.world, ranges);
-    this.live(state, theme, p);
+    if (!state.drift||!route.basinScale) this.live(state, theme, p);
   }
 
   /**
@@ -1683,8 +1811,8 @@ export class Renderer {
      * for, and the colour says what it is.
      */
     this.rt.stipple = Math.abs(away) < 70 ? 1 : 0;
-    const pitch = -Math.atan(at.slope);
-    drawRacer(this.rt, car, at.x, at.y, at.z, at.a, tint, this.lightAt, pitch);
+    const pitch = -Math.atan(at.slope)+(car.icePitch??0);
+    drawRacer(this.rt, car, at.x, at.y, at.z, at.a, tint, this.lightAt, pitch, courseTune(state)?.bodyScale??1);
     this.rt.stipple = 0;
   }
 
@@ -1701,7 +1829,7 @@ export class Renderer {
       // polygon and reads as a fault in the renderer. It is also almost entirely
       // behind you: the camera sits eight metres back, so anything this close is
       // a car you are about to be overtaken by and cannot see anyway.
-      if (Math.hypot(at.x - this.cam.x, at.z - this.cam.z) < 5.4) continue;
+      if (Math.hypot(at.x - this.cam.x, at.z - this.cam.z) < (courseTune(state)?Math.min(5.4,1.2*courseTune(state).bodyScale):5.4)) continue;
       const tint = this.tinter(theme, Math.abs(away));
       const yaw = at.a + car.yaw;
       // Nose up the hill or down it, so the car sits on the road rather than
@@ -1719,12 +1847,20 @@ export class Renderer {
        * It stays for the machines that cannot do the real one, where it is still
        * the difference between a car on the road and a car hovering over it.
        */
-      if (!rt.shadow) drawShadow(rt, at.x, at.y, at.z, yaw, 1.15, 2.5, tint, pitch);
-      drawRacer(rt, car, at.x, at.y, at.z, yaw, tint, this.lightAt, pitch);
+      const bodyScale=courseTune(state)?.bodyScale??1;
+      const shell=car===p?state.playerShell:undefined,delta=(state.alpha||0)/TICK_RATE;
+      const pose=route.basinScale?null:carTerrainPose(route,
+        car.s+(car.along??car.speed)*delta,car.x+car.vx*delta,car.yaw,
+        bodyScale,shell,at,car.roll||0,pitch);
+      const bodyCar=pose?{...car,roll:pose.roll,icePitch:0}:car;
+      const height=pose?.y??at.y,tilt=pose?.pitch??pitch;
+      if (!rt.shadow) drawShadow(rt, at.x, height, at.z, yaw, 1.15*bodyScale, 2.5*bodyScale, tint, tilt);
+      drawRacer(rt, bodyCar, at.x, height, at.z, yaw, tint, this.lightAt, tilt, bodyScale, shell);
       // Smoke when the tyres have given up, dust when they are on the grass.
       const rough = Math.abs(car.x) > at.node.half + RUMBLE;
-      if ((car.slide > 2 || rough) && car.speed > 8) {
-        drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
+      if (car.jet>0 || ((car.slide > 2 || (rough&&!state.drift) || (state.drift&&car.speed>51)) && car.speed>8)) {
+        if (rt.worldSky) plasmaWake(rt,state,car,at,yaw);
+        else drawSmoke(rt, car, at.x, at.y, at.z, yaw, tint, rough, state.tick + car.slot * 7);
       }
     }
   }
@@ -1864,16 +2000,23 @@ export class Renderer {
     // The clock, in the middle, big, and red when it is nearly gone.
     const urgent = state.clock < 10;
     const clockColour = urgent && (state.tick % 30) < 15 ? BAD : state.clock < 20 ? WARN : HUD_TEXT;
-    rt.panel(W / 2 - 26, 3, 52, 22, HUD_BACK, HUD_EDGE);
-    rt.textMid(formatClock(state.clock), W / 2, 7, clockColour, 2);
+    if (!state.freeBasin) {
+      rt.panel(W / 2 - 26, 3, 52, 22, HUD_BACK, HUD_EDGE);
+      rt.textMid(formatClock(state.clock), W / 2, 7, clockColour, 2);
+    }
 
     // The lap you are on and how long you have been on it, top left.
     rt.panel(4, 3, 92, 20, HUD_BACK, HUD_EDGE);
-    rt.text('LAP', 8, 6, HUD_DIM);
-    rt.text(`${Math.min(state.laps, lapOf(p) + 1)}/${state.laps}`, 28, 6, HUD_TEXT);
-    rt.text(formatTime(state.elapsed - p.lapFrom), 50, 6, HUD_TEXT);
-    rt.rect(8, 16, 84, 2, shade(HUD_EDGE, 0.6));
-    rt.rect(8, 16, Math.round(84 * progress(state)), 2, GOOD);
+    if (state.freeBasin) {
+      rt.text('DRIVE', 8, 6, HUD_DIM);
+      rt.text(formatTime(state.elapsed), 46, 6, HUD_TEXT);
+    } else {
+      rt.text('LAP', 8, 6, HUD_DIM);
+      rt.text(`${Math.min(state.laps, lapOf(p) + 1)}/${state.laps}`, 28, 6, HUD_TEXT);
+      rt.text(formatTime(state.elapsed - p.lapFrom), 50, 6, HUD_TEXT);
+      rt.rect(8, 16, 84, 2, shade(HUD_EDGE, 0.6));
+      rt.rect(8, 16, Math.round(84 * progress(state)), 2, GOOD);
+    }
 
     // The circuit from above, with everybody on it. The one thing the view out
     // of the cockpit cannot tell you is what the next corner but one is.
@@ -1882,7 +2025,10 @@ export class Renderer {
     // Top right: where you are, or what you came out here to beat.
     rt.panel(W - 84, 3, 80, 26, HUD_BACK,
       (qual ? p.best && state.lapNote > 0 : state.place === 1) ? WARN : HUD_EDGE);
-    if (qual) {
+    if (state.freeBasin) {
+      rt.text("PRACTICE", W - 80, 6, HUD_DIM);
+      rt.text("UNRANKED", W - 80, 16, GOOD);
+    } else if (qual) {
       rt.text('BEST', W - 80, 6, HUD_DIM);
       rt.text(p.best ? formatTime(p.best) : '-:--.--', W - 80, 16, p.best ? WARN : HUD_DIM);
     } else {
@@ -1939,7 +2085,10 @@ export class Renderer {
     // to get there.
     rt.panel(4, SCREEN_H - 34, 104, 30, HUD_BACK, HUD_EDGE);
     const row = SCREEN_H - 30;
-    if (qual) {
+    if (state.freeBasin) {
+      rt.text('NO FINISH LINE', 8, row, GOOD);
+      rt.text('R TO RESTART', 8, row + 10, HUD_DIM);
+    } else if (qual) {
       rt.text('LAST', 8, row, HUD_DIM);
       rt.text(p.last ? formatTime(p.last) : '-:--.--', 34, row,
         p.last && p.last === p.best ? WARN : HUD_TEXT);
@@ -2138,6 +2287,48 @@ export function levelWith(n, off) {
   if (Math.abs(off) - n.half > QUAY) return under;
   const edge = Math.sign(off) * Math.min(Math.abs(off), n.half);
   return Math.max(under, roadY(n, edge) - FLAT_DROP);
+}
+
+// Runoff is actual terrain, not an infinite extension of the banked road.
+// Sample in track space so the same mesh, kerbs and height bands are used in
+// both renderers. Interpolate relative to the visible edge as road width changes.
+export function carSurfaceY(route,s,x){
+  const {i,t}=nodeAt(route,s),a=route.nodes[i],b=route.nodes[(i+1)%route.nodes.length];
+  const sign=Math.sign(x)||1,off=Math.abs(x);
+  const wa=a.paint??a.half,wb=b.paint??b.half,edge=lerp(wa,wb,t);
+  if(off<=edge)return lerp(roadY(a,x),roadY(b,x),t);
+  const d=off-edge;
+  const at=(n,w)=>{
+    const start=w+RUMBLE,local=w+d;
+    if(d<=RUMBLE)return roadY(n,sign*local)+.05*Math.min(1,d/.5);
+    const end=Math.max(start+1e-3, Math.min(RINGS[0],sign<0?(n.groundL??RINGS[0]):(n.groundR??RINGS[0])));
+    if(local>end)return groundY(n,sign,local);
+    return lerp(roadY(n,sign*start),groundY(n,sign,end),(local-start)/(end-start));
+  };
+  return lerp(at(a,wa),at(b,wb),t);
+}
+
+// Fit one visual chassis to the four wheel contacts. Lift just enough for
+// the highest contact on a split kerb; do not move collision or drive state.
+export function carTerrainPose(route,s,x,yaw,scale,shape,p,baseRoll,basePitch){
+  const m=Object.hasOwn(RALLY_BODIES,shape)?RALLY_BODIES[shape]:null;
+  const size=scale*(m?.drawScale??(m?.shell?.length ? .82 : 1));
+  const half=(m?(Math.max(m.wheelX,m.rearWheelX??m.wheelX)+m.wheelWidth*.55):1.03)*size;
+  const f=(m?.wheelZ??1.5)*size,r=(m?.rearWheelZ??-1.5)*size;
+  const u=Math.sin(yaw),v=Math.cos(yaw);
+  const {i,t}=nodeAt(route,s),na=route.nodes[i],nb=route.nodes[(i+1)%route.nodes.length];
+  const edge=lerp(na.half,nb.half,t);
+  const reach=half*Math.abs(v)+Math.max(f,-r)*Math.abs(u);
+  if(Math.abs(x)+reach<=edge)return null;
+  const sample=(side,along)=>carSurfaceY(route,s-side*u+along*v,x+side*v+along*u);
+  const fl=sample(-half,f),fr=sample(half,f),rl=sample(-half,r),rr=sample(half,r);
+  const bank=Math.atan2((fr-fl+rr-rl)*.5,half*2);
+  const hill=-Math.atan2((fl+fr-rl-rr)*.5,f-r);
+  const t0=Math.min(1,Math.max(0,(Math.abs(x)+reach-edge)/.35)),blend=t0*t0*(3-2*t0);
+  const roll=lerp(baseRoll,bank,blend),pitch=lerp(basePitch,hill,blend);
+  const rise=(side,z)=>side*Math.sin(roll)*Math.cos(pitch)-z*Math.sin(pitch);
+  const support=Math.max(fl-rise(-half,f),fr-rise(half,f),rl-rise(-half,r),rr-rise(half,r),sample(0,0));
+  return {y:lerp(p.y,support+.01,blend),roll,pitch};
 }
 
 export function roadY(n, off) {

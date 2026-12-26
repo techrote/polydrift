@@ -23,24 +23,137 @@ import { Highscores, levelOf, makeId, NAME_LENGTH, placeOf } from './highscores.
 import { bestPosted, keepOwn, ownBest, postGhost } from './ghosts.js';
 import { pack, unpack } from './game/ghost.js';
 import {
-  ACTIONS, InputDevices, keyLabel, loadBindings, PRESETS, saveBindings,
+  ACTIONS, activeDriveAliases, InputDevices, keyLabel, loadBindings, PRESETS, rebindAction, saveBindings, selectedPracticePad,
 } from './input.js';
 import { NameEntry } from './nameEntry.js';
 import { Renderer } from './render/renderer.js';
+import { wireRallyGarage } from './rally-garage.js';
+import { DriftGPU } from './render/mimir/drift-gpu.js';
+import { wireRcPanel } from './rc-panel.js';
+import { wireGraphics } from './graphics-settings.js';
+import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
+import { driftCourse, freshIceKart } from './game/ice-kart.js';
+import {SLALOM,startSlalom,stepSlalom,slalomHUD,slalomResult} from './game/offset-slalom.js';
+import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
+import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
+import { BOX,JET_BOX,startBrakeBox,stepBrakeBox,brakeBoxHUD,brakeBoxResult } from './game/brake-box.js';
+import { REVERSAL, startReversal, stepReversal, reversalHUD, reversalResult } from './game/reversal-lab.js';
+import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from './game/sweeper-trial.js';
+import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
+import { NITRO } from './game/ice-kart.js';
+import { isShiftJet, JetKeys } from './game/jet-keys.js';
+import { ROAD_MODES, ROAD_SLOTS, roadModeAvailable, setRoadMode } from './game/road-modes.js';
+import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
+  resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys, basinXKey } from './game/road-keys.js';
 import { finalTicks, formatTime, lapOf, ordinal, player, ROUTES } from './game/state.js';
 import { driveLine, makeRace, step } from './game/sim.js';
 import { isTouchDevice, TouchControls } from './touch.js';
 
+const PRACTICE_PAD = Object.freeze({ jet: NITRO, handbrake: DRIFT });
+
 const TICK_MS = 1000 / 60;
 
 const canvas = document.getElementById('screen');
-const renderer = new Renderer(canvas, document.getElementById('hud'));
+const gpuStatus = document.getElementById('gpuStatus');
+let graphics = null;
+try { if (new URLSearchParams(location.search).get('gpu') !== 'off') graphics = await DriftGPU.open(canvas); }
+catch (error) { console.warn('Polydrift WebGPU:', error.message); gpuStatus.textContent = 'WebGL fallback · ' + error.message; }
+if (graphics) gpuStatus.textContent = 'WebGPU / XenoField depth, clouds and plasma';
+else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textContent = 'WebGL fallback · requested in URL';
+const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
+const garage=wireRallyGarage();
+const rcTune=wireRcPanel(preset=>{
+  if(game.state?.rc){game.state.rc=preset;if(game.paused)renderer.draw(game.state);}
+});
+const driftHUD = document.getElementById('driftHud');
+const roadHUD=document.getElementById('roadModeHud');
+const roadStart=document.getElementById('roadModeStart');
+function chooseRoadMode(mode){
+ if(!game.playing||game.paused||!game.state?.drift)return;
+ const state=game.state;
+ if(setRoadMode(state,mode)){
+   const change=state.drift.modeChanges.at(-1);
+   change.atGrid=state.lights>0;
+   change.distance=Math.round(Math.max(0,player(state).s));
+   renderDriftHUD(state);
+ }
+}
+roadHUD.addEventListener('click',e=>{
+ const button=e.target.closest('[data-road-mode]');
+ if(button){chooseRoadMode(button.dataset.roadMode);canvas.focus();}
+});
+const visuals=wireGraphics({graphics,query:new URLSearchParams(location.search),onChange(){
+  if(game.paused&&game.state){graphics.astraRace=false;renderer.draw(game.state);}
+}});
+const handKeys = new Set();
+const jetKeys=new JetKeys();
+function heldTouchAction(button) {
+  let owner = null;
+  const clear = () => {
+    const pointer = owner;
+    owner = null;
+    button.classList.remove('pressed');
+    if (pointer !== null && button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
+  };
+  button.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (owner !== null || !game.playing || game.paused || !game.state?.drift) return;
+    button.setPointerCapture(e.pointerId);
+    owner = e.pointerId;
+    button.classList.add('pressed');
+  });
+  for (const type of ['pointerup', 'lostpointercapture', 'pointercancel']) {
+    button.addEventListener(type, e => {
+      if (e.pointerId === owner) clear();
+    });
+  }
+  return { get active() { return owner !== null; }, clear };
+}
+const jetPad = document.getElementById('btnJet');
+const driftPad = document.getElementById('btnDrift');
+const touchJet = heldTouchAction(jetPad);
+const touchHand = heldTouchAction(driftPad);
+function clearTouchActions() { touchHand.clear(); touchJet.clear(); }
+window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); clearTouchActions(); touch.reset(); });
+window.addEventListener('keydown', e => {
+  if(visuals.modal.open||rcTune.panel.open||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+  const bound=ACTIONS.find(action=>bindings[0][action]===e.code);
+  if(game.playing&&!game.paused&&game.state?.drift&&jetKeys.press(e,!bound)){
+    e.preventDefault();
+    return;
+  }
+  if (e.code==='Space' && (!bound || bound==='fire')) handKeys.add(e.code);
+  if(bound || Object.hasOwn(activeDriveAliases(bindings[0]),e.code))return;
+  if(game.playing&&!game.paused&&game.state?.drift){
+    const slot=roadSlotEvent(e,roadKeys);
+    const experiment=game.state.drift.xLab?basinXKey(roadKeys,driveCodes()):null;
+    const requested=ROAD_SLOTS[slot]??(experiment&&roadSlotEvent(e,[experiment])===0?'x':null);
+    if(requested&&(requested!=='drift'||game.state.drift.driftPractice)){
+      e.preventDefault();
+      chooseRoadMode(requested);
+      return;
+    }
+  }
+  if(!e.repeat&&e.code==='KeyV')visuals.toggle('waves');
+  if(!e.repeat&&e.code==='KeyB')visuals.toggle('backdrop');
+  if (!e.repeat && e.code==='KeyR' && retryPractice()) e.preventDefault();
+  if(!e.repeat&&e.code==='KeyF')visuals.toggle('atmosphere');
+  // Observe frame pacing without stealing a configured driving or road-mode key.
+  if(!e.defaultPrevented&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyM'){
+    game.meter = !game.meter;
+    e.preventDefault();
+  }
+});
+window.addEventListener('keyup', e => {
+  handKeys.delete(e.code);
+  jetKeys.release(e.code);
+});
 const sound = new Sound();
 const highscores = new Highscores();
 
 // Its own key, like the score board: the other four games are on this domain
 // and one key would mean rebinding here silently rebinding a game of football.
-const BINDINGS_KEY = 'webtrack.bindings.v1';
+const BINDINGS_KEY = 'polydrift.bindings.v1';
 
 /**
  * What the keys do before anybody has said otherwise.
@@ -63,7 +176,10 @@ function firstBindings() {
 }
 
 const bindings = firstBindings();
-const input = new InputDevices(bindings);
+const driveCodes=()=>[...Object.values(bindings[0]),...Object.keys(activeDriveAliases(bindings[0]))];
+const roadStorage=()=>{try{return globalThis.localStorage;}catch{return null;}};
+let roadKeys=loadRoadKeys(roadStorage(),driveCodes());
+const input = new InputDevices(bindings, { drivingAliases: true });
 input.attach(window);
 
 const touch = new TouchControls();
@@ -81,8 +197,10 @@ const pauseBox = document.getElementById('pause');
 const overBox = document.getElementById('gameover');
 const hiscoreBox = document.getElementById('hiscore');
 
-let mode = 'gp';
+let mode = new URLSearchParams(location.search).has('rc') ? 'rc' : 'drift';
 let route = 'pass';
+const venue = document.getElementById('driftVenue');
+if(new URLSearchParams(location.search).has('classic'))venue.value='classic';
 let tier = 'normal';
 let dusk = false;
 let wing = 'mid';
@@ -106,18 +224,67 @@ const game = {
  * freeze the page for a second and then kill you at a corner you never saw.
  * Time missed while nobody was looking is simply forgiven.
  */
+let lastPracticePad = null;
+let reversalReference = null;
+function pollPracticePad() {
+  if (!game.playing || !game.state?.drift || document.hidden) {
+    lastPracticePad = null;
+    return;
+  }
+  const pad = selectedPracticePad(navigator.getGamepads?.());
+  if (!pad) { lastPracticePad = null; return; }
+  const held=!!pad.buttons[9]?.pressed, swap=!!pad.buttons[3]?.pressed;
+  const next=!!pad.buttons[4]?.pressed, previous=!!pad.buttons[2]?.pressed;
+  const same=lastPracticePad?.index===pad.index&&lastPracticePad.id===pad.id;
+  const pressed=same&&!lastPracticePad.held&&held;
+  const swapPressed=same&&!lastPracticePad.swap&&swap;
+  const nextPressed=same&&!lastPracticePad.next&&next;
+  const previousPressed=same&&!lastPracticePad.previous&&previous;
+  lastPracticePad={index:pad.index,id:pad.id,held,swap,next,previous};
+  if(document.querySelector('dialog[open]'))return;
+  if(pressed){togglePause();return;}
+  if(game.paused)return;
+  const drift=game.state.drift;
+  if(swapPressed&&drift.xLab){
+    chooseRoadMode(drift.handling==='x'?'slide':'x');
+    return;
+  }
+  if(nextPressed===previousPressed || (next&&previous))return;
+  const available=drift.driftPractice?ROAD_SLOTS:ROAD_SLOTS.slice(0,3);
+  const index=available.indexOf(drift.handling);
+  const target=index<0 ? (nextPressed?0:available.length-1)
+    : (index+(nextPressed?1:-1)+available.length)%available.length;
+  chooseRoadMode(available[target]);
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(250, now - game.last);
   game.last = now;
+  pollPracticePad();
 
   let steps = 0;
   if (game.playing && !game.paused) {
+    if(graphics)graphics.astraRace=true;
     game.acc += dt;
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0));
+      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
+      const trial=game.state.sweeper;
+      if(trial&&stepSweeper(trial,game.state.tick,player(game.state).s,game.state.drift.banked))game.state.finished=true;
+      const jetExit=game.state.jetExit;
+      if(jetExit&&stepJetExit(jetExit,game.state.tick,player(game.state),game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
+      const box=game.state.brakeBox;
+      if(box&&stepBrakeBox(box,game.state.tick,game.state.route,player(game.state),game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
+      const slalom=game.state.slalom;
+      if(slalom&&stepSlalom(slalom,game.state.tick,game.state.route,player(game.state),game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
+      const catchTrial=game.state.coastCatch;
+      if(catchTrial&&stepCoastCatch(catchTrial,game.state.tick,game.state.route,player(game.state),game.state.drift.banked,
+        game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
+      const lab=game.state.reversal;
+      if(lab&&stepReversal(lab,game.state.tick,player(game.state).s,game.state.drift.banked,
+        game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
       drain(game.state);
       if (game.state.over || game.state.finished) {
         finish(game.state);
@@ -130,12 +297,14 @@ function frame(now) {
     // the world stands still in every one of them.
     game.state.alpha = game.acc / TICK_MS;
     renderer.draw(game.state);
+    renderDriftHUD(game.state);
     if (game.meter) meter(dt, steps);
     return;
   }
 
   // The menu is up, so the attract loop is riding.
   if (game.demo) {
+    if(graphics)graphics.astraRace=false;
     game.acc += dt;
     let ticks = 0;
     while (game.acc >= TICK_MS && ticks < 4) {
@@ -202,6 +371,7 @@ function attract() {
   // empty circuit is the correct thing to qualify on and the wrong thing to
   // watch.
   const state = makeRace({ route, mode: 'gp', tier, dusk, wing, seed: (Math.random() * 1e9) | 0 });
+  state.playerShell=garage.get();
   // Started a long way in, at speed, with the lights already out and the clock
   // wound up: the menu is never showing a standing start it will not finish, and
   // never the same forty metres of track twice.
@@ -219,15 +389,117 @@ function attract() {
 
 // --- Starting and stopping ----------------------------------------------------
 
-function startRun() {
+function renderDriftHUD(state) {
+  const d = state.drift;
+  if (!d) return;
+  for(const button of document.querySelectorAll('[data-road-mode]'))button.setAttribute('aria-pressed',String(button.dataset.roadMode===d.handling));
+  const score = Math.floor(d.banked);
+  const chain = Math.floor(d.chain);
+  const text = chain > 0 ? 'CHAIN +' + chain.toLocaleString() + ' / ' + Math.round(d.angle) + '°' : driftHudCallout(d);
+  const ice=player(state).ice;
+  const fuel=Math.round((ice?.charge??1)*100)+'%';
+  const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
+  if(state.slalom){
+    driftHUD.textContent=slalomHUD(state.slalom,player(state).s);
+    return;
+  }
+  if(state.freeBasin){
+    driftHUD.textContent='FREE BASIN / '+d.handling.toUpperCase()+' / '+jet+
+      ' / '+(chain>0?'CHAIN +'+chain.toLocaleString():score.toLocaleString()+' BANKED')+
+      ' / '+Math.round(d.angle)+'° SLIP / '+basinDriftCue(d,player(state));
+    return;
+  }
+  if(state.brakeBox){
+    driftHUD.textContent=brakeBoxHUD(state.brakeBox,player(state));
+    return;
+  }
+  if(state.coastCatch){
+    driftHUD.textContent=coastCatchHUD(state.coastCatch,player(state).s,d.banked);
+    return;
+  }
+  if(state.jetExit){
+    driftHUD.textContent=jetExitHUD(state.jetExit,state.tick,player(state).s,ice?.charge??1);
+    return;
+  }
+  if(state.reversal){
+    driftHUD.textContent = reversalHUD(state.reversal,state.tick,player(state).s)+ " / "+score.toLocaleString()+" pts";
+    return;
+  }
+  if(state.sweeper){
+    driftHUD.textContent = sweeperHUD(state.sweeper,state.tick,player(state).s)+' / '+score.toLocaleString()+' pts / '+jet;
+    return;
+  }
+  driftHUD.textContent = (d.xLab?'BASIN X UNRANKED / ':state.rc?'RC UNRANKED · '+Math.round(player(state).speed*3.6)+' km/h · ':'DRIFT ')+score.toLocaleString()+'  •  '+jet+'  /  '+text;
+}
+const freeBasinRoute=document.getElementById("freeBasinRoute");
+function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasinRoute.value, basinHandling=null) {
+  const reversal=drill==="reversal";
+  const sweeper=drill===true;
+  const jetExit=drill==="jet-exit";
+  const coastCatch=drill==='coast-catch';
+  const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
+  const freeBasin=drill==='free-basin';
+  const slalom=drill==='offset-slalom';
+  const trial=sweeper||reversal||jetExit||coastCatch||brakeBox||slalom;
+  const sessionMode=trial||freeBasin?'drift':mode;
+  const sessionRoute=freeBasin?basinRoute:slalom?SLALOM.route:brakeBox?brakeBox.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
+  lastPracticePad = null;
   sound.wake();
-  game.state = makeRace({ route, mode, tier, dusk, wing, seed: (Date.now() & 0x7fffffff) });
-  haunt(game.state);
+  game.state = makeRace({ route:sessionRoute, mode: sessionMode === 'drift' || sessionMode === 'rc' ? 'qual' : sessionMode, tier, dusk, wing, seed: trial?9:(Date.now() & 0x7fffffff) });
+  game.state.playerShell=garage.get();
+  if (sessionMode === 'drift' || sessionMode === 'rc') {
+    game.state.drift = freshDrift();
+    game.state.freeBasin=freeBasin;
+    if(freeBasin)game.state.basinRoute=sessionRoute;
+    game.state.basinMark=freeBasin&&basinMark?.route===sessionRoute?basinMark:null;
+    game.state.route = driftCourse(game.state.route,brakeBox?'classic':trial||freeBasin?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
+    const xLab=coastCatch||(!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked);
+    game.state.drift.xLab=xLab;
+    const start=brakeBox||slalom?'grip':coastCatch?'slide':xLab?'x':jetExit?"grip":reversal?"ice":initialRoadHandling(roadStart.value);
+    game.state.drift.holdHandbrake=!brakeBox&&holdHandbrakeByDefault(sessionMode,!game.state.route.basinScale);
+    game.state.drift.driftPractice=!slalom&&!brakeBox&&!coastCatch&&!jetExit&&!reversal&&(start==='drift'||document.getElementById('driftPractice').checked);
+    game.state.drift.initialHandling=game.state.drift.handling=
+      freeBasin&&roadModeAvailable(game.state,basinHandling)?basinHandling:start;
+    if(sessionMode==='rc'){
+      game.state.rc=rcTune.get();
+      game.state.rcRetryAt=retryAt;
+    }
+    game.state.classicTune = fixedClassicTune(sessionMode, game.state.route);
+    game.state.laps = 1;
+    game.state.clock = 360;
+    game.state.lights = freeBasin?0:60;
+    const kart=player(game.state);
+    kart.s=brakeBox?brakeBox.spawn:coastCatch?CATCH.spawn:jetExit?JET_EXIT.spawn:reversal?REVERSAL.spawn:sweeper?SWEEPER.spawn:sessionMode==='rc'?(retryAt??0):0;kart.lap=0;kart.x=0;
+    if(game.state.basinMark){
+      kart.s=game.state.basinMark.s;
+      kart.x=game.state.basinMark.x;
+      if(Number.isFinite(game.state.basinMark.heading))kart.ice=freshIceKart(game.state.basinMark.heading);
+    }
+    if(slalom)game.state.slalom=startSlalom();
+    if(sweeper)game.state.sweeper=startSweeper();
+    if(reversal)game.state.reversal=startReversal(reversalReference);
+    if(jetExit)game.state.jetExit=startJetExit();
+    if(coastCatch)game.state.coastCatch=startCoastCatch();
+    if(brakeBox)game.state.brakeBox=startBrakeBox(brakeBox);
+    game.state.ghost = null;
+  } else haunt(game.state);
+  document.getElementById('rcPause').hidden=sessionMode!=='rc';
+  document.getElementById('pausePadHint').hidden=!game.state.drift;
+  for(const button of practiceRetryButtons)button.hidden=!game.state.drift;
+  document.getElementById('driftPracticeLive').classList.toggle('hidden',!game.state.drift?.driftPractice);
+  document.getElementById('basinXLive').classList.toggle('hidden',!game.state.drift?.xLab);
+  roadHUD.hidden = driftHUD.hidden = !game.state.drift;
+  driftHUD.classList.toggle('sweeper-trial',trial);
+  driftHUD.classList.toggle('free-basin',freeBasin);
+  roadHUD.classList.toggle('free-basin',freeBasin);
+  driftPad.hidden = jetPad.hidden = !game.state.drift;
+  handKeys.clear(); jetKeys.clear(); clearTouchActions();
   game.playing = true;
   game.paused = false;
   game.acc = 0;
   game.demo = null;
   renderer.reset();
+  if(graphics)graphics.skyAxis=null;
   menu.classList.add('hidden');
   overBox.classList.add('hidden');
   hiscoreBox.classList.add('hidden');
@@ -262,33 +534,83 @@ function haunt(state) {
   });
 }
 
-function toMenu() {
+function toMenu(page = 'drive') {
+  clearTouchActions();
+  roadHUD.hidden=driftHUD.hidden=true;
   game.playing = false;
   game.paused = false;
   sound.stop();
   touch.show(false);
   menu.classList.remove('hidden');
+  showMenuPage(page, true);
   pauseBox.classList.add('hidden');
   renderer.reset();
+  if(graphics)graphics.skyAxis=null;
   game.demo = attract();
 }
 
 /** The end of a run: the board first, and the result card if it declines. */
 function finish(state) {
+  clearTouchActions();
+  roadHUD.hidden=driftHUD.hidden=true;
   game.playing = false;
   sound.stop();
   touch.show(false);
-  if (offerRecord(state)) return;
+  if (!state.drift && offerRecord(state)) return;
   showResult(state);
 }
 
+function renderHandlingReview(d) {
+  const details=document.getElementById('handlingReview');
+  details.hidden=!d;details.open=false;
+  const list=document.getElementById('handlingReviewList');
+  list.textContent='';
+  if(!d)return;
+  const changes=d.modeChanges??[], n=changes.length;
+  document.getElementById('handlingReviewLabel').textContent=
+    'Handling: '+(!n?'No switches':n===1?'1 switch':n+' switches');
+  document.getElementById('handlingReviewStart').textContent=
+    'Started in '+(ROAD_MODES[d.initialHandling]?.label??'Ice')+(n>4?' / Last 4 switches':'');
+  for(const {from,to,atGrid,distance} of changes.slice(-4)){
+    const item=document.createElement('li');
+    const where=atGrid?'Grid: ':Number.isFinite(distance)?distance+' m: ':'';
+    item.textContent=where+ROAD_MODES[from].label+' to '+ROAD_MODES[to].label;
+    list.appendChild(item);
+  }
+}
+
 function showResult(state) {
+  renderHandlingReview(state.drift);
   const p = player(state);
   const done = state.finished;
   const title = document.getElementById('overTitle');
   const text = document.getElementById('overText');
 
-  if (state.mode === 'qual') {
+  if(state.slalom){
+    const result=slalomResult(state.slalom);title.textContent=result.title;text.textContent=result.text;
+  }else if(state.brakeBox){
+    const result=brakeBoxResult(state.brakeBox);title.textContent=result.title;text.textContent=result.text;
+  }else if(state.coastCatch){
+    const result=coastCatchResult(state.coastCatch);title.textContent=result.title;text.textContent=result.text;
+  }else if(state.jetExit){
+    const result=jetExitResult(state.jetExit);title.textContent=result.title;text.textContent=result.text;
+  }else if(state.reversal){
+    const lab=state.reversal;
+    const result=reversalResult(lab);
+    title.textContent=result.title;text.textContent=result.text;
+    if(lab.result&&!reversalReference)reversalReference=Object.freeze({...lab.result});
+  } else if(state.sweeper){
+    const result=sweeperResult(state.sweeper);
+    title.textContent=result.title;text.textContent=result.text;
+  } else if (state.rc) {
+    const result=rcResult(state);
+    title.textContent=result.title;
+    text.textContent=result.text;
+  } else if (state.drift) {
+    const result = driftResult(route, state);
+    title.textContent = result.title;
+    text.textContent = result.text;
+  } else if (state.mode === 'qual') {
     title.textContent = p.best ? 'LAP SET' : 'NO TIME';
     text.textContent = p.best
       ? `${formatTime(p.best)}, best of ${lapOf(p)} laps.`
@@ -306,52 +628,129 @@ function showResult(state) {
         + `${state.field}. Checkpoints are the only thing that puts seconds back.`;
   }
   overBox.classList.remove('hidden');
+  document.getElementById(state.drift ? 'retryResult' : 'overBack').focus({preventScroll:true});
 }
 
+function retryPractice() {
+  if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
+  pauseBox.classList.add('hidden');
+  touch.reset();
+  const next=game.state.freeBasin?'free-basin':game.state.slalom?'offset-slalom':game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
+    game.state.freeBasin?game.state.drift.handling:null);
+  return true;
+}
+const rcRetryButton=document.getElementById('rcRetryPoint');
+const rcRetryHint=document.getElementById('rcRetryHint');
+function syncRCRetryPoint(){
+  const state=game.state;
+  const active=game.playing&&game.paused&&!!(state?.rc||state?.freeBasin);
+  rcRetryButton.hidden=rcRetryHint.hidden=!active;
+  if(!active)return;
+  if(state.freeBasin){
+    const mark=state.basinMark;
+    rcRetryButton.disabled=false;
+    rcRetryButton.textContent=mark?'Clear basin mark':'Mark this spot';
+    rcRetryHint.textContent=mark?'Restart returns here, stopped and facing the same way, with the current handling mode.':
+      'Save this spot and facing direction to repeat the approach. Restart keeps the current handling mode.';
+    return;
+  }
+  const at=state.rcRetryAt;
+  rcRetryButton.disabled=at===null&&Math.round(player(state).s)<=0;
+  rcRetryButton.textContent=at===null?'Mark retry here':'Clear retry point';
+  rcRetryHint.textContent=at===null?'Restart from this distance, stopped at the centre of the road.':
+    'Restart point: '+at.toLocaleString()+' m. This session only.';
+}
+rcRetryButton.addEventListener('click',()=>{
+  const state=game.state;
+  if(!game.playing||!game.paused||!(state?.rc||state?.freeBasin)||rcRetryButton.disabled)return;
+  if(state.freeBasin){
+    const {s,x,ice}=player(state);
+    state.basinMark=state.basinMark?null:{s,x,heading:ice?.heading,route:state.basinRoute};
+  }else state.rcRetryAt=state.rcRetryAt===null?Math.round(player(state).s):null;
+  syncRCRetryPoint();
+});
+const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
+for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
+document.getElementById('offsetSlalom').addEventListener('click',()=>startRun('offset-slalom'));
+document.getElementById('freeBasin').addEventListener('click',()=>startRun('free-basin'));
+document.getElementById('brakeBox').addEventListener('click',()=>startRun(document.getElementById('brakeBoxVariant').value));
+document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
+document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));
+document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));
+document.getElementById('reversalLab').addEventListener('click',()=>{
+  reversalReference=null;
+  startRun("reversal");
+});
 document.getElementById('overBack').addEventListener('click', () => {
   overBox.classList.add('hidden');
   toMenu();
 });
-document.getElementById('resume').addEventListener('click', () => {
-  game.paused = false;
-  pauseBox.classList.add('hidden');
-});
+document.getElementById('resume').addEventListener('click', () => setPaused(false));
 document.getElementById('quit').addEventListener('click', () => {
   overBox.classList.add('hidden');
   toMenu();
 });
 document.getElementById('btnPause').addEventListener('click', togglePause);
 
-function togglePause() {
-  if (!game.playing) return;
-  game.paused = !game.paused;
+function togglePause() { setPaused(!game.paused); }
+
+document.addEventListener('visibilitychange', () => {
+  // Backgrounding solo practice must not cost a run. Never resume automatically.
+  if (!document.hidden || !game.playing || !game.state?.drift) return;
+  lastPracticePad = null;
+  input.down.clear();
+  handKeys.clear();
+  setPaused(true);
+});
+
+function setPaused(paused) {
+  if (!game.playing || game.paused === paused) return;
+  game.paused = paused;
   pauseBox.classList.toggle('hidden', !game.paused);
-  if (game.paused) sound.stop();
-  else sound.start();
+  syncRCRetryPoint();
+  if (game.paused) {
+    jetKeys.clear(); clearTouchActions(); touch.reset(); sound.stop();
+    document.getElementById('resume').focus({preventScroll:true});
+  }
+  else { sound.start(); canvas.focus(); }
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && game.playing) {
-    togglePause();
+  if (e.key === 'Escape' && game.playing && !visuals.modal.open && !rcTune.panel.open) {
     e.preventDefault();
-  }
-  // F for frames: how long the last frame took, how many simulation steps went
-  // into it, and how many triangles came out.
-  //
-  // It is here because of a question this could not otherwise answer. A car that
-  // appears to shiver at speed is either the road, the model or the frame rate,
-  // and the first two can be measured from a file while the third can only be
-  // measured on the machine it is happening on: if a frame runs over sixteen and
-  // a half milliseconds the loop puts two simulation steps into the next one,
-  // and one-two-one-two reads exactly like a vibration.
-  if (e.key === 'f' || e.key === 'F') {
-    game.meter = !game.meter;
-    e.preventDefault();
+    if (!e.repeat) togglePause();
   }
 });
 
 // --- The menu -----------------------------------------------------------------
+
+// Let focused menu controls handle native activation before the keyboard
+// event reaches the driving handler on window. Do not suppress the default.
+for (const overlay of [menu, pauseBox, overBox]) {
+  overlay.addEventListener('keydown', (event) => {
+    if (['Enter', 'NumpadEnter', 'Space'].includes(event.code) &&
+      event.target?.closest?.('button, summary')) event.stopPropagation();
+  });
+}
+
+const menuPanel = menu.querySelector('.panel');
+const menuPages = [...menu.querySelectorAll('[data-menu-page]')];
+function showMenuPage(page, focus = false) {
+  if (page !== 'settings') cancelKeyRebind();
+  for (const button of menuPages) {
+    const active = button.dataset.menuPage === page;
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+    if (active && focus) button.focus();
+  }
+  menu.querySelector('.panelFooter').hidden = page !== 'drive';
+  menuPanel.scrollTop = 0;
+}
+for (const button of menuPages) {
+  button.addEventListener('click', () => showMenuPage(button.dataset.menuPage));
+}
 
 function pick(attr, onPick) {
   for (const button of document.querySelectorAll(`[data-${attr}]`)) {
@@ -369,8 +768,24 @@ pick('mode', (value) => {
   renderMode();
   renderScores(mode, route, tier);
 });
+const circuitSearch=document.getElementById('circuitSearch');
+circuitSearch.addEventListener('input',()=>{
+  const needle=circuitSearch.value.trim().toLowerCase();let hits=0;
+  for(const b of document.querySelectorAll('[data-route]')){
+    b.hidden=!b.textContent.toLowerCase().includes(needle);
+    if(!b.hidden)hits++;
+  }
+  document.getElementById('circuitCount').textContent=hits+(hits===1?' circuit':' circuits');
+});
 pick('route', (value) => {
   route = value;
+  document.getElementById('currentCircuit').textContent=document.querySelector('[data-route="'+route+'"]').textContent;
+  const picker = circuitSearch.closest('details');
+  picker.open = false;
+  circuitSearch.value = '';
+  circuitSearch.dispatchEvent(new Event('input'));
+  picker.querySelector('summary').focus();
+  renderMode();
   document.getElementById('routeBlurb').textContent = ROUTES[route].blurb;
   renderScores(mode, route, tier);
   game.demo = attract();
@@ -381,8 +796,28 @@ pick('skill', (value) => {
   renderScores(mode, route, tier);
 });
 
+venue.addEventListener('change',renderMode);
 function renderMode() {
-  document.getElementById('modeBlurb').textContent = mode === 'qual'
+  for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  document.getElementById('start').textContent=({drift:'Start Drift Attack',rc:'Start RC Mode',gp:'Start Grand Prix',qual:'Start Qualifying'})[mode];
+  document.getElementById('driveSelection').textContent = document.getElementById('currentCircuit').textContent;
+  document.getElementById('rcSetup').hidden = mode !== 'rc';
+  document.getElementById('skillRow').classList.toggle('hidden',mode !== 'gp');
+  document.getElementById('skillBlurb').hidden=mode !== 'gp';
+  document.getElementById('wingRow').classList.toggle('hidden',mode === 'drift'||mode==='rc');
+  document.getElementById('wingBlurb').hidden=mode === 'drift'||mode==='rc';
+  document.getElementById('driftVenueRow').classList.toggle('hidden',mode !== 'drift');
+  document.getElementById('roadModeRow').classList.toggle('hidden',mode !== 'drift'&&mode!=='rc');
+  const classic=mode==='rc'||venue.value==='classic'||(venue.value==='auto'&&ROUTES[route].real);
+  document.getElementById('basinXRow').hidden=mode!=='drift'||classic;
+  const held=holdHandbrakeByDefault(mode,classic);
+  roadStart.options[0].textContent=held?'Auto / Ice + held handbrake':'Auto / Ice (momentum)';
+  document.getElementById('handbrakeDefault').hidden=!held;
+  document.getElementById('modeBlurb').textContent = mode === 'rc'
+    ? 'Unranked scale laboratory on the original circuit. Open RC tuning to adjust the car, chase camera and motor separately.'
+    : mode === 'drift'
+    ? (classic?'Original circuit with the Classic scale tune. Brake for real kerbs and hairpins; the original barriers end a drift chain.':'Open plasma basin. Use the whole floor, countersteer to catch the slide, and fire the jet along the nose.')
+    : mode === 'qual'
     ? 'An empty circuit and a long clock. Three laps, and the quickest single one '
       + 'is what the board keeps. Nobody in the way and nobody to blame.'
     : 'Seven other cars and a standing start from the back row. They are within a '
@@ -453,8 +888,7 @@ const nameEntry = new NameEntry(document.getElementById('hiscoreLetters'), (name
   pending.open = false;
   hiscoreBox.classList.add('hidden');
   renderScores(pending.mode, pending.route, pending.tier, place);
-  document.getElementById('scoresBox').open = true;
-  toMenu();
+  toMenu('records');
   syncScores();
 });
 
@@ -605,6 +1039,10 @@ function boardName(m, r, t) {
 }
 
 function renderScores(m, r, t, freshPlace = 0) {
+  const hasBoard = m === 'gp' || m === 'qual';
+  document.getElementById('scoresBox').hidden = !hasBoard;
+  document.getElementById('recordsUnavailable').hidden = hasBoard;
+  if (!hasBoard) return;
   const body = document.getElementById('scoresBody');
   document.getElementById('scoresLevel').textContent = boardName(m, r, t);
   body.innerHTML = '';
@@ -655,6 +1093,60 @@ const KEY_LABELS = {
 };
 
 let binding = null;
+const controlsBox = document.getElementById('controlsBox');
+const bindHint = document.getElementById('bindHint');
+function cancelKeyRebind() {
+  if (!binding) return;
+  binding = null;
+  bindHint.textContent = 'Key change cancelled.';
+  renderKeys();
+}
+controlsBox.addEventListener('toggle', () => {
+  if (!controlsBox.open) cancelKeyRebind();
+});
+const roadKeyTable=document.getElementById('roadKeysBody');
+const roadKeyNote=document.getElementById('roadKeyNote');
+function renderRoadKeys(){
+  roadKeyTable.replaceChildren();
+  const usedDriving=driveCodes();
+  for(let i=0;i<ROAD_SLOTS.length;i++){
+    const mode=ROAD_SLOTS[i],label=ROAD_MODES[mode].label;
+    const row=document.createElement('tr'),title=document.createElement('td'),cell=document.createElement('td');
+    const select=document.createElement('select');
+    title.textContent=label;
+    select.dataset.roadKeySlot=String(i);
+    select.setAttribute('aria-label',label+' shortcut');
+    for(const key of ROAD_KEY_OPTIONS){
+      const option=document.createElement('option');
+      option.value=key;option.textContent=roadKeyLabel(key);
+      option.disabled=usedDriving.includes(key);
+      select.append(option);
+    }
+    select.value=roadKeys[i];
+    select.addEventListener('change',()=>{
+      const prior=roadKeys.indexOf(select.value),next=assignRoadKey(roadKeys,i,select.value,driveCodes());
+      if(!next){select.value=roadKeys[i];return;}
+      roadKeys=next;saveRoadKeys(roadStorage(),roadKeys);
+      roadKeyNote.textContent=prior>=0&&prior!==i?'Swapped '+label+' and '+ROAD_MODES[ROAD_SLOTS[prior]].label+' shortcuts.':label+' shortcut saved.';
+      renderRoadKeys();roadKeyTable.querySelector('[data-road-key-slot="'+i+'"]').focus();
+    });
+    cell.append(select);row.append(title,cell);roadKeyTable.append(row);
+    const button=roadHUD.querySelector('[data-road-mode="'+mode+'"]');
+    button.textContent=roadKeyLabel(roadKeys[i])+' '+label;
+    button.title=label+' handling / '+roadKeyLabel(roadKeys[i]);
+  }
+  const key=basinXKey(roadKeys,usedDriving),xButton=document.getElementById('basinXLive');
+  xButton.textContent=key?roadKeyLabel(key)+' X':'X mode';
+  xButton.title='Basin X'+(key?' / '+roadKeyLabel(key):'')+' / Pad Y swaps Slide and X';
+  const xHint=document.getElementById('basinXHint');
+  xHint.textContent='Launch in X. '+(key?roadKeyLabel(key)+' selects X; ':'')+'pad Y swaps Slide and X.';
+  document.getElementById('roadQuickHint').textContent=ROAD_SLOTS.map((mode,i)=>roadKeyLabel(roadKeys[i])+' '+ROAD_MODES[mode].label+(mode==='drift'?' (practice only)':'')).join(' / ');
+}
+document.getElementById('roadKeyReset').addEventListener('click',()=>{
+  roadKeys=resolveRoadKeys(DEFAULT_ROAD_KEYS,driveCodes());saveRoadKeys(roadStorage(),roadKeys);
+  roadKeyNote.textContent='Reset to available default keys.';
+  renderRoadKeys();
+});
 
 function renderKeys() {
   const body = document.getElementById('keysBody');
@@ -667,8 +1159,13 @@ function renderKeys() {
     const td = document.createElement('td');
     const button = document.createElement('button');
     button.className = 'keyBtn';
+    button.dataset.bindAction = action;
     button.textContent = keyLabel(bindings[0][action]);
     button.addEventListener('click', () => {
+      if (binding && binding !== action) {
+        const previous = body.querySelector('[data-bind-action="' + binding + '"]');
+        previous.textContent = keyLabel(bindings[0][binding]);
+      }
       binding = action;
       button.textContent = '...';
       document.getElementById('bindHint').textContent = `Press a key for ${KEY_LABELS[action]}.`;
@@ -678,14 +1175,23 @@ function renderKeys() {
     body.appendChild(tr);
   }
 
+  roadKeys=resolveRoadKeys(roadKeys,driveCodes());
+  renderRoadKeys();
   const select = document.querySelector('[data-preset="0"]');
   select.innerHTML = '';
+  const currentPreset=PRESETS.find(p=>ACTIONS.every(action=>p.bindings[action]===bindings[0][action]));
+  if(!currentPreset){
+    const custom=document.createElement('option');
+    custom.value='custom';custom.textContent='Custom keys';custom.disabled=true;
+    select.append(custom);
+  }
   for (const preset of PRESETS) {
     const option = document.createElement('option');
     option.value = preset.key;
     option.textContent = preset.label;
     select.appendChild(option);
   }
+  select.value=currentPreset?.key??'custom';
   select.onchange = () => {
     const preset = PRESETS.find((x) => x.key === select.value);
     if (!preset) return;
@@ -697,16 +1203,27 @@ function renderKeys() {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (binding && (!controlsBox.open || menu.classList.contains('hidden') ||
+    document.getElementById('menu-settings').hidden || visuals.modal.open ||
+    rcTune.panel.open)) cancelKeyRebind();
   if (!binding) return;
   e.preventDefault();
+  e.stopImmediatePropagation();
   if (e.code !== 'Escape') {
-    bindings[0][binding] = e.code;
+    bindings[0] = rebindAction(bindings[0],binding,e.code);
     input.setBindings(bindings);
     saveBindings(bindings, BINDINGS_KEY);
+    const adjusted=resolveRoadKeys(roadKeys,driveCodes());
+    if(adjusted.some((key,i)=>key!==roadKeys[i])){
+      roadKeys=adjusted;saveRoadKeys(roadStorage(),roadKeys);
+      roadKeyNote.textContent='A handling shortcut moved to avoid a driving-key conflict.';
+    }
   }
+  const action = binding;
   binding = null;
-  document.getElementById('bindHint').textContent = 'Click a key to change it.';
+  bindHint.textContent = e.code==='Escape'?'Key change cancelled.':'Key applied and saved. Click another key to change it.';
   renderKeys();
+  document.querySelector('[data-bind-action="' + action + '"]').focus();
 }, true);
 
 // --- The picker's own input -----------------------------------------------------
@@ -731,13 +1248,14 @@ window.addEventListener('orientationchange', fit);
 fit();
 
 document.getElementById('routeBlurb').textContent = ROUTES[route].blurb;
+for(const button of document.querySelectorAll('[data-mode]'))button.classList.toggle('active',button.dataset.mode===mode);
 renderMode();
 renderDusk();
 renderSkill();
 renderWing();
 renderKeys();
 renderScores(mode, route, tier);
-syncScores();
+garage.onChange(id=>{if(game.demo)game.demo.playerShell=id;});
 game.demo = attract();
 game.last = performance.now();
 requestAnimationFrame(frame);
@@ -798,6 +1316,7 @@ requestAnimationFrame(pickerFrame);
     game.acc = 0;
     game.demo = null;
     renderer.reset();
+  if(graphics)graphics.skyAxis=null;
     menu.classList.add('hidden');
 
     const ticks = Math.min(60 * 60 * 10, Number(q.get('ticks')) || 0);
@@ -853,3 +1372,6 @@ requestAnimationFrame(pickerFrame);
     globalThis.__ready = true;
   }
 }
+
+if (new URLSearchParams(location.search).has('tune')) rcTune.open();
+if (new URLSearchParams(location.search).has('drift-test')) globalThis.__polydrift = { game, renderer, startRun, player };

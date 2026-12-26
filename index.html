@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>WebTrack</title>
+  <title>POLYDRIFT / Cloudline</title>
   <link rel="stylesheet" href="styles.css">
   <!-- A browser asks for /favicon.ico whether you have one or not, and a 404 on
        every page load is a poor first impression. These are drawn by
@@ -24,6 +24,14 @@
          2D: panels and a bitmap font are rectangles, and reading a frame back off
          the card to put letters on it would cost more than drawing it. -->
     <canvas id="hud"></canvas>
+    <output id="driftHud" hidden></output>
+    <div id="roadModeHud" hidden aria-label="Live handling modes">
+      <button type="button" data-road-mode="grip" aria-pressed="false">1 Grip</button>
+      <button type="button" data-road-mode="slide" aria-pressed="false">2 Slide</button>
+      <button type="button" data-road-mode="ice" aria-pressed="true">3 Ice</button>
+      <button type="button" id="driftPracticeLive" class="hidden" data-road-mode="drift" aria-pressed="false">Drift</button>
+      <button type="button" id="basinXLive" class="hidden" data-road-mode="x" aria-pressed="false">X mode</button>
+    </div>
 
     <div id="touch" class="hidden">
       <div id="stick" aria-label="Steer"><div id="knob"></div></div>
@@ -31,25 +39,37 @@
       <div id="touchButtons">
         <button id="btnFire" type="button">GAS</button>
         <button id="btnPod" type="button">BRAKE</button>
+        <button id="btnDrift" type="button" hidden>DRIFT</button>
+        <button id="btnJet" type="button" hidden>JET</button>
       </div>
     </div>
 
     <div id="menu" class="overlay">
       <div class="panel">
-        <h1>WEB<span>TRACK</span></h1>
-        <p class="tag">HTML / JavaScript &middot; twenty-seven circuits, eight cars, one set of tyres</p>
-
-        <div class="row">
-          <label>Session</label>
-          <div class="btns">
-            <button data-mode="gp" class="active">Grand Prix</button>
-            <button data-mode="qual">Qualifying</button>
+        <header class="launch-mast">
+          <p class="eyebrow">CLOUDLINE // ELECTROCHEMICAL GRAND TOUR</p>
+          <h1>POLY<span>DRIFT</span></h1>
+          <p class="tag">Jet karts in an ocean of plasma. Throw it sideways, catch the slide, burn out of the corner.</p>
+        </header>
+        <nav class="menu-nav" aria-label="Main menu">
+          <button type="button" data-menu-page="drive" aria-controls="menu-drive" aria-pressed="true">Drive</button>
+          <button type="button" data-menu-page="challenges" aria-controls="menu-challenges" aria-pressed="false">Challenges</button>
+          <button type="button" data-menu-page="garage" aria-controls="menu-garage" aria-pressed="false">Garage</button>
+          <button type="button" data-menu-page="settings" aria-controls="menu-settings" aria-pressed="false">Settings</button>
+          <button type="button" data-menu-page="records" aria-controls="menu-records" aria-pressed="false">Records</button>
+        </nav>
+        <section class="launch-drive menu-page" id="menu-drive" aria-label="Drive">
+          <h2>Pick a session</h2>
+          <div class="session-grid" aria-label="Session">
+            <button type="button" data-mode="drift" class="active"><b>Drift Attack</b><small>Chain slides and chase a score</small></button>
+            <button type="button" data-mode="gp"><b>Grand Prix</b><small>Race seven rivals</small></button>
+            <button type="button" data-mode="qual"><b>Qualifying</b><small>Set your fastest solo lap</small></button>
+            <button type="button" data-mode="rc" id="rcModeEntry"><b>RC Mode</b><small>Unranked freedom to tune</small></button>
           </div>
-        </div>
         <p id="modeBlurb" class="fineprint"></p>
-
-        <div class="row">
-          <label>Circuit</label>
+        <details class="circuit-picker">
+          <summary><span>Circuit</span><b id="currentCircuit">The pass</b></summary>
+          <label class="circuit-filter">Find a circuit <input id="circuitSearch" type="search" placeholder="e.g. Monaco" autocomplete="off"><small id="circuitCount">27 circuits</small></label>
           <div class="btns">
             <button data-route="pass" class="active">The pass</button>
             <button data-route="coast">The boulevard</button>
@@ -79,8 +99,25 @@
             <button data-route="baku">Baku</button>
             <button data-route="losail">Losail</button>
           </div>
+          <p id="routeBlurb" class="fineprint"></p>
+        </details>
+
+        <div class="menu-tuning">
+          <button id="rcSetup" type="button" data-open-rc hidden>RC settings</button>
+          <details class="drive-options"><summary>Session options</summary>
+        <div class="row" id="driftVenueRow"><label for="driftVenue">Drift layout</label>
+          <select id="driftVenue">
+            <option value="auto">Auto · match circuit</option>
+            <option value="classic">Original circuit</option>
+            <option value="basin">Open plasma basin</option>
+          </select>
         </div>
-        <p id="routeBlurb" class="fineprint"></p>
+        <div class="row" id="roadModeRow"><label for="roadModeStart">Starting handling</label>
+          <select id="roadModeStart"><option value="auto" selected>Auto / default</option><option value="ice">Ice / momentum</option><option value="grip">Grip / braking bite</option><option value="slide">Slide / lift rotation</option><option value="drift">Drift / always-on handbrake (practice)</option></select>
+          <label><input id="driftPractice" type="checkbox"> Equip Drift (separate practice scores)</label>
+          <label id="basinXRow" hidden><input id="basinX" type="checkbox"> Equip Basin X Lab (unranked). Brake to plant the car; test a sharper exit. <small id="basinXHint"></small></label>
+          <small id="handbrakeDefault" hidden>Handbrake held automatically; this does not change the selected handling profile.</small>
+        </div>
 
         <div class="row" id="skillRow">
           <label>Skill</label>
@@ -101,7 +138,59 @@
           </div>
         </div>
         <p id="wingBlurb" class="fineprint"></p>
+          </details>
+        </div>
+        </section>
 
+        <section class="menu-page" id="menu-challenges" aria-label="Challenges" hidden>
+          <h2>Driving challenges</h2>
+          <p class="fineprint">Pick an unranked drill or drive freely. Your regular circuit selection stays put.</p>
+          <div class="challenge-grid">
+            <div class="free-basin-card">
+              <label for="freeBasinRoute">Free Basin route</label>
+              <select id="freeBasinRoute">
+                <option value="pass">The Pass</option>
+                <option value="coast">The Boulevard</option>
+                <option value="grand">The Grand Circuit</option>
+              </select>
+              <button type="button" id="freeBasin"><b>Start Free Basin</b><small>Plasma Ocean / No clock or finish.</small></button>
+            </div>
+            <button type="button" id="sweeperTrial"><b>Sweeper Trial</b><small>The Pass · 535 m · Time and drift points</small></button>
+            <button type="button" id="reversalLab"><b>Reversal Lab</b><small>The Pass · 795 m · Compare two lines</small></button>
+            <button type="button" id="jetExit"><b>Jet Exit</b><small>Coast · Save half a tank for the exit</small></button>
+            <div class="free-basin-card">
+              <label for="brakeBoxVariant">Brake Box</label>
+              <select id="brakeBoxVariant">
+                <option value="brake-box">Classic Stop</option>
+                <option value="jet-brake-box">Jet Stop</option>
+              </select>
+              <button type="button" id="brakeBox"><b>Start Brake Box</b><small>Monza / Jet Stop: light the jet before amber, release and brake for blue.</small></button>
+            </div>
+            <button type="button" id="offsetSlalom"><b>Offset Slalom</b><small>Grand Circuit / Clear three staggered gates without a wall hit.</small></button>
+        <button type="button" id="coastCatch"><b>Coast Catch</b><small>Coast · Clear the 14 m gate; bank 120 pts for a bonus line</small></button>
+          </div>
+        </section>
+
+        <section class="menu-page" id="menu-garage" aria-label="Garage" hidden>
+          <h2>Garage</h2>
+        <div class="rally-garage" aria-label="Car body">
+          <label for="rallyBody">Car body</label>
+          <select id="rallyBody"><option value="original">Original Cloudline</option></select>
+          <p id="rallyBodyNote" class="fineprint">Visual only. Handling and collision are unchanged.</p>
+          <canvas id="rallyBodyPreview" width="360" height="160" aria-label="Original Cloudline, rear three-quarter view"></canvas>
+          <label for="rallyBodyAngle">Preview angle</label>
+          <select id="rallyBodyAngle">
+            <option value="rear">Rear three-quarter</option>
+            <option value="front">Front three-quarter</option>
+            <option value="side">Side profile</option>
+          </select>
+        </div>
+
+        </section>
+        <section class="menu-page settings-page" id="menu-settings" aria-label="Settings" hidden>
+          <h2>Settings</h2>
+          <button class="settings-graphics" type="button" data-open-graphics><b>Graphics & presets</b><small id="graphicsSummary"></small></button>
+          <details class="launch-preferences"><summary>Lighting & audio</summary>
         <div class="row">
           <label>Sunset</label>
           <div class="btns">
@@ -127,8 +216,10 @@
           </div>
         </div>
 
+        </details>
         <details id="controlsBox">
           <summary>Controls</summary>
+        <p class="fineprint driftHelp"><span id="roadQuickHint">1 Grip / 2 Slide / 3 Ice</span> (switch while driving; on a standard pad, LB next / X previous). WASD or arrows drive · Drift keeps the handbrake on; Space when not latched · hold Shift or X for jet · F atmosphere · B backdrop · V waves · R retry</p>
           <table class="keys" id="keysTable">
             <thead>
               <tr><th></th><th>Driver</th></tr>
@@ -142,6 +233,11 @@
             </tfoot>
           </table>
           <p id="bindHint" class="status">Click a key to change it.</p>
+          <table aria-label="Drift quick slots"><thead><tr><th>Drift quick slot</th><th>Key</th></tr></thead><tbody id="roadKeysBody"></tbody></table>
+          <button type="button" id="roadKeyReset">Reset handling keys</button>
+          <p id="roadKeyNote" class="status" role="status">Picking an occupied slot key swaps the two. Driving keys are reserved.</p>
+        </details>
+        <details class="racing-tips"><summary>Racing tips</summary>
           <ul class="hints">
             <li><b>Two ways out.</b> Qualifying is an empty circuit and one
               number: your quickest single lap. A grand prix is seven other cars,
@@ -180,15 +276,22 @@
               race.</li>
           </ul>
         </details>
+        <p id="gpuStatus" role="status" class="fineprint">Starting WebGPU.</p>
+        </section>
 
-        <details id="scoresBox">
+        <section class="menu-page" id="menu-records" aria-label="Records" hidden>
+          <h2>Race records</h2>
+          <p id="recordsUnavailable" class="fineprint" hidden>Choose Grand Prix or Qualifying on the Drive page to view that circuit’s leaderboard.</p>
+        <details id="scoresBox" open>
           <summary>Score board <span id="scoresLevel" class="shape"></span></summary>
           <table class="scores"><tbody id="scoresBody"></tbody></table>
           <p id="scoresNote" class="fineprint"></p>
         </details>
 
+        </section>
         <div class="panelFooter">
-          <button id="start" class="primary">RACE</button>
+          <span id="driveSelection">The Pass</span>
+          <button id="start" class="primary">Start Drift Attack</button>
         </div>
       </div>
     </div>
@@ -212,10 +315,17 @@
 
     <div id="pause" class="overlay hidden">
       <div class="panel small">
-        <h2>PAUSED</h2>
-        <p class="status">Esc to carry on, or press resume.</p>
-        <button id="resume" class="primary">RESUME</button>
-        <button id="quit">BACK TO THE MENU</button>
+        <p class="eyebrow">CURRENT SESSION</p>
+        <h2>Paused</h2>
+
+        <p id="pausePadHint" class="fineprint" hidden>On a standard controller, press Start to resume.</p>
+        <button id="resume" class="primary">Resume driving</button>
+        <button id="retryPaused" type="button" data-retry-practice hidden>Restart practice</button>
+    <button id="rcPause" type="button" data-open-rc hidden>RC settings</button>
+        <button id="rcRetryPoint" type="button" aria-describedby="rcRetryHint" hidden>Mark retry here</button>
+        <p id="rcRetryHint" class="fineprint" aria-live="polite" hidden></p>
+        <button type="button" data-open-graphics>Graphics & presets</button>
+        <button id="quit">Main menu</button>
       </div>
     </div>
 
@@ -223,11 +333,62 @@
       <div class="panel small">
         <h2 id="overTitle">RUN OVER</h2>
         <p id="overText" class="status"></p>
-        <button id="overBack" class="primary">BACK TO THE MENU</button>
+        <details id="handlingReview" hidden>
+          <summary id="handlingReviewLabel">Handling</summary>
+          <p id="handlingReviewStart"></p>
+          <ul id="handlingReviewList"></ul>
+        </details>
+        <button id="retryResult" type="button" data-retry-practice hidden>TRY AGAIN</button>
+        <button id="overBack" class="primary">Main menu</button>
       </div>
     </div>
   </div>
 
+  <dialog id="rcDialog" aria-labelledby="rcTitle">
+    <header><h2 id="rcTitle">RC Mode tuning</h2><button type="button" id="rcClose">Apply and close</button></header>
+    <p>Original circuit · unranked. Changes apply in-place to the RC session. Body and collision scale are independent.</p>
+    <div id="rcFields"></div>
+    <label for="rcPreset">Shareable preset JSON</label><textarea id="rcPreset" rows="3" spellcheck="false"></textarea>
+    <div class="btns"><button type="button" id="rcApply">Apply settings</button><button type="button" id="rcExport">Show preset</button><button type="button" id="rcImport">Apply JSON</button><button type="button" id="rcReset">Reset to Classic preset</button>
+      <button type="button" id="rcPrevious" aria-describedby="rcCompareHelp" disabled>Swap with previous tune</button></div>
+    <p id="rcCompareHelp" class="fineprint">Compare your last two tunes without restarting. Only the active tune is kept on reload.</p>
+    <p id="rcStatus" role="status"></p>
+  </dialog>
+  <dialog id="graphicsDialog" aria-labelledby="graphicsTitle">
+    <header class="fx-head">
+      <div><p class="eyebrow">CLOUDLINE // OPTICS</p><h2 id="graphicsTitle">Graphics lab</h2></div>
+      <form method="dialog"><button type="submit" aria-label="Close graphics lab">Close</button></form>
+      <p>Tune the view without changing the track or handling. Settings save on this browser.</p>
+    </header>
+    <p id="graphicsUnavailable" role="status" hidden>WebGL compatibility mode is active. The WebGPU effects below are unavailable in this session.</p>
+    <fieldset id="graphicsControlBody">
+      <legend class="sr-only">WebGPU settings</legend>
+      <div class="visual-presets" aria-label="Graphics presets">
+        <button type="button" data-visual-preset="Clear line"><b>Clear line</b><small>Maximum track clarity</small></button>
+        <button type="button" data-visual-preset="Charged"><b>Charged</b><small>Smooth, full atmosphere</small></button>
+        <button type="button" data-visual-preset="Fever dream"><b>Fever dream</b><small>Heavy plasma and stronger trails</small></button>
+      </div>
+      <label class="look-bank"><span>Pretty Plasma look</span><select id="plasmaLook"></select></label>
+      <p class="fineprint">Looks set the sky palette and plasma recipe. The three graphics presets set effect strength and quality.</p>
+      <p id="astraStatus" class="fineprint" role="status"></p>
+      <div id="graphicsFields"></div>
+      <button type="button" id="resetGraphics">Reset graphics</button>
+      <details class="fx-share">
+        <summary>Share a graphics look</summary>
+        <label for="graphicsShareText">Graphics code</label>
+        <textarea id="graphicsShareText" rows="4" cols="28" spellcheck="false"></textarea>
+        <div>
+          <button type="button" id="exportGraphicsLook">Get current code</button>
+          <button type="button" id="importGraphicsLook">Apply pasted code</button>
+        </div>
+        <p id="graphicsShareStatus" class="fineprint" role="status"></p>
+      </details>
+    </fieldset>
+  </dialog>
+
+  <script src="src/render/mimir/profiling.js"></script>
+  <script src="src/render/mimir/xenofield.js"></script>
+  <script src="src/render/mimir/pretty-plasma-looks.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

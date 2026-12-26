@@ -1,3 +1,29 @@
+# Polydrift / Cloudline
+
+This fork adds drift practice, the open plasma basin and RC tuning on the original WebTrack circuits. The [upstream WebTrack notes](#webtrack) below describe the original game, not this fork's menus or renderer.
+
+## Run the draft locally
+
+```sh
+git clone --branch dot/hourly-polydrift https://github.com/techrote/polydrift.git
+cd polydrift
+npm start
+```
+
+Open [localhost:8080](http://localhost:8080/). The server needs Node.js and the repository declares no packages to install. If port 8080 is already in use, set `PORT` before starting another server. This is a local playtest, not the upstream WebTrack demo.
+
+## Pick a first drive
+
+- **Drift Attack → Original circuit:** try a familiar layout first. Use WASD or the arrow keys, countersteer into the slide, and straighten to bank it. Contact can break the chain. Hold Shift or X for jet; release to stop thrust. Use Space for handbrake when it isn't already held, and R for a fresh practice start.
+- **Drift Attack → Open plasma basin:** use the whole floor. Ice is the momentum-oriented baseline; choose **Drift / always-on handbrake** if you want the brake held there too. The **Equip Drift** checkbox makes the Drift handling choice available in practice; it is not the same setting as the automatic handbrake. Check the HUD for **AUTO HANDBRAKE** or **HOLD DRIFT IN A TURN**.
+- **RC Mode:** unranked practice on the original circuits. Get to **RC settings** from the menu or the in-run pause screen. Adjust scale, camera and power independently. **Show preset** gives shareable JSON; **Apply JSON** imports it. **Swap with previous tune** compares the last two applied tunes in this session, without restarting the run. **Reset to Classic preset** restores the starting tune.
+
+Want to try switching handling mid-drift? Start with [the Ice-to-Grip drill on The Pass](docs/basin-chicane-mode-study.md#try-it-on-the-pass).
+
+**Graphics Lab** has Clear Line, Charged and Fever Dream presets. Check the Render System status first. If WebGPU isn't available, the compatibility renderer still runs the game, but not the WebGPU effects. To deliberately compare the fallback, open [localhost:8080/?gpu=off](http://localhost:8080/?gpu=off). That URL does not change your saved graphics preset.
+
+---
+
 # WebTrack
 
 ### ▶ [Play it](https://markclausing.github.io/webtrack/)
@@ -241,3 +267,10 @@ The fifth game built this way, after
 Circuit geometry for the twenty-four real ones is derived from OpenStreetMap and
 carries **ODbL 1.0** — see [docs/CIRCUITS.md](docs/CIRCUITS.md). Everything else
 is MIT; see [LICENSE](LICENSE).
+
+
+In Drift and RC, standard controller **LB** cycles Grip → Slide → Ice and **X** cycles back. The optional Drift slot joins the cycle only when equipped. Keep holding **RB** for jet while you switch. Basin X Lab’s **Y** shortcut still swaps Slide and X; ranked modes keep their existing controls.
+
+### Basin X Lab
+
+In Drift Attack on a Rocket Basin, enable **Basin X Lab** before starting. X has a stronger planting response under the normal brake and a sharper steering response than Grip. Switch to Slide with **2** by default and back to **X** with **5** (or the unused number shown in the HUD). On a standard controller, **Y** swaps Slide and X without taking your hands off steering or breaking the jet. Both switches preserve the existing momentum, fuel and score. The whole session is unranked, even if you switch away from X. Classic circuits, RC, ranked races and the three standalone drills keep their existing handling.

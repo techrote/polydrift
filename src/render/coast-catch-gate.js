@@ -1,0 +1,120 @@
+import {SLALOM} from '../game/offset-slalom.js';
+import {CATCH} from '../game/coast-catch.js';
+import {JET_EXIT} from '../game/jet-exit.js';
+import {worldOf} from '../game/state.js';
+import {md} from './colour.js';
+
+const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
+function face(g,r,c,...points){
+ const coords=points.flatMap(([s,x,h])=>{const p=worldOf(r,s,x,h);return [p.x,p.y,p.z]});
+ g.quad(...coords,c);
+}
+function box(g,r,s,l,w,h,depth,low,ink){
+ const a=s-depth/2,b=s+depth/2,q=l+w,x=l;
+ face(g,r,ink,[a,x,low],[a,q,low],[a,q,h],[a,x,h]);
+ face(g,r,ink,[b,q,low],[b,x,low],[b,x,h],[b,q,h]);
+ face(g,r,ink,[b,x,low],[a,x,low],[a,x,h],[b,x,h]);
+ face(g,r,ink,[a,q,low],[b,q,low],[b,q,h],[a,q,h]);
+ face(g,r,ink,[a,x,h],[a,q,h],[b,q,h],[b,x,h]);
+}
+export function drawOffsetSlalom(g,state,car){
+ const {route:r,slalom:run}=state, old=g.emissive;
+ for(const [i,gate] of SLALOM.gates.entries()){
+  const {s,x}=gate;
+  if(car.s<s-210||car.s>s+20)continue;
+  const ink=run.gates[i]?(run.gates[i].cleared?MINT:RED):AMBER;
+  for(const side of [-1,1]){
+   const edge=x+side*SLALOM.half+(side<0?-1:0);
+   g.emissive=0;
+   box(g,r,s,edge,1,5.5,1.7,0,BASE);
+   g.emissive=2;
+   box(g,r,s,edge,1,5.6,1.75,3.9,ink);
+  }
+  for(let dx=-5;dx<5;dx+=2)face(g,r,ink,[s-.38,x+dx,.55],[s-.38,x+dx+1,.55],[s+.38,x+dx+1,.55],[s+.38,x+dx,.55]);
+ }
+ if(car.s>SLALOM.finish-180&&car.s<SLALOM.finish+20){
+  const s=SLALOM.finish;g.emissive=2;
+  for(let x=-12;x<12;x+=2)face(g,r,MINT,[s-.38,x,.55],[s-.38,x+1,.55],[s+.38,x+1,.55],[s+.38,x,.55]);
+ }
+ g.emissive=old;
+}
+export function drawCoastCatch(g,state,car){
+ const run=state.coastCatch, r=state.route;
+ if(!run||car.s<CATCH.gate-265||car.s>CATCH.exit+15)return;
+ const ink=run.gate?(run.gate.margin>=0?MINT:RED):AMBER;
+ const old=g.emissive;
+ // A dedicated practice approach stencil, not a road barrier or a direction assist.
+ // Meter count shrinks toward the gate; the side pairs mark the same opening as its posts.
+ g.emissive=1;
+ for(const [distance,bars] of [[72,3],[44,2],[18,1]]){
+  const s=CATCH.gate-distance;
+  for(const side of [-1,1]){
+   const x=side*(CATCH.half-.35);
+   for(let i=0;i<bars;i++){
+    const m=s+1.5*i;
+    face(g,r,AMBER,[m,x-.75,.55],[m,x+.75,.55],[m+.8,x+.75,.55],[m+.8,x-.75,.55]);
+   }
+  }
+ }
+ for(const side of [-1,1]){
+  const x=side<0?-CATCH.half-1.25:CATCH.half;
+  g.emissive=0;
+  box(g,r,CATCH.gate,x,1.25,5.5,2.0,0,BASE);
+  g.emissive=2;
+  box(g,r,CATCH.gate,x,1.25,5.6,2.05,4.85,ink);
+
+ }
+ g.emissive=2;
+ for(let i=-6;i<7;i+=2)face(g,r,ink,[CATCH.gate-.35,i,.55],[CATCH.gate-.35,i+1,.55],
+  [CATCH.gate+.35,i+1,.55],[CATCH.gate+.35,i,.55]);
+ g.emissive=old;
+}
+
+// The player gets two visual landmarks without changing the driveable basin.
+// A release beacon means "jet from here"; the finish checker ends the burn.
+export function drawJetExit(g,state,car){
+ const run=state.jetExit, r=state.route;
+ if(!run)return;
+ const release=JET_EXIT.release, finish=JET_EXIT.finish;
+ const old=g.emissive, cyan=md(92,224,255), white=md(216,240,255);
+ for(const [s,isFinish] of [[release,false],[finish,true]]){
+  if(car.s<s-250||car.s>s+23)continue;
+  const ink=isFinish?cyan:run.release===null?AMBER:run.charge>=JET_EXIT.reserve?MINT:RED;
+  for(const side of [-1,1]){
+   const x=side<0?-13.25:12;
+   g.emissive=0;
+   box(g,r,s,x,1.25,5.5,1.65,0,BASE);
+   g.emissive=2;
+   box(g,r,s,x,1.25,5.6,1.7,3.9,ink);
+  }
+  g.emissive=2;
+  for(let x=-12;x<12;x+=2){
+   const color=isFinish&&((x+12)/2)%2===0?white:ink;
+   face(g,r,color,[s-.45,x,.56],[s-.45,x+1.2,.56],[s+.45,x+1.2,.56],[s+.45,x,.56]);
+  }
+ }
+ g.emissive=old;
+}
+
+// Amber timing line and segmented box edges follow actual road height.
+export function drawBrakeBox(g,state,car){
+ const {box:mark}=state.brakeBox;
+ if(car.s>mark.far+10)return;
+ const r=state.route, old=g.emissive, blue=md(86,221,255);
+ g.emissive=2;
+ for(const s of [mark.entry,mark.near,mark.far]){
+  const ink=s===mark.entry?AMBER:blue;
+  for(let x=-mark.half;x<mark.half;x+=1.5)
+   face(g,r,ink,[s-.28,x,.12],[s-.28,x+1,.12],[s+.28,x+1,.12],[s+.28,x,.12]);
+  for(const sign of [-1,1]){
+   const x=sign*(mark.half+.75)-.28;
+   box(g,r,s,x,.56,1.65,.7,.12,ink);
+  }
+ }
+ for(let s=mark.near;s<mark.far;s+=3)
+  for(const sign of [-1,1]){
+   const x=sign*mark.half;
+   face(g,r,blue,[s,x-.17,.13],[s,x+.17,.13],[s+2,x+.17,.13],[s+2,x-.17,.13]);
+  }
+ g.emissive=old;
+}
