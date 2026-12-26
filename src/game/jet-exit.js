@@ -12,7 +12,10 @@ export function stepJetExit(run,tick,car,wall=false){
  if(run.release===null&&cross(JET_EXIT.release)){
   run.release=tick;run.charge=car.ice?.charge??1;
  }
- if(run.release!==null&&car.ice?.boost>0)run.exitJetTicks++;
+ // Count real forward jet travel inside the exit corridor. The crossing tick
+ // itself started before the release line, and reverse or stationary thrust is
+ // not a demonstration of acceleration out of the bend.
+ if(run.release!==null&&forward&&last>=JET_EXIT.release&&s<=JET_EXIT.finish&&car.ice?.boost>0)run.exitJetTicks++;
  if(run.release!==null&&cross(JET_EXIT.finish)){
   const qualified=run.charge>=JET_EXIT.reserve&&run.exitJetTicks>=12&&run.walls===0;
   run.result={qualified,ticks:tick-run.entry,split:run.release-run.entry,charge:run.charge,
@@ -30,7 +33,7 @@ export function jetExitHUD(run,tick,s,charge){
 export function jetExitResult(run){
  const r=run.result;
  if(!r)return {title:'JET EXIT INCOMPLETE',text:'Retry from the same approach.'};
- const why=r.qualified?'Clean exit':r.walls?'Wall contact':r.charge<JET_EXIT.reserve?'Less than half a tank at the bend exit':'Hold jet longer after the bend exit';
+ const why=r.qualified?'Clean exit':r.walls?'Wall contact':r.charge<JET_EXIT.reserve?'Less than half a tank at the bend exit':'Hold jet while driving forward from the bend exit to the finish';
  return {title:r.qualified?'JET EXIT CLEARED':'JET EXIT ATTEMPT',text:
   why+' / '+(r.ticks/60).toFixed(2)+'s / '+Math.round(r.charge*100)+'% at release / '+r.speed+' km/h at finish.'};
 }

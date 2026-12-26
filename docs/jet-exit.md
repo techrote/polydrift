@@ -1,5 +1,5 @@
 # Jet Exit | Coast
-From Challenges, choose **Jet Exit**. It starts a short practice run on the existing Coast Rocket Basin in Grip. Drive normally through the bend and keep **at least half a tank** for the bend-exit gate shown by the HUD. Then hold your normal jet control for at least 12 simulation ticks before the finish. Keep off the wall. You can change handling, but changing modes does not fill the tank or satisfy the jet requirement.
+From Challenges, choose **Jet Exit**. It starts a short practice run on the existing Coast Rocket Basin in Grip. Drive normally through the bend and keep **at least half a tank** for the bend-exit gate shown by the HUD. Then hold your normal jet control while driving forward for at least 12 simulation ticks between the bend-exit line and the finish. The gate-crossing tick, stationary thrust and reversing outside the marked section do not count. Keep off the wall. You can change handling, but changing modes does not fill the tank or satisfy the jet requirement.
 
 The finish card reports the real sector time, measured reserve at the bend exit, finish speed, and why a run did or did not clear. Retry starts from the identical approach; Back restores the previous menu. Ordinary lap/drift records and Classic or RC tuning are not changed.
 

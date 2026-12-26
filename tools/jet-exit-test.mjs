@@ -35,3 +35,20 @@ assert.match(jetExitResult(none).text,/Hold jet/);
 const invalid=startJetExit();
 stepJetExit(invalid,1,{s:C.finish,speed:90,ice:{charge:1,boost:1}});
 assert.equal(invalid.result,null,'teleport is not a valid finish');
+
+function corridor(burnInCorridor){
+ const run=startJetExit();
+ let tick=0;
+ const sample=(s,boost=0)=>stepJetExit(run,++tick,{s,speed:90,ice:{charge:.8,boost}});
+ for(let s=C.spawn+10;s<C.release;s+=10)sample(s);
+ sample(C.release,1); // Crossing the release line is not a downstream tick.
+ for(let i=0;i<16;i++)sample(C.release,1); // Stuck, not leaving the bend.
+ for(let i=1;i<=16;i++)sample(C.release-i,1); // Rolling back uphill.
+ for(let s=C.release-15;s<=C.finish;s++)sample(s,
+   burnInCorridor && s>C.release && s<=C.release+12?1:0);
+ assert.ok(run.result);
+ assert.equal(run.result.jetTicks,burnInCorridor?12:0);
+ assert.equal(run.result.qualified,burnInCorridor);
+}
+corridor(false);
+corridor(true);
