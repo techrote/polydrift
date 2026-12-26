@@ -1,6 +1,6 @@
 import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
-import {drawCoastCatch,drawJetExit,drawBrakeBox} from './coast-catch-gate.js';
+import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom} from './coast-catch-gate.js';
 import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
 import { ocean } from '../game/plasma-ocean.js';
@@ -427,6 +427,7 @@ export class Renderer {
     if(state.coastCatch)drawCoastCatch(rt,state,p);
     if(state.jetExit)drawJetExit(rt,state,p);
     if(state.brakeBox)drawBrakeBox(rt,state,p);
+    if(state.slalom)drawOffsetSlalom(rt,state,p);
     this.cars(state, theme, p);
 
     rt.blit();
