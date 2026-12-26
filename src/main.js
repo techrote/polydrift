@@ -34,6 +34,7 @@ import { wireGraphics } from './graphics-settings.js';
 import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse, freshIceKart } from './game/ice-kart.js';
 import {SLALOM,startSlalom,stepSlalom,slalomHUD,slalomResult} from './game/offset-slalom.js';
+import {newLinkedBanks,observeLinkedBanks,linkedBankCue} from './game/linked-banks.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
 import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
 import { BOX,JET_BOX,startBrakeBox,stepBrakeBox,brakeBoxHUD,brakeBoxResult } from './game/brake-box.js';
@@ -271,6 +272,7 @@ function frame(now) {
       game.acc -= TICK_MS;
       steps++;
       step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
+      if(game.state.linkedBanks)observeLinkedBanks(game.state.linkedBanks,game.state.tick,player(game.state),game.state.drift,game.state.events);
       const trial=game.state.sweeper;
       if(trial&&stepSweeper(trial,game.state.tick,player(game.state).s,game.state.drift.banked))game.state.finished=true;
       const jetExit=game.state.jetExit;
@@ -406,7 +408,7 @@ function renderDriftHUD(state) {
   if(state.freeBasin){
     driftHUD.textContent='FREE BASIN / '+d.handling.toUpperCase()+' / '+jet+
       ' / '+(chain>0?'CHAIN +'+chain.toLocaleString():score.toLocaleString()+' BANKED')+
-      ' / '+Math.round(d.angle)+'° SLIP / '+basinDriftCue(d,player(state));
+      ' / '+Math.round(d.angle)+'° SLIP / '+(linkedBankCue(state.linkedBanks,state.tick)||basinDriftCue(d,player(state)));
     return;
   }
   if(state.brakeBox){
@@ -450,7 +452,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   if (sessionMode === 'drift' || sessionMode === 'rc') {
     game.state.drift = freshDrift();
     game.state.freeBasin=freeBasin;
-    if(freeBasin)game.state.basinRoute=sessionRoute;
+    if(freeBasin){game.state.basinRoute=sessionRoute;game.state.linkedBanks=newLinkedBanks();}
     game.state.basinMark=freeBasin&&basinMark?.route===sessionRoute?basinMark:null;
     game.state.route = driftCourse(game.state.route,brakeBox?'classic':trial||freeBasin?'basin':sessionMode==='rc'?'classic':venue.value,ROUTES[sessionRoute].real);
     const xLab=coastCatch||(!trial&&sessionMode==='drift'&&!!game.state.route.basinScale&&document.getElementById('basinX').checked);
