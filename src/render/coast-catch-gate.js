@@ -1,4 +1,3 @@
-import {SLALOM} from '../game/offset-slalom.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -19,12 +18,13 @@ function box(g,r,s,l,w,h,depth,low,ink){
 }
 export function drawOffsetSlalom(g,state,car){
  const {route:r,slalom:run}=state, old=g.emissive;
- for(const [i,gate] of SLALOM.gates.entries()){
+ const {layout}=run;
+ for(const [i,gate] of layout.gates.entries()){
   const {s,x}=gate;
   if(car.s<s-210||car.s>s+20)continue;
   const ink=run.gates[i]?(run.gates[i].cleared?MINT:RED):AMBER;
   for(const side of [-1,1]){
-   const edge=x+side*SLALOM.half+(side<0?-1:0);
+   const edge=x+side*layout.half+(side<0?-1:0);
    g.emissive=0;
    box(g,r,s,edge,1,5.5,1.7,0,BASE);
    g.emissive=2;
@@ -32,8 +32,8 @@ export function drawOffsetSlalom(g,state,car){
   }
   for(let dx=-5;dx<5;dx+=2)face(g,r,ink,[s-.38,x+dx,.55],[s-.38,x+dx+1,.55],[s+.38,x+dx+1,.55],[s+.38,x+dx,.55]);
  }
- if(car.s>SLALOM.finish-180&&car.s<SLALOM.finish+20){
-  const s=SLALOM.finish;g.emissive=2;
+ if(car.s>layout.finish-180&&car.s<layout.finish+20){
+  const s=layout.finish;g.emissive=2;
   for(let x=-12;x<12;x+=2)face(g,r,MINT,[s-.38,x,.55],[s-.38,x+1,.55],[s+.38,x+1,.55],[s+.38,x,.55]);
  }
  g.emissive=old;

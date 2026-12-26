@@ -48,7 +48,6 @@ try {
   await page.evaluate(`(async()=>{
     const {worldOf}=await import('/src/game/state.js');
     const {wrapAngle}=await import('/src/game/ice-kart.js');
-    const {SLALOM:C}=await import('/src/game/offset-slalom.js');
     const drive=${slalomInput.toString()};
     globalThis.aimAtGates=true;
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
@@ -62,6 +61,7 @@ try {
     document.querySelector('[data-mode=gp]').click();
     localStorage.setItem('polydrift.rocket-basin.best.grand','7654321');
     document.querySelector('[data-menu-page=challenges]').click();
+    if(${process.env.SLALOM_MIRROR==='1'}) document.querySelector('#offsetSlalomLayout').value='mirror-slalom';
     document.querySelector('#offsetSlalom').click();
   })()`);
   const s='__polydrift.game.state';
@@ -70,7 +70,8 @@ try {
   await wait(`${s}.slalom && ${s}.route.key==='grand' && ${s}.drift.handling==='grip'`);
   await wait(`__polydrift.player(${s}).s>171`);
   const hud=await page.evaluate("document.querySelector('#driftHud').textContent");
-  assert.match(hud,/GATE 1 LEFT/);
+  const mirrored=process.env.SLALOM_MIRROR==='1';
+  assert.match(hud,mirrored?/GATE 1 RIGHT/:/GATE 1 LEFT/);
   if(process.env.SLALOM_SHOT){
     const shot=await page.send('Page.captureScreenshot',{format:'png'});
     await fs.writeFile(process.env.SLALOM_SHOT,Buffer.from(shot.data,'base64'));
@@ -78,10 +79,11 @@ try {
   await wait(done);
   const aimed=await receipt();
   assert.ok(aimed.passed&&aimed.cleared===3&&aimed.walls===0,JSON.stringify(aimed));
-  assert.equal(aimed.title,'OFFSET SLALOM CLEARED');
+  assert.equal(aimed.title,mirrored?'MIRROR SLALOM CLEARED':'OFFSET SLALOM CLEARED');
   assert.match(aimed.note,/Tightest: gate [123], [0-9.]+m spare/);
-  await page.evaluate("aimAtGates=false; document.querySelector('#retryResult').click()");
+  await page.evaluate("aimAtGates=false; document.querySelector('#offsetSlalomLayout').value='offset-slalom'; document.querySelector('#retryResult').click()");
   await wait(`__polydrift.game.playing&&${s}.slalom&&${s}.slalom.gates.length===0`);
+  assert.equal(await page.evaluate(`${s}.slalom.mirrored`),mirrored,'Retry keeps the running layout');
   await wait(done);
   const centre=await receipt();
   assert.ok(!centre.passed&&centre.cleared===0&&centre.walls===0,JSON.stringify(centre));

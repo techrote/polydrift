@@ -446,7 +446,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   const coastCatch=drill==='coast-catch';
   const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
   const freeBasin=drill==='free-basin';
-  const slalom=drill==='offset-slalom';
+  const slalom=drill==='offset-slalom'||drill==='mirror-slalom';
   const trial=sweeper||reversal||jetExit||coastCatch||brakeBox||slalom;
   const sessionMode=trial||freeBasin?'drift':mode;
   const sessionRoute=freeBasin?basinRoute:slalom?SLALOM.route:brakeBox?brakeBox.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
@@ -482,7 +482,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
       kart.x=game.state.basinMark.x;
       if(Number.isFinite(game.state.basinMark.heading))kart.ice=freshIceKart(game.state.basinMark.heading);
     }
-    if(slalom)game.state.slalom=startSlalom();
+    if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom');
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
     if(jetExit)game.state.jetExit=startJetExit();
@@ -643,7 +643,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.freeBasin?'free-basin':game.state.slalom?'offset-slalom':game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
     game.state.freeBasin?game.state.drift.handling:null);
   return true;
@@ -681,7 +681,7 @@ rcRetryButton.addEventListener('click',()=>{
 const practiceRetryButtons=document.querySelectorAll('[data-retry-practice]');
 for(const button of practiceRetryButtons)button.addEventListener('click',retryPractice);
 document.getElementById('start').addEventListener('click', startRun);
-document.getElementById('offsetSlalom').addEventListener('click',()=>startRun('offset-slalom'));
+document.getElementById('offsetSlalom').addEventListener('click',()=>startRun(document.getElementById('offsetSlalomLayout').value));
 document.getElementById('freeBasin').addEventListener('click',()=>startRun('free-basin'));
 document.getElementById('brakeBox').addEventListener('click',()=>startRun(document.getElementById('brakeBoxVariant').value));
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));

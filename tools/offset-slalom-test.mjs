@@ -9,16 +9,16 @@ import {SLALOM as C,startSlalom,stepSlalom,slalomResult,slalomHUD} from '../src/
 
 export function slalomInput(s,car,run,aimAtGates){
  const v=car.speed, now=worldOf(s.route,car.s,car.x), probe=car.s+Math.max(18,v*.72);
- const gate=C.gates[run.gates.length];
+ const gate=run.layout.gates[run.gates.length];
  const targetX=aimAtGates&&gate?gate.x:0;
  const aim=worldOf(s.route,probe,targetX), heading=Math.atan2(aim.x-now.x,aim.z-now.z);
  const vector=car.ice&&v>1?Math.atan2(car.ice.vx,car.ice.vz):now.a;
  const steer=.75*wrapAngle(heading-vector)+.25*wrapAngle(heading-(car.ice?.heading??now.a))-.1*(car.ice?.omega??0);
  return {steer:Math.abs(steer)>.045?Math.sign(steer):0,brake:v>40,throttle:v<37};
 }
-function drive(aim){
+function drive(aim,mirrored=false){
  const s=makeRace({route:C.route,mode:'qual',seed:9});
- const car=player(s),r=startSlalom();
+ const car=player(s),r=startSlalom(mirrored);
  s.route=rocketBasin(s.route);s.drift=freshDrift();s.drift.initialHandling=s.drift.handling='grip';s.lights=0;s.clock=360;car.s=0;car.lap=0;
  for(let tick=0;tick<1900&&!r.result;tick++){
   const i=slalomInput(s,car,r,aim);
@@ -37,6 +37,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  assert.match(slalomResult(steered).text,/Tightest: gate [123], [0-9.]+m spare/);
  assert.match(slalomHUD(centre,C.gates.at(-1).s+8),/WIDE/);
  assert.doesNotMatch(slalomHUD(centre,C.gates.at(-1).s+41),/WIDE/);
+ const mirror=drive(true,true), mirrorCentre=drive(false,true);
+ assert.deepEqual(mirror.layout.gates.map(g=>g.x),[8,-8,8]);
+ assert.ok(mirror.result?.passed&&mirror.result.cleared===3&&!mirror.result.walls,JSON.stringify(mirror));
+ assert.ok(mirrorCentre.result&&!mirrorCentre.result.passed&&mirrorCentre.result.cleared===0&&!mirrorCentre.result.walls);
+ assert.match(slalomHUD(startSlalom(true),0),/GATE 1 RIGHT/);
+ assert.equal(slalomResult(mirror).title,'MIRROR SLALOM CLEARED');
+ console.log(JSON.stringify({mirror:mirror.result,mirrorCentre:mirrorCentre.result}));
  const fixtureRoute=makeRace({route:C.route,mode:'qual',seed:9}).route;
  for(const [offset,yaw,expected] of [[6,0,/move left/],[-6,0,/move right/],[3.7,Math.PI/4,/straighten or move left/]]){
   const r=startSlalom(), g=C.gates[0], h=worldOf(fixtureRoute,g.s,0).a+yaw;
