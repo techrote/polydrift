@@ -3,6 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
+import {CURRENT_BANDS,currentAt} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -20,6 +21,23 @@ function box(g,r,s,l,w,h,depth,low,ink){
 export function drawOffsetSlalom(g,state,car){
  const {route:r,slalom:run}=state, old=g.emissive;
  const {layout}=run;
+ if(run.crosscurrent){
+  for(const {from,to,sign} of CURRENT_BANDS){
+   if(car.s<from-220||car.s>to+12)continue;
+   const ink=sign>0?md(255,171,53):md(106,214,255);
+   g.emissive=.85;
+   for(let a=from+11;a<to-5;a+=18){
+    if(a<car.s-12||a>car.s+170||!currentAt(a))continue;
+    const scroll=((state.tick/60*3)%7)-3.5;
+    for(const lane of [-15,0,15]){
+     const x=lane+sign*scroll;
+     for(const tip of [-1,1])
+      face(g,r,ink,[a+tip*3,x-sign*2.7,.48],[a,x+sign*2.5,.48],
+        [a,x+sign*1.4,.48],[a+tip*2.2,x-sign*2.7,.48]);
+    }
+   }
+  }
+ }
  for(const [i,gate] of layout.gates.entries()){
   const {s,x}=gate;
   if(car.s<s-210||car.s>s+20)continue;

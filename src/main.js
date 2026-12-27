@@ -455,7 +455,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   const coastCatch=drill==='coast-catch';
   const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
   const freeBasin=drill==='free-basin';
-  const slalom=drill==='offset-slalom'||drill==='mirror-slalom';
+  const slalom=drill==='offset-slalom'||drill==='mirror-slalom'||drill==='crosscurrent-slalom';
   const relay=drill==='basin-relay'||drill==='basin-rift';
   const rift=drill==='basin-rift';
   const trial=relay||sweeper||reversal||jetExit||coastCatch||brakeBox||slalom;
@@ -497,7 +497,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
       if(rift)game.state.route=riftCutCourse(game.state.route);
       game.state.basinRelay=startBasinRelay(rift?'rift-cut':'open');
     }
-    if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom');
+    if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom',drill==='crosscurrent-slalom');
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
     if(jetExit)game.state.jetExit=startJetExit();
@@ -616,9 +616,9 @@ function showResult(state) {
   if(state.basinRelay){
     const result=relayResult(state.basinRelay);title.textContent=result.title;text.textContent=result.text;
   }else if(state.slalom){
-    const run=state.slalom, best=slalomCleanTargets.get(run.mirrored)??null;
+    const run=state.slalom, key=run.crosscurrent?'current':run.mirrored, best=slalomCleanTargets.get(key)??null;
     const result=slalomResult(run,best);title.textContent=result.title;text.textContent=result.text;
-    if(run.result?.passed&&(best===null||run.result.ticks<best))slalomCleanTargets.set(run.mirrored,run.result.ticks);
+    if(run.result?.passed&&(best===null||run.result.ticks<best))slalomCleanTargets.set(key,run.result.ticks);
   }else if(state.brakeBox){
     const result=brakeBoxResult(state.brakeBox);title.textContent=result.title;text.textContent=result.text;
   }else if(state.coastCatch){
@@ -666,7 +666,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.basinRelay?(game.state.basinRelay.variant==='rift-cut'?'basin-rift':'basin-relay'):game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.basinRelay?(game.state.basinRelay.variant==='rift-cut'?'basin-rift':'basin-relay'):game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.crosscurrent?'crosscurrent-slalom':game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
     game.state.freeBasin?game.state.drift.handling:null);
   return true;

@@ -2,6 +2,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
+import { currentAt } from './basin-current.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
@@ -72,6 +73,12 @@ export function iceStep(state,car,mask,dt){
   const surface=basin?ocean(road.x,road.z,state.tick*dt):solidRoad;
   k.vx-=surface.dx*2.0*dt;
   k.vz-=surface.dz*2.0*dt;
+  if(basin&&state.slalom?.crosscurrent){
+    // Lateral acceleration into actual velocity, not a camera deflection or gate assist.
+    const current=currentAt(car.s)*dt;
+    k.vx+=Math.cos(road.a)*current;
+    k.vz-=Math.sin(road.a)*current;
+  }
   const vx0=k.vx,vz0=k.vz;
   const v=Math.hypot(vx0,vz0);
   const fx0=Math.sin(k.heading),fz0=Math.cos(k.heading);

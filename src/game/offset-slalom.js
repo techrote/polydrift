@@ -1,12 +1,13 @@
 import {worldOf} from './state.js';
 import {wrapAngle} from './ice-kart.js';
+import {currentAt} from './basin-current.js';
 
 export const SLALOM=Object.freeze({route:'grand',start:100,finish:620,half:5.75,
  gates:Object.freeze([Object.freeze({s:230,x:-8}),Object.freeze({s:370,x:8}),Object.freeze({s:510,x:-8})])});
 const MIRROR=Object.freeze({...SLALOM,gates:Object.freeze(
  SLALOM.gates.map(g=>Object.freeze({...g,x:-g.x})))});
-export function startSlalom(mirrored=false){
- return {layout:mirrored?MIRROR:SLALOM,mirrored:!!mirrored,prev:null,start:null,gates:[],walls:0,result:null};
+export function startSlalom(mirrored=false,crosscurrent=false){
+ return {layout:mirrored?MIRROR:SLALOM,mirrored:!!mirrored,crosscurrent:!!crosscurrent,prev:null,start:null,gates:[],walls:0,result:null};
 }
 export function stepSlalom(run,tick,route,car,wall=false){
  if(run.result||![car.s,car.x].every(Number.isFinite))return run.result;
@@ -37,10 +38,11 @@ export function slalomHUD(run,s){
  const aim=g?'GATE '+(i+1)+' '+(g.x<0?'LEFT':'RIGHT'):'FINISH';
  const last=layout.gates[i-1], pass=run.gates[i-1];
  const recent=last&&s>=last.s&&s-last.s<40?' / '+(pass.cleared?'CLEAN':'WIDE'):'';
- return aim+' '+Math.max(0,Math.ceil((g?.s??layout.finish)-s))+'m / '+run.gates.filter(x=>x.cleared).length+'/3 CLEAR'+recent;
+ const flow=run.crosscurrent?currentAt(s):0;
+ return aim+' '+Math.max(0,Math.ceil((g?.s??layout.finish)-s))+'m / '+run.gates.filter(x=>x.cleared).length+'/3 CLEAR'+recent+(flow?' / FLOW '+(flow>0?'RIGHT':'LEFT'):'');
 }
 export function slalomResult(run, bestTicks=null){
- const r=run.result, layout=run.layout, label=run.mirrored?'MIRROR SLALOM':'OFFSET SLALOM';
+ const r=run.result, layout=run.layout, label=run.crosscurrent?'CROSSCURRENT SLALOM':run.mirrored?'MIRROR SLALOM':'OFFSET SLALOM';
  if(!r)return {title:label+' INCOMPLETE',text:'Retry from the same approach.'};
  const miss=layout.gates.flatMap((_,i)=>run.gates[i]?.cleared?[]:[i+1]);
  const worst=run.gates.reduce((a,g,i)=>!a||g.margin<a.g.margin?{g,i}:a,null);
