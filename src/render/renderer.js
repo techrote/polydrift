@@ -1879,7 +1879,7 @@ export class Renderer {
    * cannot tell you.
    */
   map(route) {
-    if (this.mapOf === route.key) return this.mapPts;
+    if (this.mapOf === route) return this.mapPts;
     const nodes = route.nodes;
     // Enough points that the outline is a line rather than a dotted one: about
     // one per pixel of its perimeter, which for a box this size is under two
@@ -1912,7 +1912,7 @@ export class Renderer {
     ];
     const pts = [];
     for (let i = 0; i < nodes.length; i += step) pts.push(place(nodes[i].x, nodes[i].z));
-    this.mapOf = route.key;
+    this.mapOf = route;
     this.mapPts = { pts, place, start: place(nodes[0].x, nodes[0].z) };
     return this.mapPts;
   }
@@ -1950,6 +1950,33 @@ export class Renderer {
 
     const me = worldOf(state.route, p.s, p.x);
     const [px, py] = place(me.x, me.z);
+    if (state.freeBasin) {
+      // The driver can be pointing well away from the road or the velocity.
+      // Keep the pin visible at the edge, and clip both symbols to the panel.
+      const pixel = (u, v, colour) => {
+        if (u > 0 && u < MAP_W - 1 && v > 0 && v < MAP_H - 1)
+          rt.rect(x + u, y + v, 1, 1, colour);
+      };
+      const mark = state.basinMark;
+      if (mark?.route === state.route.key) {
+        const saved = worldOf(state.route, mark.s, mark.x);
+        const at = place(saved.x, saved.z);
+        const mx = Math.max(4, Math.min(MAP_W - 5, at[0]));
+        const my = Math.max(4, Math.min(MAP_H - 5, at[1]));
+        for (let dx = -3; dx <= 3; dx++) {
+          const dy = 3 - Math.abs(dx);
+          pixel(mx + dx, my + dy, GOOD);
+          if (dy) pixel(mx + dx, my - dy, GOOD);
+        }
+      }
+      const u = Math.max(3, Math.min(MAP_W - 4, px));
+      const v = Math.max(3, Math.min(MAP_H - 4, py));
+      const heading = p.ice?.heading ?? me.a;
+      for (let d = 2; d <= 5; d++)
+        pixel(u + Math.round(d * Math.sin(heading)), v - Math.round(d * Math.cos(heading)), WARN);
+      rt.rect(x + u - 1, y + v - 1, 3, 3, WARN);
+      return;
+    }
     // Blinking, because on a map this size a stationary dot among seven others
     // is a dot you have to hunt for and this one you have to find at a glance.
     rt.rect(x + px - 1, y + py - 1, 3, 3, (state.tick % 40) < 26 ? WARN : HUD_TEXT);

@@ -663,7 +663,7 @@ function syncRCRetryPoint(){
     const mark=state.basinMark;
     rcRetryButton.disabled=false;
     rcRetryButton.textContent=mark?'Clear basin mark':'Mark this spot';
-    rcRetryHint.textContent=mark?'Restart returns here, stopped and facing the same way, with the current handling mode.':
+    rcRetryHint.textContent=mark?'Green diamond on the map. Restart returns here stopped, facing the saved direction, with the current handling mode.':
       'Save this spot and facing direction to repeat the approach. Restart keeps the current handling mode.';
     return;
   }
