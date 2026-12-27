@@ -6,6 +6,8 @@ In **Challenges → Basin Relay**, pick **Floodgate Works** from the terrain sel
 - **Amber cross-cut:** Take the right of the first housing, then cross left before the second. From Reversal, Grip makes the tight right Sweeper and current approach easier to place.
 - **Gantry recovery:** If you enter too fast, continue through the red escape apron instead of restarting. The result records the miss and the recovery. Retry returns to the same Floodgate standing grid.
 
+The result calls out the line you actually drove, independent of the optional guide. If you clip a housing, steer around it and keep going; the HUD calls out the hit and the result remembers it.
+
 The native geometry test drives into each new housing and compares with the same point on Rift to Tide, where neither housing exists. Both guided centerlines clear the new solids. Existing Relay, Foundry and exact Classic baseline tests pass. This is a separate unranked route variant; the original tracks, Classic handling, normal leaderboard and live preview are unchanged.
 
 Rendered proof uses normal scripted pad input from the grid in 390×740 Chrome software WebGL, with the standard menu and retry actions. No pose injection, forced finish, controller hardware or human-time claim.

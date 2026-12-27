@@ -169,7 +169,12 @@ try {
     }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;
-    if(floodgate)row.housings=await page.evaluate('globalThis.floodWitness');
+    if(floodgate){
+      row.housings=await page.evaluate('globalThis.floodWitness');
+      assert.deepEqual(row.floodSides,[offset===0?'LEFT':'RIGHT','LEFT']);
+      assert.equal(row.floodContact,0);
+      assert.match(await page.evaluate("document.body.textContent"),offset===0?/OUTSIDE ARC/:/CROSS-CUT/);
+    }
     console.log(key,JSON.stringify(row));
     if(floodgate){
       const pass=row.housings.passes;

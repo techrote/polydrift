@@ -112,10 +112,10 @@ export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
     if(hit)return hit;
   }
   if(variant==='floodgate'){
-    for(const baffle of FLOOD_BAFFLES){
+    for(const [index,baffle] of FLOOD_BAFFLES.entries()){
       if(Math.max(s0,s1)<baffle.from-margin||Math.min(s0,s1)>baffle.to+margin)continue;
       const hit=relayIslandHit(s0,x0,s1,x1,margin,baffle);
-      if(hit)return hit;
+      if(hit)return {...hit,floodgate:index+1};
     }
   }
   return relayHasSpillway(variant)?relayIslandHit(s0,x0,s1,x1,margin):null;
@@ -154,6 +154,16 @@ export function stepBasinRelay(run,tick,car,banked,wall){
     if(x<=FOUNDRY_BED.centre-FOUNDRY_BED.half)run.foundrySide='CASTING BED LEFT';
     else if(x>=FOUNDRY_BED.centre+FOUNDRY_BED.half)run.foundrySide='CASTING BED RIGHT';
   }
+  if(run.variant==='floodgate'&&advance){
+    const sides=run.floodSides??(run.floodSides=[]);
+    FLOOD_BAFFLES.forEach((gate,index)=>{
+      const mid=(gate.from+gate.to)/2;
+      if(sides[index]||before>=mid||s<mid)return;
+      const x=oldX+(car.x-oldX)*(mid-before)/(s-before);
+      if(x<=gate.centre-gate.half)sides[index]='LEFT';
+      else if(x>=gate.centre+gate.half)sides[index]='RIGHT';
+    });
+  }
   if(cursor===3&&advance&&car.ice?.boost>0)run.jetTicks++;
   if(relayUsesTide(run.variant)&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
   if(!advance||before>=gate.at||s<gate.at)return null;
@@ -186,7 +196,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   run.splits.push(tick);
   if(run.splits.length===RELAY.gates.length){
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
-      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
+      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
   }
   return run.result;
 }
@@ -210,7 +220,7 @@ export function relayHUD(run,distance,car){
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
-    i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN':
+    i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?(run.floodContact&&distance<FLOOD_BAFFLES[run.floodContact-1].to?'FLOODGATE HIT / STEER AROUND THE HOUSING':'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN'):
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
       (run.foundryContact&&!run.foundrySide?'CASTING BED HIT / STEER CLEAR ALONG THE LIT EDGE':'FOUNDRY SPLIT / GO AROUND THE CASTING BED'):
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
@@ -227,10 +237,12 @@ export function relayResult(run){
   const r=run.result;
   const label=run.variant==='rift-tide'||run.variant==='foundry'||run.variant==='floodgate'?relayVariantTitle(run.variant):'BASIN RELAY';
   if(!r)return {title:label+' INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
+  const [first,second]=r.floodSides??[];
+  const floodLabel=second==='LEFT'&&first==='LEFT'?'OUTSIDE ARC':second==='LEFT'&&first==='RIGHT'?'CROSS-CUT':first&&second?'FIRST '+first+' / SECOND '+second:'';
   return {title:r.misses?label+' RECOVERED':r.walls?label+' FINISHED':'CLEAN '+label,
     text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
     (r.launch?.ticks==null?'':'\nLaunch '+(r.launch.ticks/60).toFixed(2)+' s / '+Math.round(r.launch.kmh)+' km/h / '+Math.round(r.launch.charge*100)+'% jet left')+
-    '\n'+(r.foundrySide?r.foundrySide+(r.foundryContact?' (AFTER CONTACT)':'')+' / ':'')+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
+    '\n'+(floodLabel?floodLabel+(r.floodContact?' (AFTER CONTACT)':'')+' / ':'')+(r.foundrySide?r.foundrySide+(r.foundryContact?' (AFTER CONTACT)':'')+' / ':'')+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+

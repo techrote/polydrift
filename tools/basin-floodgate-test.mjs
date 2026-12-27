@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {makeState,worldOf} from '../src/game/state.js';
 import {freshDrift} from '../src/game/drift.js';
 import {driftCourse,freshIceKart,iceStep} from '../src/game/ice-kart.js';
-import {FLOOD_BAFFLES,floodLead,relayObstacleHit,relayUsesRift,relayUsesTide,relayBrief,startBasinRelay} from '../src/game/basin-relay.js';
+import {FLOOD_BAFFLES,floodLead,relayObstacleHit,relayUsesRift,relayUsesTide,relayBrief,startBasinRelay,relayHUD,relayResult,stepBasinRelay} from '../src/game/basin-relay.js';
 assert.ok(relayUsesRift('floodgate')&&relayUsesTide('floodgate'));
 assert.match(relayBrief('floodgate','off'),/cross from right to left/);
 for(const [i,b] of FLOOD_BAFFLES.entries()){
@@ -22,10 +22,22 @@ function drive(variant,{from,centre}){
  Object.assign(c,{s:at,x:centre,speed:70,ice:freshIceKart(worldOf(s.route,at,centre).a,70)});
  let walls=0;
  for(let i=0;i<11;i++){s.events.length=0;s.tick++;iceStep(s,c,0,1/60);walls+=s.events.filter(e=>e.t==='wall').length;}
- return {walls,distance:c.s};
+ return {walls,distance:c.s,hit:s.basinRelay.floodContact,hud:relayHUD({...s.basinRelay,splits:[1]},c.s,c)};
 }
 for(const b of FLOOD_BAFFLES){
  const blocked=drive('floodgate',b), other=drive('rift-tide',b);
- assert.ok(blocked.walls>0&&blocked.distance<b.from&&other.walls===0&&other.distance>b.from+5,{blocked,other});
+ assert.ok(blocked.hit===FLOOD_BAFFLES.indexOf(b)+1&&blocked.hud.includes('FLOODGATE HIT')&&blocked.walls>0&&blocked.distance<b.from&&other.walls===0&&other.distance>b.from+5,{blocked,other});
+}
+for(const [xs,label] of [[[-12,-9],'OUTSIDE ARC'],[[11,-9],'CROSS-CUT']]){
+ const r=startBasinRelay('floodgate');
+ r.splits=[1];
+ FLOOD_BAFFLES.forEach((b,i)=>{
+  const mid=(b.from+b.to)/2;
+  r.previous=mid-1;r.previousX=xs[i];
+  stepBasinRelay(r,20+i,{s:mid+1,x:xs[i],speed:55},0,false);
+ });
+ Object.assign(r,{floodContact:1,splits:[1,30,60,90],previous:7929,previousX:0,previousSpeed:55});
+ stepBasinRelay(r,100,{s:7931,x:0,speed:55},0,false);
+ assert.ok(relayResult(r).text.includes(label+' (AFTER CONTACT)'));
 }
 console.log('Floodgate Works: two open lanes, two actual contacts, existing Rift to Tide unaffected.');

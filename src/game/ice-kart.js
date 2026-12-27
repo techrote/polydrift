@@ -144,6 +144,7 @@ export function iceStep(state,car,mask,dt){
       k.vz=(k.vz+nz*impact*1.26)*.81;
       if(impact>1.4){
         if(block.foundry)state.basinRelay.foundryContact=true;
+        if(block.floodgate)state.basinRelay.floodContact=block.floodgate;
         state.events.push({t:'wall',mine:true});state.shake=Math.min(.8,impact*.055);
       }
     }
