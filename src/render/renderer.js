@@ -1,7 +1,7 @@
 import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
 import { BasinAfterwake } from './mimir/basin-afterwake.js';
-import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom} from './coast-catch-gate.js';
+import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom,drawBasinRelay} from './coast-catch-gate.js';
 import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
 import { ocean } from '../game/plasma-ocean.js';
@@ -430,6 +430,7 @@ export class Renderer {
       ? this.at(state, p) : null;
     this.afterwake.draw(rt, state, p, wakePose);
     if (rt.worldSky&&(!state.drift||state.route.basinScale)) electroZone(rt,state,p);
+    if(state.basinRelay)drawBasinRelay(rt,state,p);
     if(state.coastCatch)drawCoastCatch(rt,state,p);
     if(state.jetExit)drawJetExit(rt,state,p);
     if(state.brakeBox)drawBrakeBox(rt,state,p);
@@ -2034,7 +2035,10 @@ export class Renderer {
 
     // The lap you are on and how long you have been on it, top left.
     rt.panel(4, 3, 92, 20, HUD_BACK, HUD_EDGE);
-    if (state.freeBasin) {
+    if (state.basinRelay) {
+      rt.text('RELAY', 8, 6, HUD_DIM);
+      rt.text(formatTime(state.elapsed), 46, 6, HUD_TEXT);
+    } else if (state.freeBasin) {
       rt.text('DRIVE', 8, 6, HUD_DIM);
       rt.text(formatTime(state.elapsed), 46, 6, HUD_TEXT);
     } else {
@@ -2052,7 +2056,7 @@ export class Renderer {
     // Top right: where you are, or what you came out here to beat.
     rt.panel(W - 84, 3, 80, 26, HUD_BACK,
       (qual ? p.best && state.lapNote > 0 : state.place === 1) ? WARN : HUD_EDGE);
-    if (state.freeBasin) {
+    if (state.freeBasin || state.basinRelay) {
       rt.text("PRACTICE", W - 80, 6, HUD_DIM);
       rt.text("UNRANKED", W - 80, 16, GOOD);
     } else if (qual) {
@@ -2112,7 +2116,10 @@ export class Renderer {
     // to get there.
     rt.panel(4, SCREEN_H - 34, 104, 30, HUD_BACK, HUD_EDGE);
     const row = SCREEN_H - 30;
-    if (state.freeBasin) {
+    if (state.basinRelay) {
+      rt.text('GATES ' + state.basinRelay.splits.length + '/4', 8, row, GOOD);
+      rt.text('R TO RESTART', 8, row + 10, HUD_DIM);
+    } else if (state.freeBasin) {
       rt.text('NO FINISH LINE', 8, row, GOOD);
       rt.text('R TO RESTART', 8, row + 10, HUD_DIM);
     } else if (qual) {

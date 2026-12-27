@@ -1,3 +1,4 @@
+import {RELAY} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -116,5 +117,30 @@ export function drawBrakeBox(g,state,car){
    const x=sign*mark.half;
    face(g,r,blue,[s,x-.17,.13],[s,x+.17,.13],[s+2,x+.17,.13],[s+2,x-.17,.13]);
   }
+ g.emissive=old;
+}
+
+export function drawBasinRelay(g,state,car){
+ const r=state.route,old=g.emissive,run=state.basinRelay;
+ const blue=md(105,208,255),white=md(225,243,255);
+ for(const [i,{at:s,half}] of RELAY.gates.entries()){
+  if(car.s<s-235||car.s>s+25)continue;
+  const ink=i<run.splits.length?MINT:i===3?white:i===2?blue:AMBER;
+  for(const side of [-1,1]){
+   const x=side*(half+1)-.8;
+   g.emissive=0;
+   box(g,r,s,x,1.6,6.4,1.9,0,BASE);
+   g.emissive=2;
+   box(g,r,s,x,1.6,6.45,2,3.75,ink);
+   for(let j=0;j<=i;j++){
+    const a=s-13-4*j,b=side*(half-1.5);
+    face(g,r,ink,[a,b-.9,.65],[a,b+.9,.65],[a+1.7,b+.9,.65],[a+1.7,b-.9,.65]);
+   }
+  }
+  for(let x=-half;x<half;x+=3){
+   if(i===3||Math.abs(x)<7)
+    face(g,r,ink,[s-.6,x,.60],[s-.6,x+1.8,.60],[s+.6,x+1.8,.60],[s+.6,x,.60]);
+  }
+ }
  g.emissive=old;
 }

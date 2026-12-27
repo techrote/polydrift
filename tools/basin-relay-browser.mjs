@@ -1,0 +1,122 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+const portPicker = http.createServer();
+process.env.CHROME_PORT = await listen(portPicker);
+await new Promise(resolve => portPicker.close(resolve));
+const {launch, open, sleep} = await import('./browser.js');
+const server = http.createServer(async (req, res) => {
+  try {
+    const name = new URL(req.url, 'http://127.0.0.1').pathname.slice(1) || 'index.html';
+    const file = path.resolve(root, name);
+    if (path.relative(root, file).startsWith('..')) return res.writeHead(403).end();
+    const type = {'.js':'application/javascript','.css':'text/css','.html':'text/html','.png':'image/png'}[path.extname(file)];
+    if (type) res.setHeader('Content-Type', type);
+    res.end(await fs.readFile(file));
+  } catch { res.writeHead(404).end(); }
+});
+let browser, page;
+try {
+  const port = await listen(server);
+  browser = await launch({width:390, height:740});
+  page = await open('about:blank', {width:390, height:740});
+  await page.send('Page.enable');
+  await page.send('Network.enable');
+  await page.send('Network.setBlockedURLs', {urls:['https://*']});
+  const wait = async expr => {
+    for (let i=0; i<620; i++) {
+      if (await page.evaluate(expr)) return;
+      await sleep(50);
+    }
+    throw new Error(expr + ' unavailable ' + JSON.stringify(page.logs.slice(-8)));
+  };
+  const url='http://127.0.0.1:'+port+'/?gpu=off&drift-test=1';
+  await page.send('Page.navigate', {url});
+  await wait('!!globalThis.__polydrift');
+  await page.evaluate(`(async () => {
+    const {Sound} = await import('/src/audio.js');
+    Sound.prototype.wake = Sound.prototype.start = Sound.prototype.stop = () => {};
+  })()`);
+
+  await page.evaluate(`(async () => {
+    const {worldOf}=await import('/src/game/state.js');
+    const {wrapAngle}=await import('/src/game/ice-kart.js');
+    Object.defineProperty(navigator,'getGamepads',{value:()=>{
+      const {game,player}=__polydrift,s=game.state;
+      if(!s?.basinRelay||!game.playing)return [];
+      const c=player(s),v=c.speed,now=worldOf(s.route,c.s,c.x);
+      const aim=worldOf(s.route,c.s+Math.max(22,v*.63),0);
+      const heading=Math.atan2(aim.x-now.x,aim.z-now.z);
+      const steer=.75*wrapAngle(heading-(c.ice&&v>1?Math.atan2(c.ice.vx,c.ice.vz):now.a))+
+        .25*wrapAngle(heading-(c.ice?.heading??now.a))-.1*(c.ice?.omega??0);
+      const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
+      const target=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
+      return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
+        buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&globalThis.relayJet&&c.s>=7370&&c.s<7455,value:0}))}];
+    }});
+    document.querySelector('[data-route=monza]').click();
+    document.querySelector('[data-mode=gp]').click();
+    document.querySelector('#roadModeStart').value='grip';
+    localStorage.setItem('polydrift.rocket-basin.best.pass','7654321');
+  })()`);
+
+  await page.evaluate("document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()");
+  const state='__polydrift.game.state';
+  const relay=state+'.basinRelay';
+  const car='__polydrift.player('+state+')';
+  const hud="document.querySelector('#driftHud')";
+  await wait(relay+' && '+state+'.lights<60');
+  assert.equal(await page.evaluate(state+'.route.basinScale'),3.4);
+  assert.equal(await page.evaluate(car+'.s'),6160);
+  assert.equal(await page.evaluate(state+'.drift.handling'),'ice');
+  assert.ok(await page.evaluate('!'+state+'.rc && !'+state+'.ghost'));
+  await wait(relay+'.splits.length===1');
+  assert.match(await page.evaluate(hud+'.textContent'),/REVERSAL/);
+  const shot=async name=>{
+    if(!process.env.RELAY_CAPTURE)return;
+    const {data}=await page.send('Page.captureScreenshot',{format:'png'});
+    await fs.writeFile(path.join(process.env.RELAY_CAPTURE,name+'.png'),Buffer.from(data,'base64'));
+  };
+  await wait(car+'.s>6720');
+  assert.ok(await page.evaluate(`(()=>{const cue=document.querySelector('#driftHud').getBoundingClientRect(),
+    modes=document.querySelector('#roadModeHud').getBoundingClientRect();
+    return modes.bottom<=cue.top&&cue.bottom<=innerHeight*.87;})()`),'Relay cue fits below modes and above the dashboard');
+  await shot('reversal');
+  const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
+  await wait(relay+'.result!==null && !__polydrift.game.playing');
+  const ice=await receipt();
+  console.log('Ice',JSON.stringify(ice));
+  assert.equal(ice.title,'CLEAN BASIN RELAY');
+  assert.equal(ice.splits.length,3);
+  assert.ok(ice.distance>=7620&&ice.distance<7635&&ice.ticks>0);
+  await page.evaluate('globalThis.relayJet=true; document.querySelector("#retryResult").click()');
+  await wait('__polydrift.game.playing && '+relay+'?.splits.length===0');
+  assert.equal(await page.evaluate(state+'.drift.handling'),'ice');
+  await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
+  await wait(relay+'.result!==null && !__polydrift.game.playing');
+  const grip=await receipt();
+  console.log('Grip',JSON.stringify(grip));
+  assert.equal(grip.title,'CLEAN BASIN RELAY');
+  assert.equal(grip.moves.length,1);
+  assert.equal(grip.moves[0].to,'grip');
+  assert.ok(grip.jetTicks>0);
+  await shot('grip-finish');
+  assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.pass')"),'7654321');
+  assert.deepEqual(await page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('polydrift.rocket-basin.best.'))"),['polydrift.rocket-basin.best.pass']);
+  await page.evaluate('document.querySelector("#overBack").click()');
+  assert.equal(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')"),true);
+  await page.evaluate('document.querySelector("#start").click()');
+  assert.equal(await page.evaluate(state+'.mode'),'gp');
+  assert.ok(await page.evaluate('!'+relay+' && !'+state+'.drift'));
+  assert.deepEqual(page.logs.filter(l=>l.level==='error'),[]);
+  console.log(JSON.stringify({ice,grip}));
+} finally {
+  if (page) await page.close().catch(() => {});
+  browser?.kill();
+  server.close();
+}
