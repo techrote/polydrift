@@ -2,7 +2,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
-import { currentAt } from './basin-current.js';
+import { currentAt, tidalAt } from './basin-current.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
@@ -78,6 +78,11 @@ export function iceStep(state,car,mask,dt){
     const current=currentAt(car.s)*dt;
     k.vx+=Math.cos(road.a)*current;
     k.vz-=Math.sin(road.a)*current;
+  }
+  if(basin&&state.basinRelay?.variant==='tidal-reach'){
+    const thrust=tidalAt(car.s,car.x)*dt;
+    k.vx+=(Math.sin(road.a)*24+Math.cos(road.a)*2.8)*thrust;
+    k.vz+=(Math.cos(road.a)*24-Math.sin(road.a)*2.8)*thrust;
   }
   const vx0=k.vx,vz0=k.vz;
   const v=Math.hypot(vx0,vz0);

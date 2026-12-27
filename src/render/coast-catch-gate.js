@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -208,6 +208,19 @@ export function drawBasinRelay(g,state,car){
    const at=RELAY.spawn+d;
    if(at>=car.s-9&&at<=car.s+180)stripe(at,-5,5,white);
   }
+ }
+ if(run.variant==='tidal-reach'&&car.s>TIDAL_REACH.from-230&&car.s<TIDAL_REACH.to+18){
+  const mint=md(99,253,218);
+  g.emissive=1.35;
+  for(let s=TIDAL_REACH.from+14;s<TIDAL_REACH.to-13;s+=14){
+   const at=s+(state.tick/60*11)%14;
+   if(at<car.s-10||at>car.s+200)continue;
+   for(const x of [8,14,20]){
+    if(tidalAt(at,x)<.12)continue;
+    for(const side of [-1,1])face(g,r,mint,[at,x+side*1.8,.54],[at+7,x,.54],[at+5,x,.54],[at,x+side*.8,.54]);
+   }
+  }
+  for(const x of [TIDAL_REACH.left,TIDAL_REACH.right])post(TIDAL_REACH.from,x,mint);
  }
  if(run.splits.length===3&&car.s>RELAY.jetCue-170&&car.s<RELAY.jetCue+18){
   // Three inset strips read as an optional runout marker, not a timing gate.

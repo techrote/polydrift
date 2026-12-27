@@ -12,3 +12,14 @@ export function currentAt(s){
   }
   return 0;
 }
+
+
+// Narrow, travelling push along the right side of the optional Relay runout.
+// Left of the band and off the runout it exerts no acceleration.
+export const TIDAL_REACH=Object.freeze({from:7480,to:7745,left:4,right:23});
+const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
+export function tidalAt(s,x){
+ const {from,to,left,right}=TIDAL_REACH;
+ if(s<=from||s>=to||x<=left||x>=right)return 0;
+ return ease((s-from)/46)*ease((to-s)/49)*ease((x-left)/4)*ease((right-x)/5);
+}
