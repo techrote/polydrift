@@ -136,8 +136,8 @@ export function relayBrief(variant,coach){
     (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
   return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island;
 }
-export function startBasinRelay(variant='open',coach='off'){
-  return {variant,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
+export function startBasinRelay(variant='open',coach='off',reference=null){
+  return {variant,reference:reference?.variant===variant?reference:null,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
 export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.result||!Number.isFinite(car.s)||!Number.isFinite(car.x))return run.result;
@@ -194,6 +194,9 @@ export function stepBasinRelay(run,tick,car,banked,wall){
       kmh:(oldV+(run.previousSpeed-oldV)*ratio)*3.6,charge:car.ice?.charge??null};
   }
   run.splits.push(tick);
+  if(run.reference&&!run.misses&&run.greenTick!==null){
+    run.splitDelta={ticks:tick-run.greenTick-run.reference.gateTicks[cursor],gate:gate.name,at:tick};
+  }
   if(run.splits.length===RELAY.gates.length){
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
       walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
@@ -215,7 +218,7 @@ export function relayApproachCue(run,car){
   const alignment=car.x < -gate.half?'MOVE RIGHT':car.x>gate.half?'MOVE LEFT':'CENTERED';
   return pace+' '+speedLabel+'/'+gate.maxKmh+' KM/H / '+alignment;
 }
-export function relayHUD(run,distance,car){
+export function relayHUD(run,distance,car,tick){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
@@ -231,7 +234,16 @@ export function relayHUD(run,distance,car){
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
     i===4&&distance<early?'BRAKE BOARDS AHEAD':i===4&&car?(relayApproachCue(run,car)??hint):hint;
-  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
+  const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
+  const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
+  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue+compare;
+}
+export function cleanRelayReference(run){
+  if(!run.result||run.result.walls||run.result.misses||run.result.runout!=='SERVICE GANTRY'||run.greenTick===null||run.splits.length!==RELAY.gates.length)return null;
+  return Object.freeze({variant:run.variant,gateTicks:Object.freeze(run.splits.map(t=>t-run.greenTick)),points:run.result.points});
+}
+function relayDelta(ticks){
+  return ticks===0?'ON REFERENCE':(Math.abs(ticks)/60).toFixed(2)+'s '+(ticks<0?'AHEAD':'BEHIND');
 }
 export function relayResult(run){
   const r=run.result;
@@ -246,5 +258,7 @@ export function relayResult(run){
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
-    (r.runoutMiss?' / '+r.runoutMiss:'')+' / unranked.'};
+    (r.runoutMiss?' / '+r.runoutMiss:'')+' / unranked.'+
+    (run.reference?(r.misses?'\nRecovery finish: not compared at the gantry.':r.gridTicks===null?'':'\nFirst clean run: '+relayDelta(r.gridTicks-run.reference.gateTicks.at(-1))+' / '+(r.points-run.reference.points>0?'+':'')+(r.points-run.reference.points)+' banked points vs reference.'):
+      cleanRelayReference(run)?'\nFirst clean run saved as this terrain\'s practice reference until you close or reload.':'')};
 }

@@ -169,6 +169,19 @@ try {
     }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;
+    if(floodgate&&process.env.RELAY_REFERENCE_PROOF==='1'){
+      const resultText=await page.evaluate("document.querySelector('#overText').textContent");
+      const ref=await page.evaluate(relay+'.reference');
+      if(key==='left'){
+        assert.equal(ref,null);
+        assert.match(resultText,/First clean run saved/);
+      }else{
+        assert.equal(ref.variant,'floodgate');
+        assert.equal(ref.gateTicks.at(-1),rows.left.gridTicks);
+        assert.equal(ref.points,rows.left.points);
+        assert.match(resultText,key==='recovery'?/not compared at the gantry/:/banked points vs reference/);
+      }
+    }
     if(floodgate){
       row.housings=await page.evaluate('globalThis.floodWitness');
       assert.deepEqual(row.floodSides,[offset===0?'LEFT':'RIGHT','LEFT']);

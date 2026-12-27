@@ -19,3 +19,5 @@ Rendered proof uses normal scripted pad input from the grid in 390×740 Chrome s
 | Amber cross-cut / too fast at Gantry | 25.30 s | 1,353 | Escape apron, no wall contacts |
 
 The cyan witness passed the housing midpoints at x=-11.34 and -8.52. Amber passed at x=+11.45 and -6.14, verifying an actual change of side rather than simply a different coaching label. Main menu selection, Retry and the existing ranked record fixture were preserved. Run the rendered proof with RELAY_FLOODGATE=1 in tools/basin-tidal-browser.mjs.
+
+**Compare lines without a leaderboard.** The first clean run on each Basin Relay terrain becomes a page-session reference. Try Again keeps it, even if you change lines on the next attempt. Each clean gate briefly shows time ahead or behind. The finish compares both time and banked points against the same run. A recovery finish deliberately does not compare its apron time with the gantry. No reference is saved to a record or carried into another terrain.

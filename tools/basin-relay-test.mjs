@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,startBasinRelay,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt} from '../src/game/basin-relay.js';
+import {RELAY,startBasinRelay,cleanRelayReference,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
  const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0,charge:.75}};
  let tick=12;
@@ -81,4 +81,19 @@ assert.match(cue(7801,250.1/3.6,-13),/BRAKE >250\/250 KM\/H \/ MOVE RIGHT/);
 assert.match(cue(7802,60,0),/PACE OK 216\/250 KM\/H \/ CENTERED/);
 approach.runoutMiss='Too fast at gantry';
 assert.match(cue(7940,80,0),/ESCAPE APRON.*TOO FAST AT GANTRY/);
+const clean=startBasinRelay('floodgate');
+Object.assign(clean,{greenTick:20,splits:[260,655,1085,1235,1490],result:{walls:0,misses:0,runout:'SERVICE GANTRY',points:1200}});
+const ref=cleanRelayReference(clean);
+assert.deepEqual(ref.gateTicks,[240,635,1065,1215,1470]);
+assert.equal(startBasinRelay('foundry','off',ref).reference,null);
+assert.equal(cleanRelayReference({...clean,result:{...clean.result,walls:1}}),null);
+const refRun=startBasinRelay('floodgate','amber',ref);
+Object.assign(refRun,{greenTick:20,previous:6409,previousX:0,previousSpeed:55});
+stepBasinRelay(refRun,254,{s:6411,x:0,speed:55},0,false);
+assert.match(relayHUD(refRun,6411,{s:6411,x:0,speed:55},254),/APPROACH 0.10s AHEAD/);
+assert.doesNotMatch(relayHUD(refRun,6430,{s:6430,x:0,speed:55},404),/AHEAD/);
+Object.assign(refRun,{previous:7929,previousX:0,previousSpeed:55,splits:[254,630,1085,1230],line:'RIGHT LINE'});
+stepBasinRelay(refRun,1478,{s:7931,x:0,speed:55},1300,false);
+assert.match(relayResult(refRun).text,/0.20s AHEAD \/ \+100 banked points/);
+assert.match(relayResult({...refRun,result:{...refRun.result,misses:1}}).text,/not compared at the gantry/);
 console.log('Basin Relay: both sweeper lines, missed-gate recovery, split and jet checks passed.');
