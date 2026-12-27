@@ -43,6 +43,12 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  assert.ok(mirrorCentre.result&&!mirrorCentre.result.passed&&mirrorCentre.result.cleared===0&&!mirrorCentre.result.walls);
  assert.match(slalomHUD(startSlalom(true),0),/GATE 1 RIGHT/);
  assert.equal(slalomResult(mirror).title,'MIRROR SLALOM CLEARED');
+ assert.match(slalomResult(mirror).text,/Clean target set/);
+ assert.match(slalomResult(mirror,mirror.result.ticks+60).text,/1.00s faster: new clean target/);
+ assert.match(slalomResult(mirror,mirror.result.ticks-30).text,/0.50s behind your clean target/);
+ assert.match(slalomResult(mirror,mirror.result.ticks).text,/Matched your clean target/);
+ assert.match(slalomResult(mirrorCentre,840).text,/Clean target: 14.00s/);
+ assert.doesNotMatch(slalomResult(mirrorCentre).text,/target/);
  console.log(JSON.stringify({mirror:mirror.result,mirrorCentre:mirrorCentre.result}));
  const fixtureRoute=makeRace({route:C.route,mode:'qual',seed:9}).route;
  for(const [offset,yaw,expected] of [[6,0,/move left/],[-6,0,/move right/],[3.7,Math.PI/4,/straighten or move left/]]){

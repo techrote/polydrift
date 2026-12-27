@@ -81,6 +81,7 @@ try {
   assert.ok(aimed.passed&&aimed.cleared===3&&aimed.walls===0,JSON.stringify(aimed));
   assert.equal(aimed.title,mirrored?'MIRROR SLALOM CLEARED':'OFFSET SLALOM CLEARED');
   assert.match(aimed.note,/Tightest: gate [123], [0-9.]+m spare/);
+  assert.match(aimed.note,/Clean target set/);
   await page.evaluate("aimAtGates=false; document.querySelector('#offsetSlalomLayout').value='offset-slalom'; document.querySelector('#retryResult').click()");
   await wait(`__polydrift.game.playing&&${s}.slalom&&${s}.slalom.gates.length===0`);
   assert.equal(await page.evaluate(`${s}.slalom.mirrored`),mirrored,'Retry keeps the running layout');
@@ -89,11 +90,19 @@ try {
   assert.ok(!centre.passed&&centre.cleared===0&&centre.walls===0,JSON.stringify(centre));
   assert.match(centre.note,/missed 1, 2, 3/);
   assert.match(centre.note,/Tightest: gate [123], [0-9.]+m outside; move (left|right)/);
+  assert.match(centre.note,new RegExp('Clean target: '+(aimed.ticks/60).toFixed(2)+'s'));
+  await page.evaluate("document.querySelector('#overBack').click()");
+  await page.evaluate(`aimAtGates=true; document.querySelector('#offsetSlalomLayout').value='${mirrored?'offset-slalom':'mirror-slalom'}'; document.querySelector('#offsetSlalom').click()`);
+  await wait(`__polydrift.game.playing&&${s}.slalom&&${s}.slalom.mirrored===${!mirrored}`);
+  await wait(done);
+  const other=await receipt();
+  assert.ok(other.passed,JSON.stringify(other));
+  assert.match(other.note,/Clean target set/,'Other layout gets an independent target');
   await page.evaluate("document.querySelector('#overBack').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active')&&document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.grand')"),'7654321');
   assert.deepEqual(page.logs.filter(row=>row.level==='error'),[]);
-  console.log(JSON.stringify({aimed,centre,hud}));
+  console.log(JSON.stringify({aimed,centre,other,hud}));
 }finally{
   await page?.close();browser?.kill();await new Promise(resolve=>server.close(resolve));
 }

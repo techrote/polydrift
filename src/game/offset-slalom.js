@@ -39,7 +39,7 @@ export function slalomHUD(run,s){
  const recent=last&&s>=last.s&&s-last.s<40?' / '+(pass.cleared?'CLEAN':'WIDE'):'';
  return aim+' '+Math.max(0,Math.ceil((g?.s??layout.finish)-s))+'m / '+run.gates.filter(x=>x.cleared).length+'/3 CLEAR'+recent;
 }
-export function slalomResult(run){
+export function slalomResult(run, bestTicks=null){
  const r=run.result, layout=run.layout, label=run.mirrored?'MIRROR SLALOM':'OFFSET SLALOM';
  if(!r)return {title:label+' INCOMPLETE',text:'Retry from the same approach.'};
  const miss=layout.gates.flatMap((_,i)=>run.gates[i]?.cleared?[]:[i+1]);
@@ -56,7 +56,13 @@ export function slalomResult(run){
    coaching=' Tightest: gate '+n+', '+g.margin.toFixed(1)+'m spare.';
   }
  }
+ let comparison='';
+ if(r.passed){
+  if(bestTicks===null)comparison=' Clean target set.';
+  else if(r.ticks===bestTicks)comparison=' Matched your clean target.';
+  else comparison=' '+(Math.abs(r.ticks-bestTicks)/60).toFixed(2)+'s '+(r.ticks<bestTicks?'faster: new clean target.':'behind your clean target.');
+ }else if(bestTicks!==null)comparison=' Clean target: '+(bestTicks/60).toFixed(2)+'s.';
  return {title:label+(r.passed?' CLEARED':' ATTEMPT'),
   text:r.cleared+'/3 gates / '+(r.ticks/60).toFixed(2)+'s'+(miss.length?' / missed '+miss.join(', '):'')+
-  (r.walls?' / wall contact':'')+' / unranked.'+coaching};
+  (r.walls?' / wall contact':'')+' / unranked.'+comparison+coaching};
 }

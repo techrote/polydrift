@@ -587,6 +587,8 @@ function renderHandlingReview(d) {
   }
 }
 
+// Page-session targets are independent: the mirrored gates are a different route through the course.
+const slalomCleanTargets=new Map();
 function showResult(state) {
   renderHandlingReview(state.drift);
   const p = player(state);
@@ -595,7 +597,9 @@ function showResult(state) {
   const text = document.getElementById('overText');
 
   if(state.slalom){
-    const result=slalomResult(state.slalom);title.textContent=result.title;text.textContent=result.text;
+    const run=state.slalom, best=slalomCleanTargets.get(run.mirrored)??null;
+    const result=slalomResult(run,best);title.textContent=result.title;text.textContent=result.text;
+    if(run.result?.passed&&(best===null||run.result.ticks<best))slalomCleanTargets.set(run.mirrored,run.result.ticks);
   }else if(state.brakeBox){
     const result=brakeBoxResult(state.brakeBox);title.textContent=result.title;text.textContent=result.text;
   }else if(state.coastCatch){
