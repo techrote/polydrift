@@ -180,6 +180,17 @@ export function drawBasinRelay(g,state,car){
   post(s,-half-1,ink);post(s,half+1,ink);
   stripe(s,i===3?-half:-7,i===3?half:7,ink);
  }
+ if(!run.splits.length){
+  // A pair of grid lamps and progressively spaced white launch stripes.
+  const lamp=state.lights>0?AMBER:MINT;
+  if(car.s<RELAY.spawn+35){
+   for(const x of [-8,8])post(RELAY.spawn+18,x,lamp);
+  }
+  for(const d of [38,72,112,157,207]){
+   const at=RELAY.spawn+d;
+   if(at>=car.s-9&&at<=car.s+180)stripe(at,-5,5,white);
+  }
+ }
  if(run.splits.length===3&&car.s>RELAY.jetCue-170&&car.s<RELAY.jetCue+18){
   // Three inset strips read as an optional runout marker, not a timing gate.
   g.emissive=2;

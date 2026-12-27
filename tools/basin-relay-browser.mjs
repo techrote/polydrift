@@ -62,7 +62,7 @@ try {
       const braking=globalThis.relayEarly?7560:RELAY.brakeCue;
       const target=!globalThis.relayFast&&c.s>=braking?63:raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
-        buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at,value:0}))}];
+        buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
     document.querySelector('[data-route=monza]').click();
     document.querySelector('[data-mode=gp]').click();
@@ -79,9 +79,9 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,true,'RIGHT LINE'],['recovery',-1,false,'RECOVERY LINE'],['overspeed',0,true,'LEFT LINE']]){
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,true,'RIGHT LINE'],['recovery',-1,false,'RECOVERY LINE'],['overspeed',0,true,'LEFT LINE'],['launch',0,false,'LEFT LINE']]){
     const first=key==='left';
-    await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='overspeed')+';globalThis.relayEarly='+first+';'+
+    await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='overspeed')+';globalThis.relayEarly='+(first||key==='launch')+';globalThis.relayLaunch='+(key==='launch')+';'+
       (first?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
@@ -91,6 +91,7 @@ try {
     assert.ok(await page.evaluate('!'+state+'.rc && !'+state+'.ghost'));
     if(key==='right')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
     if(first){
+      await shot('launch-grid');
       await wait(car+'.s>7165');
       await shot('approach');
       await wait(car+'.s>7290');
@@ -130,6 +131,12 @@ try {
     assert.equal(row.walls,0);
     assert.equal(row.misses,['recovery','overspeed'].includes(key)?1:0);
     assert.equal(row.splits.length,4);
+    assert.equal(row.gridTicks,row.ticks+row.launch.ticks);
+    if(key==='launch'){
+      assert.ok(row.launch.ticks<rows.left.launch.ticks);
+      assert.ok(row.launch.charge<rows.left.launch.charge);
+      assert.match(await page.evaluate("document.querySelector('#overText').textContent"),/Grid to finish/);
+    }
     assert.equal(row.runout,key==='overspeed'?'ESCAPE APRON':'SERVICE GANTRY');
     assert.equal(row.runoutMiss,key==='overspeed'?'Too fast at gantry':null);
     const end=key==='overspeed'?8150:7930;

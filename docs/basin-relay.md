@@ -1,6 +1,6 @@
 # Basin Relay
 
-Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, from the standing grid at 6160 m through the service gantry at 7930 m. The first beacon starts the measured part. The result shows the splits, banked points, jet and braking outcome, sweeper line, and wall contact.
+Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, from the standing grid at 6160 m through the service gantry at 7930 m. The clock starts on green. The first beacon records a separate 250 m launch split, crossing speed and remaining jet charge. Use jet off the grid to gain launch time or keep the charge for the white runout marks. The four later splits still measure between beacons. The result shows the splits, banked points, jet and braking outcome, sweeper line, and wall contact.
 
 - **Cyan arc:** Follow long dashes into the early left arc and aim between the tall cyan pylons. Ice gives you room to carry and bank the slide.
 - **Amber cut:** Stay central longer, then follow amber chevrons right between the paired short posts. A switch to Grip after Reversal is one way to set up the late cut. Either mode can take either gate.

@@ -280,6 +280,7 @@ function frame(now) {
       step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
       if(game.state.linkedBanks)observeLinkedBanks(game.state.linkedBanks,game.state.tick,player(game.state),game.state.drift,game.state.events);
       const relay=game.state.basinRelay;
+      if(relay&&relay.greenTick===null&&game.state.lights<=0)relay.greenTick=game.state.tick;
       if(relay&&stepBasinRelay(relay,game.state.tick,player(game.state),game.state.drift.banked,
         game.state.events.some(e=>e.mine&&e.t==='wall')))game.state.finished=true;
       const trial=game.state.sweeper;

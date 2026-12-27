@@ -5,7 +5,7 @@ const lanes=Object.freeze([
   Object.freeze({name:'RIGHT LINE',lo:5,hi:18,lead:freezeLead([[7185,0],[7235,2],[7320,11],[7365,12],[7435,6],[7500,0]])}),
 ]);
 export const RELAY=Object.freeze({route:'pass',spawn:6160,gates:Object.freeze([
-  {at:6410,name:'APPROACH',hint:'BUILD SPEED',half:18},
+  {at:6410,name:'APPROACH',hint:'JET NOW OR SAVE IT',half:18},
   {at:6810,name:'REVERSAL',hint:'CYAN ARC OR AMBER CUT',half:18},
   {at:7365,name:'SWEEPER SPLIT',hint:'TAKE LEFT OR RIGHT',half:18,lanes},
   {at:7620,name:'JET RUNOUT',hint:'JET OPTIONAL',half:18},
@@ -23,7 +23,7 @@ export function relayLineOffset(lane,s){
   return 0;
 }
 export function startBasinRelay(){
-  return {previous:RELAY.spawn,previousX:0,previousSpeed:0,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,runout:null,runoutMiss:null,entryKmh:null,result:null};
+  return {previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
 export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.result||!Number.isFinite(car.s)||!Number.isFinite(car.x))return run.result;
@@ -57,10 +57,14 @@ export function stepBasinRelay(run,tick,car,banked,wall){
       run.runout='ESCAPE APRON';
     }
   }
-  if(!cursor)run.bankAtEntry=banked;
+  if(!cursor){
+    run.bankAtEntry=banked;
+    run.launch={ticks:run.greenTick===null?null:tick-run.greenTick,
+      kmh:(oldV+(run.previousSpeed-oldV)*ratio)*3.6,charge:car.ice?.charge??null};
+  }
   run.splits.push(tick);
   if(run.splits.length===RELAY.gates.length){
-    run.result={ticks:tick-run.splits[0],splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
+    run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
       walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh};
   }
   return run.result;
@@ -81,7 +85,8 @@ export function relayResult(run){
   const r=run.result;
   if(!r)return {title:'BASIN RELAY INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
   return {title:r.misses?'BASIN RELAY RECOVERED':r.walls?'BASIN RELAY FINISHED':'CLEAN BASIN RELAY',
-    text:'Time '+(r.ticks/60).toFixed(2)+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
+    text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
+    (r.launch?.ticks==null?'':'\nLaunch '+(r.launch.ticks/60).toFixed(2)+' s / '+Math.round(r.launch.kmh)+' km/h / '+Math.round(r.launch.charge*100)+'% jet left')+
     '\n'+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+

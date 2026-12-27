@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {RELAY,startBasinRelay,stepBasinRelay,relayLineOffset,relayHUD,relayResult} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
- const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0}};
- let tick=0;
+ const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0,charge:.75}};
+ let tick=12;
+ run.greenTick=tick;
  const move=(s,x=0,wall=false)=>stepBasinRelay(run,++tick,Object.assign(car,{s,x}),tick*10,wall);
  const cross=(s,x=0)=>{move(s-1,x);move(s+1,x);};
  move(7650);
@@ -26,6 +27,9 @@ for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE'
  cross(RELAY.gates[4].at);
  assert.equal(run.result.misses,offset===0?1:0);
  assert.ok(run.result.jetTicks>0);
+ assert.deepEqual(run.result.launch,{ticks:3,kmh:216,charge:.75});
+ assert.equal(run.result.gridTicks,run.result.ticks+run.result.launch.ticks);
+ assert.match(relayResult(run).text,/Launch 0.05 s \/ 216 km\/h \/ 75% jet left/);
  assert.equal(run.result.runout,'SERVICE GANTRY');
  assert.equal(relayResult(run).title,offset===0?'BASIN RELAY RECOVERED':'CLEAN BASIN RELAY');
  assert.match(relayResult(run).text,new RegExp(line));
