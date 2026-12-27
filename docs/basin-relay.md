@@ -1,10 +1,26 @@
 # Basin Relay
 
-Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, from the standing grid at 6160 m to the marked finish at 7620 m. The first beacon starts the measured part. The result shows each split, banked points, jet use, the line you took and whether you hit a wall.
+Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, from the standing grid at 6160 m through the service gantry at 7930 m. The first beacon starts the measured part. The result shows the splits, banked points, jet and braking outcome, sweeper line, and wall contact.
 
-- **Cyan arc:** Follow long dashes into the early left arc and aim between the tall cyan pylons. Staying in Ice gives you room to carry and bank the slide.
+- **Cyan arc:** Follow long dashes into the early left arc and aim between the tall cyan pylons. Ice gives you room to carry and bank the slide.
 - **Amber cut:** Stay central longer, then follow amber chevrons right between the paired short posts. A switch to Grip after Reversal is one way to set up the late cut. Either mode can take either gate.
-- **Recovery:** Miss both corridors and aim for the wide red gate without restarting. The clock keeps running and the finish is marked recovered, not clean. A missed recovery gate still requires a forward re-cross. Wall contact alone doesn't end a run.
-- **Runout:** The three white ground bars mark an optional late jet point. Hold jet there or coast to the white finish beacon. The line markings are guidance, not rails or extra gates. Retry starts from the same grid without changing your Drive circuit or ranked records.
+- **Sweeper recovery:** Miss both corridors and aim for the wide red gate without restarting. The clock keeps running and the finish is marked recovered, not clean. If you miss the recovery gate itself, re-cross it forward.
+- **Jet and braking:** The three white strips mark an optional burn before the 7620 m split, not the finish. Lift early for an easy approach, or carry the jet to the split and brake at the amber countdown boards. Pass between the gantry legs at or below 250 km/h. The board and gantry are landmarks, not collision barriers.
+- **Escape apron:** Too fast or outside the gantry marks the attempt recovered. Keep driving to the wider red apron at 8150 m instead of stopping or reversing through the gantry. The result preserves your sweeper line and reports why the gantry was missed.
 
-In an isolated Chrome software WebGL run at a 390 × 740 viewport, scripted ordinary gamepad input from the grid completed the cyan arc in Ice without jet (14.90 s, 3,580 points), the amber cut switching to Grip with held jet (14.68 s, 1,996 points), and a deliberate centre miss via red recovery without jet (14.83 s). All three finished without wall-contact events. These are examples of viable lines, not a ranking of optimal techniques or a hardware performance test.
+Retry starts from the same grid without changing your Drive circuit or ranked records. This challenge doesn't alter the track's normal handling, barriers, or the Classic settings.
+
+## DevRig rendered check
+Scripted standard-pad input from the grid in muted Chrome software WebGL
+at 390 × 740. No wall-contact events in any run.
+
+| Drive | Finish | Time from first beacon | Speed at gantry | Banked |
+|---|---|---:|---:|---:|
+| Cyan, Ice, no jet, early braking | Gantry clean | 20.07 s | 228 km/h | 3,580 |
+| Amber, Grip, 65 jet ticks and late braking | Gantry clean | 18.73 s | 227 km/h | 2,003 |
+| Missed sweeper, recovered before the gantry | Gantry recovered | 18.87 s | 227 km/h | 3,735 |
+| Cyan, jet, no deliberate braking | Apron recovered | 19.98 s | 374 km/h | 3,580 |
+
+The browser checked that the existing practice best stayed intact and the
+original GP circuit returned unchanged. This is not a hardware speed or
+physical-controller measurement.

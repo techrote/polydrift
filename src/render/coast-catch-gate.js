@@ -137,6 +137,17 @@ export function drawBasinRelay(g,state,car){
  for(const [i,{at:s,half,lanes}] of RELAY.gates.entries()){
   if(car.s<s-(lanes?505:250)||car.s>s+25)continue;
   const done=i<run.splits.length;
+  if(i===4){
+   const ink=run.runoutMiss?RED:MINT;
+   for(const x of [-half-2.1,half+.6]){
+    g.emissive=0;box(g,r,s,x,1.6,12,3.2,0,BASE);
+    g.emissive=1;box(g,r,s,x,1.6,9.6,3.2,7.2,ink);
+   }
+   g.emissive=0;box(g,r,s,-half-2.1,half*2+4.3,12.6,3.2,11.3,BASE);
+   g.emissive=2;box(g,r,s,-half,half*2,11.4,3.4,10.7,ink);
+   stripe(s,-half,half,ink);
+   continue;
+  }
   if(lanes){
    if(run.recovering||done)continue;
    for(const [j,{lo,hi}] of lanes.entries()){
@@ -173,6 +184,22 @@ export function drawBasinRelay(g,state,car){
   // Three inset strips read as an optional runout marker, not a timing gate.
   g.emissive=2;
   for(const d of [-5,0,5])stripe(RELAY.jetCue+d,-8,8,white);
+ }
+ if(run.splits.length===4){
+  for(const [s,n] of [[RELAY.brakeCue,3],[7805,2],[7870,1]]){
+   if(car.s<s-160||car.s>s+12)continue;
+   for(const sign of [-1,1]){
+    const x=sign*15;
+    g.emissive=0;box(g,r,s,x-.25,.5,3.6,1,0,BASE);
+    g.emissive=2;box(g,r,s,x-1.4,2.8,4.4,1.1,2.7,AMBER);
+    for(let a=0;a<n;a++)stripe(s+a*2.1,x-2,x+2,AMBER);
+   }
+  }
+  if(run.runoutMiss&&car.s>RELAY.apron.at-240&&car.s<RELAY.apron.at+25){
+   const {at,half}=RELAY.apron;
+   post(at,-half,RED);post(at,half,RED);stripe(at,-half,half,RED);
+   for(const x of [-20,20])stripe(at-26,x-2,x+2,RED);
+  }
  }
  if(run.recovering&&car.s>RELAY.rejoin.at-200&&car.s<RELAY.rejoin.at+30){
   const {at:s,half}=RELAY.rejoin;

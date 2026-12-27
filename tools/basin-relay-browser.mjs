@@ -58,7 +58,9 @@ try {
       const steer=.75*wrapAngle(heading-(c.ice&&v>1?Math.atan2(c.ice.vx,c.ice.vz):now.a))+
         .25*wrapAngle(heading-(c.ice?.heading??now.a))-.1*(c.ice?.omega??0);
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
-      const target=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
+      const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
+      const braking=globalThis.relayEarly?7560:RELAY.brakeCue;
+      const target=!globalThis.relayFast&&c.s>=braking?63:raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at,value:0}))}];
     }});
@@ -77,9 +79,9 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,true,'RIGHT LINE'],['recovery',-1,false,'RECOVERY LINE']]){
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,true,'RIGHT LINE'],['recovery',-1,false,'RECOVERY LINE'],['overspeed',0,true,'LEFT LINE']]){
     const first=key==='left';
-    await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';'+
+    await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='overspeed')+';globalThis.relayEarly='+first+';'+
       (first?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
@@ -87,7 +89,7 @@ try {
     assert.equal(await page.evaluate(car+'.s'),6160);
     assert.equal(await page.evaluate(state+'.drift.handling'),'ice');
     assert.ok(await page.evaluate('!'+state+'.rc && !'+state+'.ghost'));
-    if(jet)await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
+    if(key==='right')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
     if(first){
       await wait(car+'.s>7165');
       await shot('approach');
@@ -98,7 +100,7 @@ try {
         return modes.bottom<=cue.top&&cue.bottom<=innerHeight*.87;})()`));
       await shot('split');
     }
-    if(jet){
+    if(key==='right'){
       await wait(car+'.s>7470');
       assert.match(await page.evaluate(hud+'.textContent'),/WHITE BARS MARK JET/);
       await shot('runout');
@@ -108,17 +110,31 @@ try {
       assert.match(await page.evaluate(hud+'.textContent'),/RECOVERY GATE/);
       await shot('rejoin');
     }
+    if(first){
+      await wait(car+'.s>7730');
+      await shot('brake-approach');
+      await wait(car+'.s>7870');
+      await shot('gantry');
+    }
+    if(key==='overspeed'){
+      await wait(relay+'.runoutMiss!==null');
+      assert.match(await page.evaluate(hud+'.textContent'),/ESCAPE APRON/);
+      await shot('escape-apron');
+    }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();
     rows[key]=row;
     console.log(key,JSON.stringify(row));
     assert.equal(row.line,expect);
-    assert.equal(row.title,key==='recovery'?'BASIN RELAY RECOVERED':'CLEAN BASIN RELAY');
+    assert.equal(row.title,['recovery','overspeed'].includes(key)?'BASIN RELAY RECOVERED':'CLEAN BASIN RELAY');
     assert.equal(row.walls,0);
-    assert.equal(row.misses,key==='recovery'?1:0);
-    assert.equal(row.splits.length,3);
-    assert.ok(row.distance>=7620&&row.distance<7635);
-    if(jet)assert.ok(row.jetTicks>0&&row.moves.length===1&&row.moves[0].to==='grip');
+    assert.equal(row.misses,['recovery','overspeed'].includes(key)?1:0);
+    assert.equal(row.splits.length,4);
+    assert.equal(row.runout,key==='overspeed'?'ESCAPE APRON':'SERVICE GANTRY');
+    assert.equal(row.runoutMiss,key==='overspeed'?'Too fast at gantry':null);
+    const end=key==='overspeed'?8150:7930;
+    assert.ok(row.distance>=end&&row.distance<end+15);
+    if(key==='right')assert.ok(row.jetTicks>0&&row.moves.length===1&&row.moves[0].to==='grip');
   }
   assert.equal(await page.evaluate("localStorage.getItem('polydrift.rocket-basin.best.pass')"),'7654321');
   assert.deepEqual(await page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('polydrift.rocket-basin.best.'))"),['polydrift.rocket-basin.best.pass']);
