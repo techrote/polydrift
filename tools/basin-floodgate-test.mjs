@@ -15,6 +15,13 @@ for(const [i,b] of FLOOD_BAFFLES.entries()){
  assert.equal(relayObstacleHit('floodgate',b.from-2,b.centre,b.from+2,b.centre,1)?.axis,0);
  assert.equal(relayObstacleHit('rift-tide',b.from-2,b.centre,b.from+2,b.centre,1),null);
 }
+// Both natural leads hold left until the second housing really clears.
+assert.ok(floodLead(6730,0)<-7 && floodLead(6730,1)<-7);
+assert.ok(floodLead(6810,0)<-7 && floodLead(6810,1)<0);
+assert.ok(floodLead(6990,0)<-5 && floodLead(6990,1)>5);
+assert.ok(floodLead(7365,0)<-5 && floodLead(7365,1)>5);
+assert.equal(floodLead(7500,0),0);
+assert.equal(floodLead(7500,1),0);
 function drive(variant,{from,centre}){
  const s=makeState({route:'pass'});s.route=driftCourse(s.route,'basin');s.drift=freshDrift();
  s.drift.handling=s.drift.initialHandling='grip';s.basinRelay=startBasinRelay(variant);s.lights=0;

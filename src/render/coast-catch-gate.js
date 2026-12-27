@@ -153,7 +153,7 @@ export function drawBasinRelay(g,state,car){
      [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
  };
  for(const [i,{at:s,half,lanes}] of RELAY.gates.entries()){
-  if(car.s<s-(lanes?505:250)||car.s>s+25)continue;
+  if(car.s<s-(lanes?(run.variant==='floodgate'?820:505):250)||car.s>s+25)continue;
   const done=i<run.splits.length;
   if(i===4){
    const ink=run.runoutMiss?RED:MINT;
@@ -171,11 +171,13 @@ export function drawBasinRelay(g,state,car){
    for(const [j,{lo,hi}] of lanes.entries()){
     const ink=j===0?blue:AMBER;
     post(s,lo,ink);post(s,hi,ink);stripe(s,lo,hi,ink);
-    const lead=lanes[j].lead[0][0];
+    const flood=run.variant==="floodgate";
+    const lead=flood?6740:lanes[j].lead[0][0];
     g.emissive=coach?(coach.lane===j?2:.5):2;
     for(let a=lead;a<s-8;a+=j===0?18:13){
      if(a<car.s-8||a>car.s+230)continue;
-     const x=relayLineOffset(lanes[j],a), y=relayLineOffset(lanes[j],a+7);
+     const point=s=>flood?floodLead(s,j):relayLineOffset(lanes[j],s);
+     const x=point(a), y=point(a+7);
      // Long cyan dashes trace the outside arc; paired amber chevrons mark the late cut.
      if(j===0)face(g,r,ink,[a,x-.75,.58],[a+7,y-.75,.58],[a+7,y+.75,.58],[a,x+.75,.58]);
      else for(const side of [-1,1])face(g,r,ink,

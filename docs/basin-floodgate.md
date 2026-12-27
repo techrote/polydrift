@@ -21,3 +21,9 @@ Rendered proof uses normal scripted pad input from the grid in 390×740 Chrome s
 The cyan witness passed the housing midpoints at x=-11.34 and -8.52. Amber passed at x=+11.45 and -6.14, verifying an actual change of side rather than simply a different coaching label. Main menu selection, Retry and the existing ranked record fixture were preserved. Run the rendered proof with RELAY_FLOODGATE=1 in tools/basin-tidal-browser.mjs.
 
 **Compare lines without a leaderboard.** The first clean run on each Basin Relay terrain becomes a page-session reference. Try Again keeps it, even if you change lines on the next attempt. Each clean gate briefly shows time ahead or behind. The finish compares both time and banked points against the same run. A recovery finish deliberately does not compare its apron time with the gantry. No reference is saved to a record or carried into another terrain.
+
+## Through Reversal into the Sweeper
+
+The painted lines no longer both fold back to the centre after the second housing. Stay left on the cyan arc through Reversal and into the left Sweeper gate, or take the amber cross-cut, clear the second housing on its left, then peel right before the pinch. The chevrons continue into the corresponding Sweeper gate. They are optional advice, not invisible checkpoints. The housings, Rift walls, existing current, gate widths and other variants are unchanged.
+
+DevRig, normal standing grid, scripted standard-pad input, Chrome software WebGL. Both clean runs used no jet. Cyan stayed in Ice, finished in 25.00 s, banked 3,199, and used no right-channel current. Amber switched Ice → Grip near 6816 m, used 132 current ticks, finished in 24.12 s, and banked 1,486. The overspeed amber run missed the gantry limit at 373 km/h and finished in the recovery apron in 25.07 s. All three ran without recorded contact; these are illustrative lines, not a speedup versus the previous build or a human-controller test.

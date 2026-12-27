@@ -62,7 +62,7 @@ try {
       const look=c.s+Math.max(22,v*.63); const lane=RELAY.gates[2].lanes[globalThis.relayLine];
       let bias=lane?relayLineOffset(lane,look):0;
       if(s.basinRelay.variant==='foundry'&&c.s<6810)bias=foundryLead(look,globalThis.relayLine===1?1:-1);
-      if(s.basinRelay.variant==='floodgate'&&c.s<6810)bias=floodLead(look,globalThis.relayLine);
+      if(s.basinRelay.variant==='floodgate'&&c.s<7370)bias=floodLead(look,globalThis.relayLine);
       if(globalThis.foundryContact&&!s.basinRelay.foundryContact&&c.s<6660)bias=0;
       if(c.s>=7370&&c.s<7720){
         const fade=Math.min(1,Math.max(0,(7720-c.s)/105));

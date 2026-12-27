@@ -101,8 +101,8 @@ export const FLOOD_BAFFLES=Object.freeze([
   {from:6662,to:6710,centre:6,half:4.5}
 ].map(Object.freeze));
 export const FLOOD_LINES=Object.freeze([
-  freezeLead([[6380,0],[6440,-8],[6490,-13],[6590,-13],[6625,-10],[6720,-9],[6800,0]]),
-  freezeLead([[6400,0],[6480,10],[6540,10],[6620,-9],[6718,-9],[6790,0]])
+  freezeLead([[6380,0],[6440,-8],[6490,-13],[6590,-13],[6625,-10],[6720,-9],[6860,-8],[7010,-6],[7150,-9],[7290,-14],[7365,-12],[7435,-6],[7500,0]]),
+  freezeLead([[6400,0],[6480,10],[6540,10],[6620,-9],[6718,-9],[6810,-4],[6990,8],[7140,8],[7320,11],[7365,12],[7435,6],[7500,0]])
 ]);
 export const floodLead=(s,line)=>relayLineOffset({lead:FLOOD_LINES[line]},s);
 export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
@@ -130,7 +130,7 @@ export function relayBrief(variant,coach){
   const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
-  const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':variant==='floodgate'?'Outside arc left, or cross from right to left between the floodgates. ':'';
+  const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
   if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
