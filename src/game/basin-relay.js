@@ -107,7 +107,19 @@ export function stepBasinRelay(run,tick,car,banked,wall){
 export function relayGate(run){
   return run.recovering?RELAY.rejoin:run.splits.length===4&&run.runoutMiss?RELAY.apron:RELAY.gates[Math.min(run.splits.length,RELAY.gates.length-1)];
 }
-export function relayHUD(run,distance){
+// Advisory only: the actual gate still judges the interpolated crossing.
+export function relayApproachCue(run,car){
+  const gate=RELAY.gates[4];
+  if(run.splits.length!==4||run.runoutMiss||car.s<relayBrakeAt(run)||car.s>=gate.at)return null;
+  if(!Number.isFinite(car.speed)||!Number.isFinite(car.x))return null;
+  const speed=car.speed*3.6;
+  const kph=Math.round(speed);
+  const speedLabel=kph===gate.maxKmh&&speed>gate.maxKmh?'>'+gate.maxKmh:String(kph);
+  const pace=speed>gate.maxKmh?'BRAKE':'PACE OK';
+  const alignment=car.x < -gate.half?'MOVE RIGHT':car.x>gate.half?'MOVE LEFT':'CENTERED';
+  return pace+' '+speedLabel+'/'+gate.maxKmh+' KM/H / '+alignment;
+}
+export function relayHUD(run,distance,car){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
@@ -119,7 +131,7 @@ export function relayHUD(run,distance){
     i===3&&relayUsesTide(run.variant)?'RIGHT CURRENT / CALM LEFT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
-    i===4&&distance<early?'BRAKE BOARDS AHEAD':hint;
+    i===4&&distance<early?'BRAKE BOARDS AHEAD':i===4&&car?(relayApproachCue(run,car)??hint):hint;
   return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
 }
 export function relayResult(run){

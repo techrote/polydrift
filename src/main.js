@@ -412,7 +412,8 @@ function renderDriftHUD(state) {
   const fuel=Math.round((ice?.charge??1)*100)+'%';
   const jet=ice?.boost>0?'JET FIRING '+fuel:ice?.jetSpent?'RELEASE JET · '+fuel:'JET '+fuel;
   if(state.basinRelay){
-    driftHUD.textContent=relayHUD(state.basinRelay,player(state).s)+' / '+jet;
+    const car=player(state);
+    driftHUD.textContent=relayHUD(state.basinRelay,car.s,car)+' / '+jet;
     return;
   }
   if(state.slalom){
