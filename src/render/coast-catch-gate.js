@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -140,7 +140,7 @@ export function drawBrakeBox(g,state,car){
 
 export function drawBasinRelay(g,state,car){
  const r=state.route,old=g.emissive,run=state.basinRelay;
- const blue=md(105,208,255),white=md(225,243,255);
+ const blue=md(105,208,255),white=md(225,243,255),coach=relayCoach(run);
  const post=(s,x,ink)=>{
   g.emissive=0;
   box(g,r,s,x-.8,1.6,6.4,1.9,0,BASE);
@@ -172,6 +172,7 @@ export function drawBasinRelay(g,state,car){
     const ink=j===0?blue:AMBER;
     post(s,lo,ink);post(s,hi,ink);stripe(s,lo,hi,ink);
     const lead=lanes[j].lead[0][0];
+    g.emissive=coach?(coach.lane===j?2:.5):2;
     for(let a=lead;a<s-8;a+=j===0?18:13){
      if(a<car.s-8||a>car.s+230)continue;
      const x=relayLineOffset(lanes[j],a), y=relayLineOffset(lanes[j],a+7);
@@ -228,13 +229,14 @@ export function drawBasinRelay(g,state,car){
   for(const d of [-5,0,5])stripe(RELAY.jetCue+d,-8,8,white);
  }
  if(run.splits.length===4){
-  for(const [s,n] of [[RELAY.brakeCue,3],[7805,2],[7870,1]]){
+  const brakeAt=relayBrakeAt(run), brakeInk=coach?.lane===0?blue:AMBER;
+  for(const [s,n] of [[brakeAt,3],[7805,2],[7870,1]]){
    if(car.s<s-160||car.s>s+12)continue;
    for(const sign of [-1,1]){
     const x=sign*15;
     g.emissive=0;box(g,r,s,x-.25,.5,3.6,1,0,BASE);
-    g.emissive=2;box(g,r,s,x-1.4,2.8,4.4,1.1,2.7,AMBER);
-    for(let a=0;a<n;a++)stripe(s+a*2.1,x-2,x+2,AMBER);
+    g.emissive=2;box(g,r,s,x-1.4,2.8,4.4,1.1,2.7,brakeInk);
+    for(let a=0;a<n;a++)stripe(s+a*2.1,x-2,x+2,brakeInk);
    }
   }
   if(run.runoutMiss&&car.s>RELAY.apron.at-240&&car.s<RELAY.apron.at+25){

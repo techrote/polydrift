@@ -20,6 +20,7 @@ const server = http.createServer(async (req, res) => {
     res.end(await fs.readFile(file));
   } catch { res.writeHead(404).end(); }
 });
+const coaching=process.env.RELAY_COACH==='1';
 const course=process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
@@ -87,13 +88,25 @@ try {
   const rows={};
   for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']]){
     const first=key==='left';
+    if(coaching){
+      if(key==='right')await page.evaluate("document.querySelector('#overBack').click()");
+      await page.evaluate(`document.querySelector('[data-menu-page=challenges]').click();
+        document.querySelector('#basinRelayCoach').value='${key==='right'?'amber':'cyan'}';
+        document.querySelector('#basinRelayCoach').dispatchEvent(new Event('change'));`);
+      if(first){
+        assert.match(await page.evaluate("document.querySelector('#basinRelayBrief').textContent"),/early cyan boards/);
+        await page.evaluate("document.getElementById('basinRelayBrief').scrollIntoView({block:'center'})");
+        await shot('cyan-brief');
+      }
+    }
     await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch=false;'+
-      (first?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
+      (first||(coaching&&key==='right')?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
     assert.equal(await page.evaluate(relay+'.variant'),course==='rift-tide'?'rift-tide':'tidal-reach');
     if(course==='rift-tide')assert.equal(await page.evaluate(state+".route.basinVariant"),'rift-cut');
     assert.equal(await page.evaluate(car+'.s'),6160);
+    assert.equal(await page.evaluate(relay+'.coach'),coaching?(first?'cyan':'amber'):'off');
     if(key!=='left')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
     if(course==='rift-tide'&&key==='left'){
       await wait(car+'.s>7280');

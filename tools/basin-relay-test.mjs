@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,startBasinRelay,stepBasinRelay,relayLineOffset,relayHUD,relayResult} from '../src/game/basin-relay.js';
+import {RELAY,startBasinRelay,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
  const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0,charge:.75}};
  let tick=12;
@@ -63,4 +63,14 @@ for (const [speed,x,reason] of [[80,0,'Too fast at gantry'],[55,12,'Missed gantr
 }
 const interpolated={...startBasinRelay(),splits:[10,20,30,40],previous:7929,previousX:10,previousSpeed:71};
 assert.equal(stepBasinRelay(interpolated,50,{s:7931,x:12,speed:67},0,false).runout,'SERVICE GANTRY');
+const cyan=startBasinRelay('rift-tide','cyan'),amber=startBasinRelay('rift-tide','amber');
+assert.match(relayBrief('rift-tide','cyan'),/keep left of the current/);
+assert.match(relayBrief('rift-cut','amber'),/Grip after the reversal/);
+assert.doesNotMatch(relayBrief('rift-cut','amber'),/current/);
+assert.equal(relayBrakeAt(cyan),7650);
+assert.equal(relayBrakeAt(amber),RELAY.brakeCue);
+assert.equal(startBasinRelay('open','constructor').coach,'off');
+cyan.splits=[1,2]; assert.match(relayHUD(cyan,7100),/CYAN ARC.*NARROW RIFT/);
+cyan.recovering=true;assert.match(relayHUD(cyan,7390),/RECOVERY GATE/);
+amber.splits=[1,2,3];assert.match(relayHUD(amber,7505),/RIGHT CURRENT/);
 console.log('Basin Relay: both sweeper lines, missed-gate recovery, split and jet checks passed.');

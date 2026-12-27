@@ -42,8 +42,22 @@ export const relayVariantTitle = variant => ({
   'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE'
 })[variant] ?? 'BASIN RELAY';
 
-export function startBasinRelay(variant='open'){
-  return {variant,previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
+const coaches=Object.freeze({
+  cyan:Object.freeze({lane:0,brakeAt:7650,title:'CYAN ARC'}),
+  amber:Object.freeze({lane:1,brakeAt:RELAY.brakeCue,title:'AMBER CUT'})
+});
+export const relayCoach=run=>Object.hasOwn(coaches,run.coach)?coaches[run.coach]:null;
+export const relayBrakeAt=run=>relayCoach(run)?.brakeAt??RELAY.brakeCue;
+export function relayBrief(variant,coach){
+  const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
+  const current=relayUsesTide(variant);
+  if(coach==='cyan')return narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.';
+  if(coach==='amber')return narrow+'Switch to Grip after the reversal and take the amber cut. '+
+    (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.');
+  return narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.';
+}
+export function startBasinRelay(variant='open',coach='off'){
+  return {variant,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
 export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.result||!Number.isFinite(car.s)||!Number.isFinite(car.x))return run.result;
@@ -95,13 +109,17 @@ export function relayGate(run){
 }
 export function relayHUD(run,distance){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
+  const coach=relayCoach(run);
+  const early=relayBrakeAt(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
+    i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
+    i===3&&coach?(coach.lane===0?'COAST LEFT / CYAN BRAKE BOARDS AHEAD':relayUsesTide(run.variant)?'RIGHT CURRENT / THEN STRAIGHTEN':'STRAIGHTEN / JET OPTIONAL'):
     i===3&&relayUsesTide(run.variant)?'RIGHT CURRENT / CALM LEFT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
-    i===4&&distance<RELAY.brakeCue?'BRAKE BOARDS AHEAD':hint;
+    i===4&&distance<early?'BRAKE BOARDS AHEAD':hint;
   return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
 }
 export function relayResult(run){
