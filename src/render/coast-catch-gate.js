@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -209,7 +209,7 @@ export function drawBasinRelay(g,state,car){
    if(at>=car.s-9&&at<=car.s+180)stripe(at,-5,5,white);
   }
  }
- if(run.variant==='tidal-reach'&&car.s>TIDAL_REACH.from-230&&car.s<TIDAL_REACH.to+18){
+ if(relayUsesTide(run.variant)&&car.s>TIDAL_REACH.from-230&&car.s<TIDAL_REACH.to+18){
   const mint=md(99,253,218);
   g.emissive=1.35;
   for(let s=TIDAL_REACH.from+14;s<TIDAL_REACH.to-13;s+=14){

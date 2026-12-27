@@ -1,3 +1,4 @@
+import {relayUsesTide} from './basin-relay.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -79,7 +80,7 @@ export function iceStep(state,car,mask,dt){
     k.vx+=Math.cos(road.a)*current;
     k.vz-=Math.sin(road.a)*current;
   }
-  if(basin&&state.basinRelay?.variant==='tidal-reach'){
+  if(basin&&relayUsesTide(state.basinRelay?.variant)){
     const thrust=tidalAt(car.s,car.x)*dt;
     k.vx+=(Math.sin(road.a)*24+Math.cos(road.a)*2.8)*thrust;
     k.vz+=(Math.cos(road.a)*24-Math.sin(road.a)*2.8)*thrust;

@@ -36,6 +36,12 @@ export function riftCutCourse(route){
     return {...node,basinRift:{half,tight}};
   })};
 }
+export const relayUsesTide = variant => variant==='tidal-reach'||variant==='rift-tide';
+export const relayUsesRift = variant => variant==='rift-cut'||variant==='rift-tide';
+export const relayVariantTitle = variant => ({
+  'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE'
+})[variant] ?? 'BASIN RELAY';
+
 export function startBasinRelay(variant='open'){
   return {variant,previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
@@ -49,7 +55,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   const gate=relayGate(run);
   const advance=s>before&&s-before<25;
   if(cursor===3&&advance&&car.ice?.boost>0)run.jetTicks++;
-  if(run.variant==='tidal-reach'&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
+  if(relayUsesTide(run.variant)&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
   if(!advance||before>=gate.at||s<gate.at)return null;
   const ratio=(gate.at-before)/(s-before),x=oldX+(car.x-oldX)*ratio;
   if(gate.lanes){
@@ -90,23 +96,24 @@ export function relayGate(run){
 export function relayHUD(run,distance){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
-    i===2&&!run.recovering&&run.variant==='rift-cut'?'NARROW RIFT / SET YOUR LINE EARLY':
+    i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
-    i===3&&run.variant==='tidal-reach'?'RIGHT CURRENT / CALM LEFT':
+    i===3&&relayUsesTide(run.variant)?'RIGHT CURRENT / CALM LEFT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
     i===4&&distance<RELAY.brakeCue?'BRAKE BOARDS AHEAD':hint;
-  return (run.variant==='rift-cut'?'RIFT CUT ':run.variant==='tidal-reach'?'TIDAL REACH ':'BASIN RELAY ')+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
+  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
 }
 export function relayResult(run){
   const r=run.result;
-  if(!r)return {title:'BASIN RELAY INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
-  return {title:r.misses?'BASIN RELAY RECOVERED':r.walls?'BASIN RELAY FINISHED':'CLEAN BASIN RELAY',
+  const label=run.variant==='rift-tide'?'RIFT TO TIDE':'BASIN RELAY';
+  if(!r)return {title:label+' INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
+  return {title:r.misses?label+' RECOVERED':r.walls?label+' FINISHED':'CLEAN '+label,
     text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
     (r.launch?.ticks==null?'':'\nLaunch '+(r.launch.ticks/60).toFixed(2)+' s / '+Math.round(r.launch.kmh)+' km/h / '+Math.round(r.launch.charge*100)+'% jet left')+
     '\n'+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
-    (run.variant==='tidal-reach'?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
+    (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
     (r.runoutMiss?' / '+r.runoutMiss:'')+' / unranked.'};
 }

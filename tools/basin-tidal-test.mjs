@@ -22,4 +22,6 @@ const open=coast('open',13),right=coast('tidal-reach',13),left=coast('tidal-reac
 assert.deepEqual(left,control);
 assert.ok(right.speed>open.speed+13&&right.distance>open.distance+5,JSON.stringify({right,open}));
 assert.equal(right.charge,open.charge);
+assert.deepEqual(coast('rift-tide',13),right);
+assert.deepEqual(coast('rift-tide',-13),left);
 console.log(JSON.stringify({open,right,left}));

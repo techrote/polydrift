@@ -20,6 +20,7 @@ const server = http.createServer(async (req, res) => {
     res.end(await fs.readFile(file));
   } catch { res.writeHead(404).end(); }
 });
+const course=process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
   const port = await listen(server);
@@ -71,7 +72,7 @@ try {
     document.querySelector('[data-route=monza]').click();
     document.querySelector('[data-mode=gp]').click();
     document.querySelector('#roadModeStart').value='grip';
-    document.querySelector('#basinRelayTerrain').value='tide';
+    document.querySelector('#basinRelayTerrain').value='${course}';
     localStorage.setItem('polydrift.rocket-basin.best.pass','7654321');
   })()`);
 
@@ -90,11 +91,17 @@ try {
       (first?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
-    assert.equal(await page.evaluate(relay+'.variant'),'tidal-reach');
+    assert.equal(await page.evaluate(relay+'.variant'),course==='rift-tide'?'rift-tide':'tidal-reach');
+    if(course==='rift-tide')assert.equal(await page.evaluate(state+".route.basinVariant"),'rift-cut');
     assert.equal(await page.evaluate(car+'.s'),6160);
     if(key!=='left')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
+    if(course==='rift-tide'&&key==='left'){
+      await wait(car+'.s>7280');
+      assert.match(await page.evaluate(hud+'.textContent'),/NARROW RIFT/);
+      await shot('rift-neck');
+    }
     if(key==='right'){
-      await wait(car+'.s>7490');
+      await wait(car+'.s>7520');
       assert.match(await page.evaluate(hud+'.textContent'),/RIGHT CURRENT/);
       await shot('tidal-runout');
     }
