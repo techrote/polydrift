@@ -175,7 +175,7 @@ export class DriftGPU {
   constructor(canvas){
     this.canvas=canvas;this.cam={};this.camera={orbit:22};this.uniforms=new Float32Array(176);
     this.solid=sink();this.clear=sink(4096);this.focal=350;this.w=1;this.h=1;
-    this.visual=GRAPHICS_PRESETS.Charged;this.worldSky=true;this.waves=true;this.atmosphereEnabled=true;this.sampleCount=1;this.backdrop="plasma";
+    this.visual=GRAPHICS_PRESETS.Charged;this.worldSky=true;this.basinFloorWaves=true;this.waves=true;this.atmosphereEnabled=true;this.sampleCount=1;this.backdrop="plasma";
     this.warnings=new Set();this.owned=new Map();this.pending=new Set();this.frames=0;
     this.frameJitter=[0,0];this.presentGroups=new WeakMap();
   }

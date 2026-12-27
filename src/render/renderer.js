@@ -359,7 +359,10 @@ export class Renderer {
     const a = state.alpha || 0;
     const on=a/TICK_RATE;
     const p=worldOf(state.route,car.s+(car.along??car.speed)*on,car.x+car.vx*on);
-    if(state.drift&&state.route.basinScale)p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
+    // Only the WebGPU floor vertices carry the travelling geometry. The
+    // WebGL fallback draws a flat floor; sampling a trough here buries tires.
+    if(state.drift&&state.route.basinScale&&this.rt.basinFloorWaves)
+      p.y+=ocean(p.x,p.z,(state.tick+a)/TICK_RATE).y;
     return p;
   }
 
@@ -1854,7 +1857,9 @@ export class Renderer {
       const pose=route.basinScale?null:carTerrainPose(route,
         car.s+(car.along??car.speed)*delta,car.x+car.vx*delta,car.yaw,
         bodyScale,shell,at,car.roll||0,pitch);
-      const bodyCar=pose?{...car,roll:pose.roll,icePitch:0}:car;
+      const flatBasin=state.drift&&route.basinScale&&!rt.basinFloorWaves;
+      const bodyCar=pose?{...car,roll:pose.roll,icePitch:0}:flatBasin
+        ? {...car,roll:(car.roll||0)-(car.ice?.waveRoll??0),icePitch:0}:car;
       const height=pose?.y??at.y,tilt=pose?.pitch??pitch;
       if (!rt.shadow) drawShadow(rt, at.x, height, at.z, yaw, 1.15*bodyScale, 2.5*bodyScale, tint, tilt);
       drawRacer(rt, bodyCar, at.x, height, at.z, yaw, tint, this.lightAt, tilt, bodyScale, shell);
