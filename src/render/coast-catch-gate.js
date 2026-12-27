@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -208,6 +208,28 @@ export function drawBasinRelay(g,state,car){
   for(const d of [38,72,112,157,207]){
    const at=RELAY.spawn+d;
    if(at>=car.s-9&&at<=car.s+180)stripe(at,-5,5,white);
+  }
+ }
+ if(run.variant==='rift-tide'&&car.s>RELAY_ISLAND.from-245&&car.s<RELAY_ISLAND.to+22){
+  const {from,to,half,centre}=RELAY_ISLAND;
+  const metal=md(58,73,89),rust=md(137,92,57);
+  const pier=(s,x,...rest)=>box(g,r,s,x+centre,...rest);
+  g.emissive=0;
+  // A low continuous concrete crown with taller pump piers, all inside
+  // the shared collision footprint. Marker paint sits on the wall, not the driving lane.
+  for(let s=from;s<to;s+=12){
+   const d=Math.min(12,to-s),a=s+d/2;
+   pier(a,-half,2*half,1.25,d,0,BASE);
+   pier(a,-half+.22,2*half-.44,1.65,d,1.25,metal);
+  }
+  for(const s of [from+2,from+43,from+86,to-2]){
+   pier(s,-half,half*2,5.4,4,1.4,metal);
+   pier(s,-half+.55,half*2-1.10,6.4,3.5,5.4,BASE);
+   pier(s,-half+.35,half*2-.7,4.5,4.1,3.9,rust);
+   g.emissive=2;
+   pier(s,-half,.45,5,4.2,4.56,blue);
+   pier(s,half-.45,.45,5,4.2,4.56,AMBER);
+   g.emissive=0;
   }
  }
  if(relayUsesTide(run.variant)&&car.s>TIDAL_REACH.from-230&&car.s<TIDAL_REACH.to+18){

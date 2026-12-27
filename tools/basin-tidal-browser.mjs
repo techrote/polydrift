@@ -22,6 +22,7 @@ const server = http.createServer(async (req, res) => {
 });
 const coaching=process.env.RELAY_COACH==='1';
 const brakeProof=process.env.RELAY_BRAKE_PROOF==='1';
+const islandProof=process.env.RELAY_ISLAND_PROOF;
 const course=process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
@@ -87,8 +88,8 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>!brakeProof||id==='right')){
-    const first=brakeProof||key==='left';
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>(!brakeProof||id==='right')&&(!islandProof||id!=='recovery')&&(islandProof!=='right'||id==='right'))){
+    const first=brakeProof||islandProof==='right'||key==='left';
     if(coaching){
       if(key==='right')await page.evaluate("document.querySelector('#overBack').click()");
       await page.evaluate(`document.querySelector('[data-menu-page=challenges]').click();
@@ -118,6 +119,10 @@ try {
       await wait(car+'.s>7520');
       assert.match(await page.evaluate(hud+'.textContent'),/RIGHT CURRENT/);
       await shot('tidal-runout');
+    }
+    if(islandProof&&key==='left'){
+      await wait(car+'.s>7468');
+      await shot('spillway-left');
     }
     if(brakeProof){
       await wait(car+'.s>7745 && '+car+'.s<7900');

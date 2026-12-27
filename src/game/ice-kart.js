@@ -1,4 +1,4 @@
-import {relayUsesTide} from './basin-relay.js';
+import {relayUsesTide,relayIslandHit} from './basin-relay.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -128,8 +128,22 @@ export function iceStep(state,car,mask,dt){
   const along=k.vx*Math.sin(road.a)+k.vz*Math.cos(road.a);
   const across=k.vx*Math.cos(road.a)-k.vz*Math.sin(road.a);
   const metric=clamp(1-(road.curve/(state.route.seg??SEG))*car.x,.47,1.65);
+  const oldS=car.s, oldX=car.x;
   car.s+=along*dt/metric;
   car.x+=across*dt;
+  const block=basin&&state.basinRelay?.variant==='rift-tide'&&relayIslandHit(oldS,oldX,car.s,car.x,halfWidth);
+  if(block){
+    car.s=block.s;
+    car.x=block.x;
+    const nx=(block.axis===0?Math.sin(road.a):Math.cos(road.a))*block.side;
+    const nz=(block.axis===0?Math.cos(road.a):-Math.sin(road.a))*block.side;
+    const impact=-(k.vx*nx+k.vz*nz);
+    if(impact>0){
+      k.vx=(k.vx+nx*impact*1.26)*.81;
+      k.vz=(k.vz+nz*impact*1.26)*.81;
+      if(impact>1.4){state.events.push({t:'wall',mine:true});state.shake=Math.min(.8,impact*.055);}
+    }
+  }
   const next=worldOf(state.route,car.s,car.x);
   const {i}=nodeAt(state.route,car.s);
   const end=state.route.nodes[(i+1)%state.route.nodes.length];

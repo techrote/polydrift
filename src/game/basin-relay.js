@@ -42,6 +42,22 @@ export const relayVariantTitle = variant => ({
   'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE'
 })[variant] ?? 'BASIN RELAY';
 
+// A collision-bearing spillway island. Shared dimensions keep the two lanes
+// and the physical obstruction in agreement; only the unranked combined run uses it.
+export const RELAY_ISLAND=Object.freeze({from:7528,to:7658,centre:4.5,half:2.3});
+export function relayIslandHit(s0,x0,s1,x1,margin){
+  const {from,to,centre,half}=RELAY_ISLAND;
+  const limits=[[s0,s1-s0,from-margin,to+margin,0],[x0,x1-x0,centre-half-margin,centre+half+margin,1]];
+  let enter=0,exit=1,axis=null,side=0;
+  for(const [p,d,lo,hi,i] of limits){
+    if(Math.abs(d)<1e-10){if(p<=lo||p>=hi)return null;continue;}
+    const a=(lo-p)/d,b=(hi-p)/d,start=Math.min(a,b),end=Math.max(a,b);
+    if(start>=enter){enter=start;axis=i;side=d>0?-1:1;}
+    exit=Math.min(exit,end);
+    if(enter>=exit)return null;
+  }
+  return axis===null?null:{s:s0+(s1-s0)*enter+(axis===0?side*.025:0),x:x0+(x1-x0)*enter+(axis===1?side*.025:0),axis,side};
+}
 const coaches=Object.freeze({
   cyan:Object.freeze({lane:0,brakeAt:7650,title:'CYAN ARC'}),
   amber:Object.freeze({lane:1,brakeAt:RELAY.brakeCue,title:'AMBER CUT'})
@@ -51,10 +67,11 @@ export const relayBrakeAt=run=>relayCoach(run)?.brakeAt??RELAY.brakeCue;
 export function relayBrief(variant,coach){
   const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
-  if(coach==='cyan')return narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.';
+  const island=variant==='rift-tide'?' Pass the spillway island on your chosen side.':'';
+  if(coach==='cyan')return narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
   if(coach==='amber')return narrow+'Switch to Grip after the reversal and take the amber cut. '+
-    (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.');
-  return narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.';
+    (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
+  return narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island;
 }
 export function startBasinRelay(variant='open',coach='off'){
   return {variant,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
