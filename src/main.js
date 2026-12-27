@@ -451,7 +451,7 @@ function renderDriftHUD(state) {
 const freeBasinRoute=document.getElementById("freeBasinRoute");
 const basinRelayTerrain=document.getElementById("basinRelayTerrain");
 const basinRelayCoach=document.getElementById("basinRelayCoach");
-const relayTerrain={open:'open',rift:'rift-cut',tide:'tidal-reach','rift-tide':'rift-tide',foundry:'foundry'};
+const relayTerrain={open:'open',rift:'rift-cut',tide:'tidal-reach','rift-tide':'rift-tide',foundry:'foundry',floodgate:'floodgate'};
 function updateRelayBrief(){
   document.getElementById('basinRelayBrief').textContent=relayBrief(relayTerrain[basinRelayTerrain.value],basinRelayCoach.value);
 }
@@ -465,7 +465,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
   const freeBasin=drill==='free-basin';
   const slalom=drill==='offset-slalom'||drill==='mirror-slalom'||drill==='crosscurrent-slalom';
-  const relayVariant=({ 'basin-relay':'open','basin-rift':'rift-cut','basin-tide':'tidal-reach','basin-rift-tide':'rift-tide','basin-foundry':'foundry' })[drill];
+  const relayVariant=({ 'basin-relay':'open','basin-rift':'rift-cut','basin-tide':'tidal-reach','basin-rift-tide':'rift-tide','basin-foundry':'foundry','basin-floodgate':'floodgate' })[drill];
   const relay=!!relayVariant;
   const rift=relayUsesRift(relayVariant);
   const trial=relay||sweeper||reversal||jetExit||coastCatch||brakeBox||slalom;
@@ -676,7 +676,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.basinRelay?(({'rift-cut':'basin-rift','tidal-reach':'basin-tide','rift-tide':'basin-rift-tide',foundry:'basin-foundry'})[game.state.basinRelay.variant]??'basin-relay'):game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.crosscurrent?'crosscurrent-slalom':game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.basinRelay?(({'rift-cut':'basin-rift','tidal-reach':'basin-tide','rift-tide':'basin-rift-tide',foundry:'basin-foundry',floodgate:'basin-floodgate'})[game.state.basinRelay.variant]??'basin-relay'):game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.crosscurrent?'crosscurrent-slalom':game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
     game.state.freeBasin?game.state.drift.handling:null,game.state.basinRelay?.coach);
   return true;
@@ -720,7 +720,7 @@ document.getElementById('brakeBox').addEventListener('click',()=>startRun(docume
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
 document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));
 document.getElementById('basinRelay').addEventListener('click',()=>startRun(
-  ({rift:'basin-rift',tide:'basin-tide','rift-tide':'basin-rift-tide',foundry:'basin-foundry'})[basinRelayTerrain.value]??'basin-relay',null,null,undefined,null,basinRelayCoach.value));
+  ({rift:'basin-rift',tide:'basin-tide','rift-tide':'basin-rift-tide',foundry:'basin-foundry',floodgate:'basin-floodgate'})[basinRelayTerrain.value]??'basin-relay',null,null,undefined,null,basinRelayCoach.value));
 document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));
 document.getElementById('reversalLab').addEventListener('click',()=>{
   reversalReference=null;

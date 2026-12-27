@@ -36,10 +36,10 @@ export function riftCutCourse(route){
     return {...node,basinRift:{half,tight}};
   })};
 }
-export const relayUsesTide = variant => variant==='tidal-reach'||variant==='rift-tide'||variant==='foundry';
-export const relayUsesRift = variant => variant==='rift-cut'||variant==='rift-tide'||variant==='foundry';
+export const relayUsesTide = variant => variant==='tidal-reach'||variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
+export const relayUsesRift = variant => variant==='rift-cut'||variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
 export const relayVariantTitle = variant => ({
-  'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE','foundry':'FOUNDRY CIRCUIT'
+  'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE','foundry':'FOUNDRY CIRCUIT','floodgate':'FLOODGATE WORKS'
 })[variant] ?? 'BASIN RELAY';
 
 // A collision-bearing spillway island. Shared dimensions keep the two lanes
@@ -94,11 +94,29 @@ export function foundryBedHit(s0,x0,s1,x1,margin){
   return {s:s0+ds*enter+ns*.025,x:x0+dx*enter+nx*.025,ns,nx,
     axis:Math.abs(ns)>Math.abs(nx)?0:1,side:Math.sign(Math.abs(ns)>Math.abs(nx)?ns:nx),foundry:true};
 }
-export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry';
+// Free-flowing spaces between two actual gate housings, not hidden checkpoints.
+// A wide outer arc avoids the first drum; the inner cut changes sides before the second.
+export const FLOOD_BAFFLES=Object.freeze([
+  {from:6525,to:6559,centre:-3,half:3.5},
+  {from:6662,to:6710,centre:6,half:4.5}
+].map(Object.freeze));
+export const FLOOD_LINES=Object.freeze([
+  freezeLead([[6380,0],[6440,-8],[6490,-13],[6590,-13],[6625,-10],[6720,-9],[6800,0]]),
+  freezeLead([[6400,0],[6480,10],[6540,10],[6620,-9],[6718,-9],[6790,0]])
+]);
+export const floodLead=(s,line)=>relayLineOffset({lead:FLOOD_LINES[line]},s);
+export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
 export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
   if(variant==='foundry'){
     const hit=foundryBedHit(s0,x0,s1,x1,margin);
     if(hit)return hit;
+  }
+  if(variant==='floodgate'){
+    for(const baffle of FLOOD_BAFFLES){
+      if(Math.max(s0,s1)<baffle.from-margin||Math.min(s0,s1)>baffle.to+margin)continue;
+      const hit=relayIslandHit(s0,x0,s1,x1,margin,baffle);
+      if(hit)return hit;
+    }
   }
   return relayHasSpillway(variant)?relayIslandHit(s0,x0,s1,x1,margin):null;
 }
@@ -112,7 +130,7 @@ export function relayBrief(variant,coach){
   const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
-  const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':'';
+  const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':variant==='floodgate'?'Outside arc left, or cross from right to left between the floodgates. ':'';
   if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
   if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
@@ -192,6 +210,7 @@ export function relayHUD(run,distance,car){
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
+    i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN':
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
       (run.foundryContact&&!run.foundrySide?'CASTING BED HIT / STEER CLEAR ALONG THE LIT EDGE':'FOUNDRY SPLIT / GO AROUND THE CASTING BED'):
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
@@ -206,7 +225,7 @@ export function relayHUD(run,distance,car){
 }
 export function relayResult(run){
   const r=run.result;
-  const label=run.variant==='rift-tide'||run.variant==='foundry'?relayVariantTitle(run.variant):'BASIN RELAY';
+  const label=run.variant==='rift-tide'||run.variant==='foundry'||run.variant==='floodgate'?relayVariantTitle(run.variant):'BASIN RELAY';
   if(!r)return {title:label+' INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
   return {title:r.misses?label+' RECOVERED':r.walls?label+' FINISHED':'CLEAN '+label,
     text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
