@@ -211,14 +211,22 @@ export function drawBasinRelay(g,state,car){
   }
  }
  if(run.variant==='foundry'&&car.s>FOUNDRY_BED.from-245&&car.s<FOUNDRY_BED.to+30){
-  const {from,to,centre,half}=FOUNDRY_BED, casting=md(53,49,55), iron=md(104,83,66), fire=md(255,121,53);
+  const {from,shoulder,to,centre,half}=FOUNDRY_BED, casting=md(53,49,55), iron=md(104,83,66), fire=md(255,121,53);
   g.emissive=0;
-  for(let s=from;s<to;s+=10){
+  for(const side of [-1,1]){
+   const edge=centre+side*half, ink=side<0?blue:AMBER;
+   face(g,r,BASE,[from,centre,0],[shoulder,edge,0],[shoulder,edge,1.6],[from,centre,1.6]);
+   g.emissive=1.6;
+   face(g,r,ink,[from,centre,.89],[shoulder,edge,.89],[shoulder,edge,1.13],[from,centre,1.13]);
+   g.emissive=0;
+  }
+  face(g,r,casting,[from,centre,1.6],[shoulder,centre+half,1.6],[shoulder,centre-half,1.6],[from,centre,1.6]);
+  for(let s=shoulder;s<to;s+=10){
    const d=Math.min(10,to-s), a=s+d/2;
    box(g,r,a,centre-half,2*half,1.6,d,0,BASE);
    box(g,r,a,centre-half+.45,2*half-.90,2,d,1.6,casting);
   }
-  for(const [i,s] of [from+3,from+29,from+58,from+87,to-3].entries()){
+  for(const [i,s] of [shoulder+3,from+29,from+58,from+87,to-3].entries()){
    box(g,r,s,centre-half+.5,2*half-1,8,5,1.7,iron);
    box(g,r,s,centre-2.8,5.6,i===2?14:10,4,7.5,casting);
    g.emissive=2;

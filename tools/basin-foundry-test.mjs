@@ -6,7 +6,10 @@ import {FOUNDRY_BED, relayObstacleHit, foundryLead,startBasinRelay,stepBasinRela
 const {from,to,centre,half}=FOUNDRY_BED;
 assert.equal(relayObstacleHit('foundry',from-2,-10,to+4,-10,1),null);
 assert.equal(relayObstacleHit('foundry',from-2,12,to+4,12,1),null);
-assert.equal(relayObstacleHit('foundry',from-2,0,from+2,0,1)?.axis,0);
+const nose=relayObstacleHit('foundry',from-3,0,from+10,0,1);
+assert.ok(nose?.ns<0&&nose?.nx<0,'left slope deflects left');
+const right=relayObstacleHit('foundry',from-3,4,from+10,4,1);
+assert.ok(right?.ns<0&&right?.nx>0,'right slope deflects right');
 assert.equal(relayObstacleHit('rift-tide',from-2,0,from+2,0,1),null);
 assert.equal(relayObstacleHit('foundry',from+50,13,from+50,6,1)?.axis,1);
 assert.ok(foundryLead(from,-1)<centre-half-2&&foundryLead(from,1)>centre+half+2);
@@ -28,5 +31,5 @@ function contact(variant){
  return {walls,s:c.s};
 }
 const old=contact('rift-tide'),foundry=contact('foundry');
-assert.ok(old.walls===0&&old.s>from+2&&foundry.walls>0&&foundry.s<from,{old,foundry});
+assert.ok(old.walls===0&&old.s>from+2&&foundry.walls>0&&foundry.s<from+15,{old,foundry});
 console.log(JSON.stringify({old,foundry}));

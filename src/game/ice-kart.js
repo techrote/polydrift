@@ -135,13 +135,17 @@ export function iceStep(state,car,mask,dt){
   if(block){
     car.s=block.s;
     car.x=block.x;
-    const nx=(block.axis===0?Math.sin(road.a):Math.cos(road.a))*block.side;
-    const nz=(block.axis===0?Math.cos(road.a):-Math.sin(road.a))*block.side;
+    const ns=block.ns??(block.axis===0?block.side:0), lateralNormal=block.nx??(block.axis===1?block.side:0);
+    const nx=ns*Math.sin(road.a)+lateralNormal*Math.cos(road.a);
+    const nz=ns*Math.cos(road.a)-lateralNormal*Math.sin(road.a);
     const impact=-(k.vx*nx+k.vz*nz);
     if(impact>0){
       k.vx=(k.vx+nx*impact*1.26)*.81;
       k.vz=(k.vz+nz*impact*1.26)*.81;
-      if(impact>1.4){state.events.push({t:'wall',mine:true});state.shake=Math.min(.8,impact*.055);}
+      if(impact>1.4){
+        if(block.foundry)state.basinRelay.foundryContact=true;
+        state.events.push({t:'wall',mine:true});state.shake=Math.min(.8,impact*.055);
+      }
     }
   }
   const next=worldOf(state.route,car.s,car.x);

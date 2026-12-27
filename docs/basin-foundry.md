@@ -19,3 +19,8 @@ The 390×740 scripted browser runs use the standard pad and normal mode selectio
 | Cyan, Ice | 23.62 s | 3,521 | Service gantry, clean |
 | Amber, switch Ice → Grip | 23.23 s | 2,043 | Service gantry, clean |
 | Amber, late/no gantry brake | 24.17 s | 2,066 | Escape apron, Too fast at gantry |
+## Recovering a casting-bed strike
+
+The lit wedge now has the same angled collision faces as its visible nose. A glancing strike sheds speed and deflects the car toward the side it actually hit, instead of bouncing straight back from a flat face. Steer clear along that lit edge; switching to Grip at a manageable pace can help regain the line. You still lose speed and the result still reports the contact. No extra checkpoint, traction boost or automatic steering is added.
+
+A 390x740 Chrome software-WebGL run used standard pad input from the grid, deliberately aimed at the wedge at roughly 34 m/s, then switched to Grip using the normal controls. The on-hit HUD appeared; it passed the left side, all five gates and the service gantry in 27.35 s with 724 banked points and two wall contacts. No pose changes, reset or forced finish. An earlier uncontrolled fast strike was not recovered by the scripted driver; this is a demonstrated recovery, not a guarantee for every approach. Reproduce with RELAY_FOUNDRY=1 and RELAY_FOUNDRY_CONTACT=1 in tools/basin-tidal-browser.mjs.

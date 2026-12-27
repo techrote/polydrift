@@ -24,6 +24,7 @@ const coaching=process.env.RELAY_COACH==='1';
 const brakeProof=process.env.RELAY_BRAKE_PROOF==='1';
 const islandProof=process.env.RELAY_ISLAND_PROOF;
 const foundry=process.env.RELAY_FOUNDRY==='1';
+const foundryContact=foundry&&process.env.RELAY_FOUNDRY_CONTACT==='1';
 const course=foundry?'foundry':process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
@@ -38,7 +39,8 @@ try {
       if (await page.evaluate(expr)) return;
       await sleep(50);
     }
-    throw new Error(expr + ' unavailable ' + JSON.stringify(page.logs.slice(-8)));
+    const where=await page.evaluate("(()=>{const s=__polydrift.game.state,c=__polydrift.player(s);return {s:c.s,x:c.x,speed:c.speed,heading:c.ice?.heading,relay:s.basinRelay}})()").catch(()=>null);
+    throw new Error(expr + ' unavailable ' + JSON.stringify({where,logs:page.logs.slice(-8)}));
   };
   const url='http://127.0.0.1:'+port+'/?gpu=off&drift-test=1';
   await page.send('Page.navigate', {url});
@@ -59,6 +61,7 @@ try {
       const look=c.s+Math.max(22,v*.63); const lane=RELAY.gates[2].lanes[globalThis.relayLine];
       let bias=lane?relayLineOffset(lane,look):0;
       if(s.basinRelay.variant==='foundry'&&c.s<6810)bias=foundryLead(look,globalThis.relayLine===1?1:-1);
+      if(globalThis.foundryContact&&!s.basinRelay.foundryContact&&c.s<6660)bias=0;
       if(c.s>=7370&&c.s<7720){
         const fade=Math.min(1,Math.max(0,(7720-c.s)/105));
         bias=(globalThis.relayLine===1?13:-5)*fade;
@@ -70,7 +73,7 @@ try {
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
       const braking=globalThis.relayEarly?7650:RELAY.brakeCue;
-      const target=!globalThis.relayFast&&c.s>=braking?60:s.basinRelay.variant==='foundry'&&c.s>=6450&&c.s<6720?Math.min(raw,79):raw;
+      const target=globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:s.basinRelay.variant==='foundry'&&c.s>=6450&&c.s<6720?Math.min(raw,79):raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
@@ -90,7 +93,7 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>(!brakeProof||id==='right')&&(!islandProof||id!=='recovery')&&(islandProof!=='right'||id==='right'))){
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>(!foundryContact||id==='left')&&(!brakeProof||id==='right')&&(!islandProof||id!=='recovery')&&(islandProof!=='right'||id==='right'))){
     const first=brakeProof||islandProof==='right'||key==='left';
     if(coaching){
       if(key==='right')await page.evaluate("document.querySelector('#overBack').click()");
@@ -103,7 +106,7 @@ try {
         await shot('cyan-brief');
       }
     }
-    await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch=false;'+
+    await page.evaluate('globalThis.foundryContact='+foundryContact+';globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch=false;'+
       (first||(coaching&&key==='right')?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
@@ -116,6 +119,12 @@ try {
       await wait(car+'.s>6470 && '+car+'.s<6535');
       assert.match(await page.evaluate(hud+'.textContent'),/FOUNDRY SPLIT/);
       await shot('foundry-approach-'+key);
+    }
+    if(foundryContact){
+      await wait(relay+'.foundryContact===true');
+      assert.match(await page.evaluate(hud+'.textContent'),/CASTING BED HIT/);
+      await shot('foundry-contact');
+      await page.evaluate('document.querySelector("[data-road-mode=grip]").click()');
     }
     if((foundry||course==='rift-tide')&&key==='left'){
       await wait(car+'.s>7280');
@@ -143,7 +152,8 @@ try {
     if(foundry)assert.equal(row.foundrySide,offset===0?'CASTING BED LEFT':'CASTING BED RIGHT');
     assert.equal(row.line,expect);
     assert.equal(row.misses,key==='recovery'?1:0);
-    assert.equal(row.walls,0);
+    if(foundryContact){assert.ok(row.walls>0&&row.foundryContact);assert.match(await page.evaluate('document.body.textContent'),/AFTER CONTACT/);}
+    else assert.equal(row.walls,0);
     assert.equal(row.runout,key==='recovery'?'ESCAPE APRON':'SERVICE GANTRY');
     const end=key==='recovery'?8150:7930;
     assert.ok(row.distance>=end&&row.distance<end+15);

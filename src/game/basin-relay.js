@@ -60,16 +60,44 @@ export function relayIslandHit(s0,x0,s1,x1,margin,island=RELAY_ISLAND){
 }
 // The raised casting bed divides the early high-speed approach. With the
 // bed offset to the right, the cyan line has extra room to carry a slide.
-export const FOUNDRY_BED=Object.freeze({from:6560,to:6676,centre:2,half:5});
+export const FOUNDRY_BED=Object.freeze({from:6560,shoulder:6571,to:6676,centre:2,half:5});
 export const foundryLead=(s,side)=>{
   const ramps=side<0?[6420,6520,6688,6810]:[6465,6530,6690,6800];
   const u=Math.max(0,Math.min(1,(s-ramps[0])/(ramps[1]-ramps[0]),(ramps[3]-s)/(ramps[3]-ramps[2])));
   return u===0?0:(side<0?-10:12)*u*u*(3-2*u);
 };
+const foundryPlanes=(()=>{
+  const {from,shoulder,to,centre,half}=FOUNDRY_BED;
+  const slope=half/(shoulder-from), diag=Math.hypot(slope,1);
+  return [[-slope/diag,-1/diag,(-slope*from-centre)/diag],
+    [-slope/diag,1/diag,(-slope*from+centre)/diag],
+    [0,-1,half-centre],[0,1,half+centre],[1,0,to]];
+})();
+// Sweep against a five-sided footprint in course coordinates. Each edge
+// uses the same perpendicular clearance, including the two sloped faces.
+export function foundryBedHit(s0,x0,s1,x1,margin){
+  const {from,shoulder,to}=FOUNDRY_BED;
+  const tipClearance=margin*Math.hypot(shoulder-from,FOUNDRY_BED.half)/FOUNDRY_BED.half;
+  if(Math.max(s0,s1)<from-tipClearance||Math.min(s0,s1)>to+margin)return null;
+  let enter=0,exit=1,face=null;
+  const ds=s1-s0,dx=x1-x0;
+  for(const f of foundryPlanes){
+    const [ns,nx,b]=f, p=ns*s0+nx*x0-b-margin, d=ns*ds+nx*dx;
+    if(Math.abs(d)<1e-10){if(p>=0)return null;continue;}
+    const t=-p/d;
+    if(d<0&&t>=enter){enter=t;face=f;}
+    if(d>0)exit=Math.min(exit,t);
+    if(enter>=exit)return null;
+  }
+  if(!face)return null;
+  const [ns,nx]=face;
+  return {s:s0+ds*enter+ns*.025,x:x0+dx*enter+nx*.025,ns,nx,
+    axis:Math.abs(ns)>Math.abs(nx)?0:1,side:Math.sign(Math.abs(ns)>Math.abs(nx)?ns:nx),foundry:true};
+}
 export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry';
 export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
   if(variant==='foundry'){
-    const hit=relayIslandHit(s0,x0,s1,x1,margin,FOUNDRY_BED);
+    const hit=foundryBedHit(s0,x0,s1,x1,margin);
     if(hit)return hit;
   }
   return relayHasSpillway(variant)?relayIslandHit(s0,x0,s1,x1,margin):null;
@@ -140,7 +168,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   run.splits.push(tick);
   if(run.splits.length===RELAY.gates.length){
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
-      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.foundrySide?{foundrySide:run.foundrySide}:{})};
+      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
   }
   return run.result;
 }
@@ -164,7 +192,8 @@ export function relayHUD(run,distance,car){
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
-    i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?'FOUNDRY SPLIT / GO AROUND THE CASTING BED':
+    i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
+      (run.foundryContact&&!run.foundrySide?'CASTING BED HIT / STEER CLEAR ALONG THE LIT EDGE':'FOUNDRY SPLIT / GO AROUND THE CASTING BED'):
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
@@ -182,7 +211,7 @@ export function relayResult(run){
   return {title:r.misses?label+' RECOVERED':r.walls?label+' FINISHED':'CLEAN '+label,
     text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
     (r.launch?.ticks==null?'':'\nLaunch '+(r.launch.ticks/60).toFixed(2)+' s / '+Math.round(r.launch.kmh)+' km/h / '+Math.round(r.launch.charge*100)+'% jet left')+
-    '\n'+(r.foundrySide?r.foundrySide+' / ':'')+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
+    '\n'+(r.foundrySide?r.foundrySide+(r.foundryContact?' (AFTER CONTACT)':'')+' / ':'')+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
