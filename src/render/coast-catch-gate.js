@@ -324,10 +324,18 @@ export function drawBasinRelay(g,state,car){
     for(let a=0;a<n;a++)stripe(s+a*2.1,x-2,x+2,brakeInk);
    }
   }
-  if(run.runoutMiss&&car.s>RELAY.apron.at-240&&car.s<RELAY.apron.at+25){
-   const {at,half}=RELAY.apron;
-   post(at,-half,RED);post(at,half,RED);stripe(at,-half,half,RED);
-   for(const x of [-20,20])stripe(at-26,x-2,x+2,RED);
+  if(run.runoutMiss&&car.s>RELAY.apron.at-240&&car.s<RELAY.apron.to+25){
+   const {at,to,half}=RELAY.apron;
+   for(const s of [at,to]){
+    for(const x of [-half,half]){
+     g.emissive=0;box(g,r,s,x-.55,1.1,1.7,1.2,0,BASE);
+     g.emissive=2;box(g,r,s,x-.55,1.1,1.75,1.25,.85,RED);
+    }
+    stripe(s,-half,half,RED);
+   }
+   for(const s of [at-26,at+15,at+30,at+45,at+60,at+75]){
+    for(const x of [-half,half])stripe(s,x-1.5,x+1.5,RED);
+   }
   }
  }
  if(run.recovering&&car.s>RELAY.rejoin.at-200&&car.s<RELAY.rejoin.at+30){

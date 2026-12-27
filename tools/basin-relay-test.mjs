@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,startBasinRelay,cleanRelayReference,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt} from '../src/game/basin-relay.js';
+import {RELAY,startBasinRelay,cleanRelayReference,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt,relayApronEntered} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
  const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0,charge:.75}};
  let tick=12;
@@ -55,12 +55,19 @@ for (const [speed,x,reason] of [[80,0,'Too fast at gantry'],[55,12,'Missed gantr
  assert.match(relayHUD(run,7940),/ESCAPE APRON/);
  stepBasinRelay(run,60,{...car,s:8149,x:25},0,false);
  assert.equal(stepBasinRelay(run,61,{...car,s:8151,x:25},0,false),null);
- stepBasinRelay(run,62,{...car,s:8149,x:0},0,false);
- const r=stepBasinRelay(run,63,{...car,s:8151,x:0},0,false);
+ assert.match(relayHUD(run,8151),/MERGE BETWEEN RED MARKS/);
+ stepBasinRelay(run,62,{...car,s:8156,x:26},0,false);
+ const r=stepBasinRelay(run,63,{...car,s:8162,x:22},0,false);
  assert.equal(r.runout,'ESCAPE APRON');
  assert.equal(r.line,'LEFT LINE');
  assert.equal(r.misses,1);
 }
+assert.ok(relayApronEntered(8149,23.9,8151,24.1));
+assert.ok(relayApronEntered(8182,26,8193,21));
+assert.ok(!relayApronEntered(8193,21,8182,21),'reverse entry is not a recovery');
+assert.ok(!relayApronEntered(8200,-26,8200,-22),'lateral slide alone does not finish');
+assert.ok(!relayApronEntered(8238,28,8244,22),'late lateral entry past the apron stays outside');
+assert.ok(!relayApronEntered(8158,23,8200,23),'skipping a distance cannot finish');
 const interpolated={...startBasinRelay(),splits:[10,20,30,40],previous:7929,previousX:10,previousSpeed:71};
 assert.equal(stepBasinRelay(interpolated,50,{s:7931,x:12,speed:67},0,false).runout,'SERVICE GANTRY');
 const cyan=startBasinRelay('rift-tide','cyan'),amber=startBasinRelay('rift-tide','amber');

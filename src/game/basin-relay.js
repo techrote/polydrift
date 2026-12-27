@@ -11,7 +11,7 @@ export const RELAY=Object.freeze({route:'pass',spawn:6160,gates:Object.freeze([
   {at:7365,name:'SWEEPER SPLIT',hint:'TAKE LEFT OR RIGHT',half:18,lanes},
   {at:7620,name:'JET RUNOUT',hint:'JET OPTIONAL',half:18},
   {at:7930,name:'SERVICE GANTRY',hint:'BRAKE TO 250 KM/H',half:11,maxKmh:250},
-].map(Object.freeze)),jetCue:7505,brakeCue:7740,apron:Object.freeze({at:8150,half:24,name:'ESCAPE APRON',hint:'AIM BETWEEN THE RED POSTS'}),rejoin:Object.freeze({at:7475,half:24,name:'RECOVERY GATE',hint:'AIM FOR THE RED POSTS'})});
+].map(Object.freeze)),jetCue:7505,brakeCue:7740,apron:Object.freeze({at:8150,to:8240,half:24,name:'ESCAPE APRON',hint:'ENTER BETWEEN RED MARKS'}),rejoin:Object.freeze({at:7475,half:24,name:'RECOVERY GATE',hint:'AIM FOR THE RED POSTS'})});
 // Authored pacing lines are optional visual advice, never gate requirements.
 export function relayLineOffset(lane,s){
   const p=lane.lead;
@@ -166,7 +166,11 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   }
   if(cursor===3&&advance&&car.ice?.boost>0)run.jetTicks++;
   if(relayUsesTide(run.variant)&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
-  if(!advance||before>=gate.at||s<gate.at)return null;
+  if(!advance)return null;
+  const apron=gate===RELAY.apron;
+  if(apron){
+    if(!relayApronEntered(before,oldX,s,car.x))return null;
+  }else if(before>=gate.at||s<gate.at)return null;
   const ratio=(gate.at-before)/(s-before),x=oldX+(car.x-oldX)*ratio;
   if(gate.lanes){
     const lane=gate.lanes.find(({lo,hi})=>x>=lo&&x<=hi);
@@ -184,7 +188,6 @@ export function stepBasinRelay(run,tick,car,banked,wall){
       if(reason){run.runoutMiss=reason;run.misses++;return null;}
       run.runout='SERVICE GANTRY';
     }else{
-      if(Math.abs(x)>gate.half)return null;
       run.runout='ESCAPE APRON';
     }
   }
@@ -202,6 +205,16 @@ export function stepBasinRelay(run,tick,car,banked,wall){
       walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
   }
   return run.result;
+}
+// Judge the forward motion that actually lies within the marked apron, not a
+// single line across it. A late merge is recoverable without reversing.
+export function relayApronEntered(s0,x0,s1,x1){
+  const {at,to,half}=RELAY.apron;
+  const ds=s1-s0;
+  if(ds<=0||ds>=25||s1<at||s0>=to)return false;
+  const lo=x0+(x1-x0)*(Math.max(at,s0)-s0)/ds;
+  const hi=x0+(x1-x0)*(Math.min(to,s1)-s0)/ds;
+  return Math.min(lo,hi)<=half&&Math.max(lo,hi)>=-half;
 }
 export function relayGate(run){
   return run.recovering?RELAY.rejoin:run.splits.length===4&&run.runoutMiss?RELAY.apron:RELAY.gates[Math.min(run.splits.length,RELAY.gates.length-1)];
@@ -222,7 +235,8 @@ export function relayHUD(run,distance,car,tick){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
-  const cue=distance>=at?'RE-CROSS FORWARD':
+  const insideApron=i===4&&run.runoutMiss&&distance>=RELAY.apron.at&&distance<RELAY.apron.to;
+  const cue=insideApron?'MERGE BETWEEN RED MARKS':distance>=at?'RE-CROSS FORWARD':
     i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?(run.floodContact&&distance<FLOOD_BAFFLES[run.floodContact-1].to?'FLOODGATE HIT / STEER AROUND THE HOUSING':'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN'):
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
       (run.foundryContact&&!run.foundrySide?'CASTING BED HIT / STEER CLEAR ALONG THE LIT EDGE':'FOUNDRY SPLIT / GO AROUND THE CASTING BED'):
@@ -236,7 +250,7 @@ export function relayHUD(run,distance,car,tick){
     i===4&&distance<early?'BRAKE BOARDS AHEAD':i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
-  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue+compare;
+  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round((insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
 }
 export function cleanRelayReference(run){
   if(!run.result||run.result.walls||run.result.misses||run.result.runout!=='SERVICE GANTRY'||run.greenTick===null||run.splits.length!==RELAY.gates.length)return null;

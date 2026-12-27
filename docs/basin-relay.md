@@ -6,7 +6,7 @@ Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, f
 - **Amber cut:** Stay central longer, then follow amber chevrons right between the paired short posts. A switch to Grip after Reversal is one way to set up the late cut. Either mode can take either gate.
 - **Sweeper recovery:** Miss both corridors and aim for the wide red gate without restarting. The clock keeps running and the finish is marked recovered, not clean. If you miss the recovery gate itself, re-cross it forward.
 - **Jet and braking:** The three white strips mark an optional burn before the 7620 m split, not the finish. Lift early for an easy approach, or carry the jet to the split and brake at the amber countdown boards. Pass between the gantry legs at or below 250 km/h. The board and gantry are landmarks, not collision barriers.
-- **Escape apron:** Too fast or outside the gantry marks the attempt recovered. Keep driving to the wider red apron at 8150 m instead of stopping or reversing through the gantry. The result preserves your sweeper line and reports why the gantry was missed.
+- **Escape apron:** Too fast or outside the gantry marks the attempt recovered. Keep driving to the red apron at 8150 m. If you are wide at its entrance, merge between the red edge marks before the end posts at 8240 m. Forward motion into the apron finishes the run as recovered; sliding sideways while stopped, reversing, and merging beyond the end posts do not count. The result preserves your sweeper line and reports why the gantry was missed.
 
 Retry starts from the same grid without changing your Drive circuit or ranked records. This challenge doesn't alter the track's normal handling, barriers, or the Classic settings.
 
@@ -24,3 +24,13 @@ at 390 × 740. No wall-contact events in any run.
 The browser checked that the existing practice best stayed intact and the
 original GP circuit returned unchanged. This is not a hardware speed or
 physical-controller measurement.
+
+### Late merge at the escape apron
+
+DevRig software WebGL, scripted standard-pad inputs from the normal grid:
+the clean run finished at the gantry at 7931 m (228 km/h, 23.93 s);
+the recovery run oversped the gantry at 373 km/h, stayed outside the apron
+entrance, then merged forward and finished at 8199 m (27.32 s). No wall
+contact in either run. The heading cue and low red markers were inspected at
+normal camera scale. This run was unranked and not compared with a clean
+sector reference. Repeat with RELAY_LATE_MERGE=1 and the normal browser tool.
