@@ -46,11 +46,13 @@ try {
   await page.evaluate(`(async () => {
     const {worldOf}=await import('/src/game/state.js');
     const {wrapAngle}=await import('/src/game/ice-kart.js');
+    const {RELAY,relayLineOffset}=await import('/src/game/basin-relay.js');
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
       const {game,player}=__polydrift,s=game.state;
       if(!s?.basinRelay||!game.playing)return [];
       const c=player(s),v=c.speed,now=worldOf(s.route,c.s,c.x);
-      const look=c.s+Math.max(22,v*.63); const bias=look>=7160&&look<7435?(globalThis.relayLine??0):0;
+      const look=c.s+Math.max(22,v*.63); const lane=RELAY.gates[2].lanes[globalThis.relayLine];
+      const bias=lane?relayLineOffset(lane,look):0;
       const aim=worldOf(s.route,look,bias);
       const heading=Math.atan2(aim.x-now.x,aim.z-now.z);
       const steer=.75*wrapAngle(heading-(c.ice&&v>1?Math.atan2(c.ice.vx,c.ice.vz):now.a))+
@@ -58,7 +60,7 @@ try {
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const target=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
-        buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&globalThis.relayJet&&c.s>=7370&&c.s<7455,value:0}))}];
+        buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at,value:0}))}];
     }});
     document.querySelector('[data-route=monza]').click();
     document.querySelector('[data-mode=gp]').click();
@@ -75,7 +77,7 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',-12,false,'LEFT LINE'],['right',12,true,'RIGHT LINE'],['recovery',0,false,'RECOVERY LINE']]){
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,true,'RIGHT LINE'],['recovery',-1,false,'RECOVERY LINE']]){
     const first=key==='left';
     await page.evaluate('globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';'+
       (first?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
@@ -87,12 +89,19 @@ try {
     assert.ok(await page.evaluate('!'+state+'.rc && !'+state+'.ghost'));
     if(jet)await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
     if(first){
+      await wait(car+'.s>7165');
+      await shot('approach');
       await wait(car+'.s>7290');
       assert.match(await page.evaluate(hud+'.textContent'),/TAKE LEFT OR RIGHT/);
       assert.ok(await page.evaluate(`(()=>{const cue=document.querySelector('#driftHud').getBoundingClientRect(),
         modes=document.querySelector('#roadModeHud').getBoundingClientRect();
         return modes.bottom<=cue.top&&cue.bottom<=innerHeight*.87;})()`));
       await shot('split');
+    }
+    if(jet){
+      await wait(car+'.s>7470');
+      assert.match(await page.evaluate(hud+'.textContent'),/WHITE BARS MARK JET/);
+      await shot('runout');
     }
     if(key==='recovery'){
       await wait(relay+'.recovering');

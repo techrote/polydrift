@@ -1,4 +1,4 @@
-import {RELAY} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -135,23 +135,44 @@ export function drawBasinRelay(g,state,car){
      [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
  };
  for(const [i,{at:s,half,lanes}] of RELAY.gates.entries()){
-  if(car.s<s-250||car.s>s+25)continue;
+  if(car.s<s-(lanes?505:250)||car.s>s+25)continue;
   const done=i<run.splits.length;
   if(lanes){
-   if(run.recovering)continue;
+   if(run.recovering||done)continue;
    for(const [j,{lo,hi}] of lanes.entries()){
-    const ink=done?MINT:j===0?blue:AMBER;
+    const ink=j===0?blue:AMBER;
     post(s,lo,ink);post(s,hi,ink);stripe(s,lo,hi,ink);
-    for(let a=s-98;a<s-8;a+=14){
-     const x=(lo+hi)/2;
-     face(g,r,ink,[a,x-1,.55],[a+4,x-1,.55],[a+4,x+1,.55],[a,x+1,.55]);
+    const lead=lanes[j].lead[0][0];
+    for(let a=lead;a<s-8;a+=j===0?18:13){
+     if(a<car.s-8||a>car.s+230)continue;
+     const x=relayLineOffset(lanes[j],a), y=relayLineOffset(lanes[j],a+7);
+     // Long cyan dashes trace the outside arc; paired amber chevrons mark the late cut.
+     if(j===0)face(g,r,ink,[a,x-.75,.58],[a+7,y-.75,.58],[a+7,y+.75,.58],[a,x+.75,.58]);
+     else for(const side of [-1,1])face(g,r,ink,
+       [a,x+side*2.5,.58],[a+6,y,.58],[a+4,y,.58],[a,x+side*1.4,.58]);
     }
+    for(const x of [lo,hi]){
+     g.emissive=1;
+     if(j===0){
+      box(g,r,s,x-.48,.96,9.4,.95,6.2,ink);
+      box(g,r,s,x-1.35,2.7,9.65,1.35,9.25,ink);
+     }else{
+      box(g,r,s-3,x-.55,1.1,4.8,1.25,2.4,ink);
+      box(g,r,s+3,x-.55,1.1,4.8,1.25,2.4,ink);
+     }
+    }
+    g.emissive=2;
    }
    continue;
   }
   const ink=done?MINT:i===3?white:AMBER;
   post(s,-half-1,ink);post(s,half+1,ink);
   stripe(s,i===3?-half:-7,i===3?half:7,ink);
+ }
+ if(run.splits.length===3&&car.s>RELAY.jetCue-170&&car.s<RELAY.jetCue+18){
+  // Three inset strips read as an optional runout marker, not a timing gate.
+  g.emissive=2;
+  for(const d of [-5,0,5])stripe(RELAY.jetCue+d,-8,8,white);
  }
  if(run.recovering&&car.s>RELAY.rejoin.at-200&&car.s<RELAY.rejoin.at+30){
   const {at:s,half}=RELAY.rejoin;

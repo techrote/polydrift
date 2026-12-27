@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,startBasinRelay,stepBasinRelay,relayHUD,relayResult} from '../src/game/basin-relay.js';
+import {RELAY,startBasinRelay,stepBasinRelay,relayLineOffset,relayHUD,relayResult} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
  const run=startBasinRelay(), car={s:RELAY.spawn,x:0,ice:{boost:0}};
  let tick=0;
@@ -29,4 +29,15 @@ for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE'
  assert.match(relayHUD(startBasinRelay(),6160),/APPROACH 250m/);
  assert.deepEqual(startBasinRelay().splits,[]);
 }
+const {at,lanes}=RELAY.gates[2];
+assert.ok(relayLineOffset(lanes[0],7195)<-7);
+assert.ok(relayLineOffset(lanes[1],7195)<1);
+for(const lane of lanes){
+ const x=relayLineOffset(lane,at);
+ assert.ok(x>lane.lo&&x<lane.hi);
+ assert.equal(relayLineOffset(lane,7500),0);
+}
+const exit={...startBasinRelay(),splits:[1,2,3]};
+assert.match(relayHUD(exit,RELAY.jetCue-1),/WHITE BARS/);
+assert.match(relayHUD(exit,RELAY.jetCue),/HOLD JET OR COAST/);
 console.log('Basin Relay: both sweeper lines, missed-gate recovery, split and jet checks passed.');
