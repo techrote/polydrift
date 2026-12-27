@@ -34,7 +34,7 @@ import { wireGraphics } from './graphics-settings.js';
 import {basinDriftCue, DRIFT, freshDrift, driftResult, driftHudCallout } from './game/drift.js';
 import { driftCourse, freshIceKart } from './game/ice-kart.js';
 import {SLALOM,startSlalom,stepSlalom,slalomHUD,slalomResult} from './game/offset-slalom.js';
-import {RELAY,startBasinRelay,stepBasinRelay,relayHUD,relayResult} from './game/basin-relay.js';
+import {RELAY,riftCutCourse,startBasinRelay,stepBasinRelay,relayHUD,relayResult} from './game/basin-relay.js';
 import {newLinkedBanks,observeLinkedBanks,linkedBankCue} from './game/linked-banks.js';
 import { JET_EXIT,startJetExit,stepJetExit,jetExitHUD,jetExitResult } from './game/jet-exit.js';
 import { CATCH,startCoastCatch,stepCoastCatch,coastCatchHUD,coastCatchResult } from './game/coast-catch.js';
@@ -456,7 +456,8 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
   const brakeBox=drill==='brake-box'?BOX:drill==='jet-brake-box'?JET_BOX:null;
   const freeBasin=drill==='free-basin';
   const slalom=drill==='offset-slalom'||drill==='mirror-slalom';
-  const relay=drill==='basin-relay';
+  const relay=drill==='basin-relay'||drill==='basin-rift';
+  const rift=drill==='basin-rift';
   const trial=relay||sweeper||reversal||jetExit||coastCatch||brakeBox||slalom;
   const sessionMode=trial||freeBasin?'drift':mode;
   const sessionRoute=freeBasin?basinRoute:relay?RELAY.route:slalom?SLALOM.route:brakeBox?brakeBox.route:coastCatch?CATCH.route:jetExit?JET_EXIT.route:reversal?REVERSAL.route:sweeper?SWEEPER.route:route;
@@ -492,7 +493,10 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
       kart.x=game.state.basinMark.x;
       if(Number.isFinite(game.state.basinMark.heading))kart.ice=freshIceKart(game.state.basinMark.heading);
     }
-    if(relay)game.state.basinRelay=startBasinRelay();
+    if(relay){
+      if(rift)game.state.route=riftCutCourse(game.state.route);
+      game.state.basinRelay=startBasinRelay(rift?'rift-cut':'open');
+    }
     if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom');
     if(sweeper)game.state.sweeper=startSweeper();
     if(reversal)game.state.reversal=startReversal(reversalReference);
@@ -662,7 +666,7 @@ function retryPractice() {
   if(!game.state?.drift||(!game.playing&&overBox.classList.contains('hidden')))return false;
   pauseBox.classList.add('hidden');
   touch.reset();
-  const next=game.state.basinRelay?'basin-relay':game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
+  const next=game.state.basinRelay?(game.state.basinRelay.variant==='rift-cut'?'basin-rift':'basin-relay'):game.state.freeBasin?'free-basin':game.state.slalom?(game.state.slalom.mirrored?'mirror-slalom':'offset-slalom'):game.state.brakeBox?(game.state.brakeBox.box.jet?'jet-brake-box':'brake-box'):game.state.coastCatch?'coast-catch':game.state.jetExit?"jet-exit":game.state.reversal?"reversal":!!game.state.sweeper;
   startRun(next,game.state.rcRetryAt??null,game.state.basinMark??null,game.state.basinRoute,
     game.state.freeBasin?game.state.drift.handling:null);
   return true;
@@ -705,7 +709,8 @@ document.getElementById('freeBasin').addEventListener('click',()=>startRun('free
 document.getElementById('brakeBox').addEventListener('click',()=>startRun(document.getElementById('brakeBoxVariant').value));
 document.getElementById('jetExit').addEventListener('click',()=>startRun('jet-exit'));
 document.getElementById('coastCatch').addEventListener('click',()=>startRun('coast-catch'));
-document.getElementById('basinRelay').addEventListener('click',()=>startRun('basin-relay'));
+document.getElementById('basinRelay').addEventListener('click',()=>startRun(
+  document.getElementById('basinRelayTerrain').value==='rift'?'basin-rift':'basin-relay'));
 document.getElementById('sweeperTrial').addEventListener('click',()=>startRun(true));
 document.getElementById('reversalLab').addEventListener('click',()=>{
   reversalReference=null;

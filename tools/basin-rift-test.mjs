@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {RELAY,RIFT_CUT,riftCutCourse,relayHUD,startBasinRelay} from '../src/game/basin-relay.js';
+import {basinHalf,driftCourse,iceStep,freshIceKart} from '../src/game/ice-kart.js';
+import {makeState,nodeAt,worldOf} from '../src/game/state.js';
+import {freshDrift} from '../src/game/drift.js';
+
+const open=driftCourse(makeState({route:'pass'}).route,'basin');
+const cut=riftCutCourse(open);
+const n=(route,s)=>route.nodes[nodeAt(route,s).i];
+const half=(route,s)=>basinHalf(n(route,s),route);
+assert.equal(riftCutCourse(cut),cut);
+assert.equal(cut.metres,open.metres);
+assert.equal(cut.nodes.length,open.nodes.length);
+assert.equal(half(cut,RELAY.spawn),half(open,RELAY.spawn));
+assert.equal(half(cut,RELAY.gates[2].at),RIFT_CUT.half);
+assert.ok(half(open,RELAY.gates[2].at)>RIFT_CUT.half+5);
+assert.ok(RELAY.gates[2].lanes.every(l=>Math.max(-l.lo,l.hi)<RIFT_CUT.half-1));
+assert.equal(half(cut,7820),half(open,7820));
+assert.deepEqual(worldOf(cut,7365,12),{...worldOf(open,7365,12),node:n(cut,7365)});
+let last=half(cut,RIFT_CUT.from);
+for(let s=RIFT_CUT.from+open.seg;s<=RIFT_CUT.to+open.seg;s+=open.seg){
+  const here=half(cut,s);
+  assert.ok(Math.abs(here-last)<25,'boundary must taper over several segments');
+  last=here;
+}
+// Direct contact fixture: the exact same pose is inside Open Basin and collides with Rift Cut.
+for(const route of [open,cut]){
+  const state=makeState({route:'pass'});state.route=route;state.drift=freshDrift();
+  const c=state.cars[0], heading=worldOf(route,7340,23.1).a;
+  Object.assign(c,{s:7340,x:23.1,speed:43,ice:freshIceKart(heading,43)});
+  c.ice.vx+=17*Math.cos(heading);c.ice.vz-=17*Math.sin(heading);
+  iceStep(state,c,0,1/60);
+  assert.equal(state.events.some(e=>e.t==='wall'),route===cut);
+}
+assert.match(relayHUD({...startBasinRelay('rift-cut'),splits:[1,2]},7120),/SET YOUR LINE EARLY/);
+console.log('Rift Cut tapers, retains both gates and causes actual wall contact only on the new geometry');

@@ -22,8 +22,21 @@ export function relayLineOffset(lane,s){
   }
   return 0;
 }
-export function startBasinRelay(){
-  return {previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,runout:null,runoutMiss:null,entryKmh:null,result:null};
+// Variant boundaries are sampled into the same geometry consumed by drawing and collision.
+export const RIFT_CUT=Object.freeze({from:7000,neck:7240,release:7445,to:7530,half:23});
+export function riftCutCourse(route){
+  if(!route.basinScale||route.basinVariant==='rift-cut')return route;
+  const {from,neck,release,to,half}=RIFT_CUT;
+  const smooth=x=>x*x*(3-2*x);
+  return {...route,basinVariant:'rift-cut',nodes:route.nodes.map((node,i)=>{
+    const s=i*route.seg;
+    if(s<=from||s>=to)return node;
+    const tight=s<neck?smooth((s-from)/(neck-from)):s<=release?1:smooth((to-s)/(to-release));
+    return {...node,basinRift:{half,tight}};
+  })};
+}
+export function startBasinRelay(variant='open'){
+  return {variant,previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
 export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.result||!Number.isFinite(car.s)||!Number.isFinite(car.x))return run.result;
@@ -75,11 +88,12 @@ export function relayGate(run){
 export function relayHUD(run,distance){
   const i=Math.min(run.splits.length,RELAY.gates.length-1),{at,name,hint}=relayGate(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
+    i===2&&!run.recovering&&run.variant==='rift-cut'?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
     i===4&&distance<RELAY.brakeCue?'BRAKE BOARDS AHEAD':hint;
-  return 'BASIN RELAY '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
+  return (run.variant==='rift-cut'?'RIFT CUT ':'BASIN RELAY ')+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round(at-distance))+'m / '+cue;
 }
 export function relayResult(run){
   const r=run.result;

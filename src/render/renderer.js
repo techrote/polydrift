@@ -922,7 +922,7 @@ export class Renderer {
         const aa=side*aw,bb=side*bw;
         // One actual containing wall, not tarmac-edge markers or mid-floor obstacles.
         g.ground=5;
-        g.quad(...v(a,aa),...v(b,bb),...v(b,bb,.48),...v(a,aa,.48),md(46,34,66));
+        g.quad(...v(a,aa),...v(b,bb),...v(b,bb,.48),...v(a,aa,.48),a.basinRift?.tight>.20?md(133,76,46):md(46,34,66));
         g.ground=0;
         g.quad(...v(a,aa+side*28,-5),...v(b,bb+side*28,-5),
           ...v(b,bb+side*163,-14),...v(a,aa+side*163,-14),md(20,14,39));
@@ -947,7 +947,7 @@ export class Renderer {
      * menu, because the car driving round behind the menu is a race too.
      */
     const basin=state.drift&&route.basinScale;
-    const worldKey=route.key+(basin?'/ice-basin':'');
+    const worldKey=route.key+(basin?'/ice-basin'+(route.basinVariant?'/'+route.basinVariant:''):'');
     if (this.world && this.worldOf===worldKey) return;
     rt.forget(this.world);
     this.worldOf=worldKey;

@@ -37,7 +37,9 @@ const solidRoad=Object.freeze({dx:0,dz:0});
 export function basinHalf(node,route){
   const scale=route?.basinScale??1;
   const bend=Math.max(Math.abs(node.curve||0),Math.abs(node.felt||0))/SEG;
-  return clamp(.70/Math.max(.023,bend),13,29)*(1+(scale-1)*.82);
+  const open=clamp(.70/Math.max(.023,bend),13,29)*(1+(scale-1)*.82);
+  const cut=node.basinRift;
+  return cut?open+(Math.min(open,cut.half)-open)*cut.tight:open;
 }
 
 export function runoffGrip(route,s,x){
