@@ -36,17 +36,17 @@ export function riftCutCourse(route){
     return {...node,basinRift:{half,tight}};
   })};
 }
-export const relayUsesTide = variant => variant==='tidal-reach'||variant==='rift-tide';
-export const relayUsesRift = variant => variant==='rift-cut'||variant==='rift-tide';
+export const relayUsesTide = variant => variant==='tidal-reach'||variant==='rift-tide'||variant==='foundry';
+export const relayUsesRift = variant => variant==='rift-cut'||variant==='rift-tide'||variant==='foundry';
 export const relayVariantTitle = variant => ({
-  'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE'
+  'rift-cut':'RIFT CUT','tidal-reach':'TIDAL REACH','rift-tide':'RIFT TO TIDE','foundry':'FOUNDRY CIRCUIT'
 })[variant] ?? 'BASIN RELAY';
 
 // A collision-bearing spillway island. Shared dimensions keep the two lanes
 // and the physical obstruction in agreement; only the unranked combined run uses it.
 export const RELAY_ISLAND=Object.freeze({from:7528,to:7658,centre:4.5,half:2.3});
-export function relayIslandHit(s0,x0,s1,x1,margin){
-  const {from,to,centre,half}=RELAY_ISLAND;
+export function relayIslandHit(s0,x0,s1,x1,margin,island=RELAY_ISLAND){
+  const {from,to,centre,half}=island;
   const limits=[[s0,s1-s0,from-margin,to+margin,0],[x0,x1-x0,centre-half-margin,centre+half+margin,1]];
   let enter=0,exit=1,axis=null,side=0;
   for(const [p,d,lo,hi,i] of limits){
@@ -58,6 +58,22 @@ export function relayIslandHit(s0,x0,s1,x1,margin){
   }
   return axis===null?null:{s:s0+(s1-s0)*enter+(axis===0?side*.025:0),x:x0+(x1-x0)*enter+(axis===1?side*.025:0),axis,side};
 }
+// The raised casting bed divides the early high-speed approach. With the
+// bed offset to the right, the cyan line has extra room to carry a slide.
+export const FOUNDRY_BED=Object.freeze({from:6560,to:6676,centre:2,half:5});
+export const foundryLead=(s,side)=>{
+  const ramps=side<0?[6420,6520,6688,6810]:[6465,6530,6690,6800];
+  const u=Math.max(0,Math.min(1,(s-ramps[0])/(ramps[1]-ramps[0]),(ramps[3]-s)/(ramps[3]-ramps[2])));
+  return u===0?0:(side<0?-10:12)*u*u*(3-2*u);
+};
+export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry';
+export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
+  if(variant==='foundry'){
+    const hit=relayIslandHit(s0,x0,s1,x1,margin,FOUNDRY_BED);
+    if(hit)return hit;
+  }
+  return relayHasSpillway(variant)?relayIslandHit(s0,x0,s1,x1,margin):null;
+}
 const coaches=Object.freeze({
   cyan:Object.freeze({lane:0,brakeAt:7650,title:'CYAN ARC'}),
   amber:Object.freeze({lane:1,brakeAt:RELAY.brakeCue,title:'AMBER CUT'})
@@ -67,11 +83,12 @@ export const relayBrakeAt=run=>relayCoach(run)?.brakeAt??RELAY.brakeCue;
 export function relayBrief(variant,coach){
   const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
-  const island=variant==='rift-tide'?' Pass the spillway island on your chosen side.':'';
-  if(coach==='cyan')return narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
-  if(coach==='amber')return narrow+'Switch to Grip after the reversal and take the amber cut. '+
+  const island=relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
+  const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':'';
+  if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
+  if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
-  return narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island;
+  return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island;
 }
 export function startBasinRelay(variant='open',coach='off'){
   return {variant,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
@@ -85,6 +102,12 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   if(wall)run.walls++;
   const gate=relayGate(run);
   const advance=s>before&&s-before<25;
+  const bedMid=(FOUNDRY_BED.from+FOUNDRY_BED.to)/2;
+  if(run.variant==='foundry'&&!run.foundrySide&&advance&&before<bedMid&&s>=bedMid){
+    const x=oldX+(car.x-oldX)*(bedMid-before)/(s-before);
+    if(x<=FOUNDRY_BED.centre-FOUNDRY_BED.half)run.foundrySide='CASTING BED LEFT';
+    else if(x>=FOUNDRY_BED.centre+FOUNDRY_BED.half)run.foundrySide='CASTING BED RIGHT';
+  }
   if(cursor===3&&advance&&car.ice?.boost>0)run.jetTicks++;
   if(relayUsesTide(run.variant)&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
   if(!advance||before>=gate.at||s<gate.at)return null;
@@ -117,7 +140,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   run.splits.push(tick);
   if(run.splits.length===RELAY.gates.length){
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
-      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh};
+      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.foundrySide?{foundrySide:run.foundrySide}:{})};
   }
   return run.result;
 }
@@ -141,6 +164,7 @@ export function relayHUD(run,distance,car){
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
   const cue=distance>=at?'RE-CROSS FORWARD':
+    i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?'FOUNDRY SPLIT / GO AROUND THE CASTING BED':
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
@@ -153,12 +177,12 @@ export function relayHUD(run,distance,car){
 }
 export function relayResult(run){
   const r=run.result;
-  const label=run.variant==='rift-tide'?'RIFT TO TIDE':'BASIN RELAY';
+  const label=run.variant==='rift-tide'||run.variant==='foundry'?relayVariantTitle(run.variant):'BASIN RELAY';
   if(!r)return {title:label+' INCOMPLETE',text:'Retry from the grid. Pass every beacon in order.'};
   return {title:r.misses?label+' RECOVERED':r.walls?label+' FINISHED':'CLEAN '+label,
     text:(r.gridTicks===null?'Timed course '+(r.ticks/60).toFixed(2):'Grid to finish '+(r.gridTicks/60).toFixed(2))+' s / '+r.points+' banked points / '+(r.walls?'Wall contact':'No wall contact')+
     (r.launch?.ticks==null?'':'\nLaunch '+(r.launch.ticks/60).toFixed(2)+' s / '+Math.round(r.launch.kmh)+' km/h / '+Math.round(r.launch.charge*100)+'% jet left')+
-    '\n'+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
+    '\n'+(r.foundrySide?r.foundrySide+' / ':'')+r.line+' / Reversal '+(r.splits[0]/60).toFixed(2)+' s / Sweeper '+(r.splits[1]/60).toFixed(2)+
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+

@@ -1,4 +1,4 @@
-import {relayUsesTide,relayIslandHit} from './basin-relay.js';
+import {relayUsesTide,relayObstacleHit} from './basin-relay.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -131,7 +131,7 @@ export function iceStep(state,car,mask,dt){
   const oldS=car.s, oldX=car.x;
   car.s+=along*dt/metric;
   car.x+=across*dt;
-  const block=basin&&state.basinRelay?.variant==='rift-tide'&&relayIslandHit(oldS,oldX,car.s,car.x,halfWidth);
+  const block=basin&&state.basinRelay&&relayObstacleHit(state.basinRelay.variant,oldS,oldX,car.s,car.x,halfWidth);
   if(block){
     car.s=block.s;
     car.x=block.x;

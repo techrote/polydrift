@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -210,7 +210,35 @@ export function drawBasinRelay(g,state,car){
    if(at>=car.s-9&&at<=car.s+180)stripe(at,-5,5,white);
   }
  }
- if(run.variant==='rift-tide'&&car.s>RELAY_ISLAND.from-245&&car.s<RELAY_ISLAND.to+22){
+ if(run.variant==='foundry'&&car.s>FOUNDRY_BED.from-245&&car.s<FOUNDRY_BED.to+30){
+  const {from,to,centre,half}=FOUNDRY_BED, casting=md(53,49,55), iron=md(104,83,66), fire=md(255,121,53);
+  g.emissive=0;
+  for(let s=from;s<to;s+=10){
+   const d=Math.min(10,to-s), a=s+d/2;
+   box(g,r,a,centre-half,2*half,1.6,d,0,BASE);
+   box(g,r,a,centre-half+.45,2*half-.90,2,d,1.6,casting);
+  }
+  for(const [i,s] of [from+3,from+29,from+58,from+87,to-3].entries()){
+   box(g,r,s,centre-half+.5,2*half-1,8,5,1.7,iron);
+   box(g,r,s,centre-2.8,5.6,i===2?14:10,4,7.5,casting);
+   g.emissive=2;
+   box(g,r,s,centre-half+.35,.48,5,4.6,4,blue);
+   box(g,r,s,centre+half-.82,.48,5,4.6,4,AMBER);
+   box(g,r,s,centre-2,4,i===2?14.15:10.15,3.4,8.2,fire);
+   g.emissive=0;
+  }
+  for(const side of [-1,1]){
+   const ink=side<0?blue:AMBER;
+   g.emissive=2;
+   for(let s=6453;s<from-12;s+=15){
+    if(s<car.s-12||s>car.s+185)continue;
+    const x=foundryLead(s,side),y=foundryLead(s+7,side);
+    face(g,r,ink,[s,x-.62,.58],[s+7,y-.62,.58],[s+7,y+.62,.58],[s,x+.62,.58]);
+   }
+   g.emissive=0;
+  }
+ }
+ if(relayHasSpillway(run.variant)&&car.s>RELAY_ISLAND.from-245&&car.s<RELAY_ISLAND.to+22){
   const {from,to,half,centre}=RELAY_ISLAND;
   const metal=md(58,73,89),rust=md(137,92,57);
   const pier=(s,x,...rest)=>box(g,r,s,x+centre,...rest);

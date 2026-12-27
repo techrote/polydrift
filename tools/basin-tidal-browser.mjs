@@ -23,7 +23,8 @@ const server = http.createServer(async (req, res) => {
 const coaching=process.env.RELAY_COACH==='1';
 const brakeProof=process.env.RELAY_BRAKE_PROOF==='1';
 const islandProof=process.env.RELAY_ISLAND_PROOF;
-const course=process.env.RELAY_COMBINED?'rift-tide':'tide';
+const foundry=process.env.RELAY_FOUNDRY==='1';
+const course=foundry?'foundry':process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
   const port = await listen(server);
@@ -50,13 +51,14 @@ try {
   await page.evaluate(`(async () => {
     const {worldOf}=await import('/src/game/state.js');
     const {wrapAngle}=await import('/src/game/ice-kart.js');
-    const {RELAY,relayLineOffset}=await import('/src/game/basin-relay.js');
+    const {RELAY,relayLineOffset,foundryLead}=await import('/src/game/basin-relay.js');
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
       const {game,player}=__polydrift,s=game.state;
       if(!s?.basinRelay||!game.playing)return [];
       const c=player(s),v=c.speed,now=worldOf(s.route,c.s,c.x);
       const look=c.s+Math.max(22,v*.63); const lane=RELAY.gates[2].lanes[globalThis.relayLine];
       let bias=lane?relayLineOffset(lane,look):0;
+      if(s.basinRelay.variant==='foundry'&&c.s<6810)bias=foundryLead(look,globalThis.relayLine===1?1:-1);
       if(c.s>=7370&&c.s<7720){
         const fade=Math.min(1,Math.max(0,(7720-c.s)/105));
         bias=(globalThis.relayLine===1?13:-5)*fade;
@@ -68,7 +70,7 @@ try {
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
       const braking=globalThis.relayEarly?7650:RELAY.brakeCue;
-      const target=!globalThis.relayFast&&c.s>=braking?60:raw;
+      const target=!globalThis.relayFast&&c.s>=braking?60:s.basinRelay.variant==='foundry'&&c.s>=6450&&c.s<6720?Math.min(raw,79):raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
@@ -105,12 +107,17 @@ try {
       (first||(coaching&&key==='right')?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
-    assert.equal(await page.evaluate(relay+'.variant'),course==='rift-tide'?'rift-tide':'tidal-reach');
-    if(course==='rift-tide')assert.equal(await page.evaluate(state+".route.basinVariant"),'rift-cut');
+    assert.equal(await page.evaluate(relay+'.variant'),foundry?'foundry':course==='rift-tide'?'rift-tide':'tidal-reach');
+    if(foundry||course==='rift-tide')assert.equal(await page.evaluate(state+".route.basinVariant"),'rift-cut');
     assert.equal(await page.evaluate(car+'.s'),6160);
     assert.equal(await page.evaluate(relay+'.coach'),coaching?(first?'cyan':'amber'):'off');
     if(key!=='left')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
-    if(course==='rift-tide'&&key==='left'){
+    if(foundry){
+      await wait(car+'.s>6470 && '+car+'.s<6535');
+      assert.match(await page.evaluate(hud+'.textContent'),/FOUNDRY SPLIT/);
+      await shot('foundry-approach-'+key);
+    }
+    if((foundry||course==='rift-tide')&&key==='left'){
       await wait(car+'.s>7280');
       assert.match(await page.evaluate(hud+'.textContent'),/NARROW RIFT/);
       await shot('rift-neck');
@@ -133,6 +140,7 @@ try {
     }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;console.log(key,JSON.stringify(row));
+    if(foundry)assert.equal(row.foundrySide,offset===0?'CASTING BED LEFT':'CASTING BED RIGHT');
     assert.equal(row.line,expect);
     assert.equal(row.misses,key==='recovery'?1:0);
     assert.equal(row.walls,0);
