@@ -1,9 +1,9 @@
 # Basin Relay
 
-In **Challenges → Basin Relay**, run The Pass from a standing grid at 6160 m through four visible beacons to 7620 m. The first beacon starts the measured part. The result separates reversal, sweeper and runout splits from banked drift points. The posts are landmarks, not obstacles or a narrow scoring window.
+Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, from the standing grid at 6160 m to the marked finish at 7620 m. The first beacon starts the measured part. The result shows each split, banked points, jet use, the line you took and whether you hit a wall.
 
-- **Stay in Ice:** lift through the reversal and let the car settle before turning back in. No jet is required.
-- **Ice → Grip:** switch at the amber reversal beacon to settle the sweeper earlier. The runout is a safe place to try holding boost rather than spending it mid-corner.
-- Wall contact does not restart or end the challenge. Continue for a time and splits; the result will distinguish it from a clean run. Retry starts the same route without changing a ranked record or the selected Drive circuit.
+- The sweeper has two marked beacon corridors. Follow the cyan markings left or the amber markings right; take either in any mode. A short switch to Grip is an option, not an entry requirement.
+- If you miss both corridors, keep driving toward the wide red recovery gate. The clock keeps running and the result marks the run as recovered, not clean. A missed recovery gate still requires a forward re-cross. Wall contact alone does not end the run.
+- Jet is optional on the runout. Retry starts from the same grid and does not change your chosen Drive circuit or ranked records.
 
-The first isolated DevRig Chrome/Compatibility-WebGL pass used synthetic standard-pad inputs from the standing grid, without moving the car directly. Ice with no jet scored 3,735 at 14.83 s; Ice → Grip plus a short jet scored 1,940 at 14.70 s. Both recorded zero wall-event ticks. This is a paired demonstration that both strategies finish, not a universal fastest-line or hardware performance claim. The eight-tick difference includes both the mode switch and the optional jet, not one in isolation.
+In isolated DevRig Chrome software WebGL, ordinary synthetic gamepad steering from the grid completed left Ice/no jet (14.97 s), right Ice to Grip/held jet (14.72 s) and a deliberate centre miss with no jet (14.83 s). All had zero wall-contact events; the centre miss used the red gate once and was labelled recovered. These are examples of viable lines, not a fastest-line ranking, physical controller test or hardware performance result.

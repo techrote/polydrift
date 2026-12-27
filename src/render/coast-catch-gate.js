@@ -123,24 +123,39 @@ export function drawBrakeBox(g,state,car){
 export function drawBasinRelay(g,state,car){
  const r=state.route,old=g.emissive,run=state.basinRelay;
  const blue=md(105,208,255),white=md(225,243,255);
- for(const [i,{at:s,half}] of RELAY.gates.entries()){
-  if(car.s<s-235||car.s>s+25)continue;
-  const ink=i<run.splits.length?MINT:i===3?white:i===2?blue:AMBER;
-  for(const side of [-1,1]){
-   const x=side*(half+1)-.8;
-   g.emissive=0;
-   box(g,r,s,x,1.6,6.4,1.9,0,BASE);
-   g.emissive=2;
-   box(g,r,s,x,1.6,6.45,2,3.75,ink);
-   for(let j=0;j<=i;j++){
-    const a=s-13-4*j,b=side*(half-1.5);
-    face(g,r,ink,[a,b-.9,.65],[a,b+.9,.65],[a+1.7,b+.9,.65],[a+1.7,b-.9,.65]);
+ const post=(s,x,ink)=>{
+  g.emissive=0;
+  box(g,r,s,x-.8,1.6,6.4,1.9,0,BASE);
+  g.emissive=2;
+  box(g,r,s,x-.8,1.6,6.45,2,3.75,ink);
+ };
+ const stripe=(s,lo,hi,ink)=>{
+  for(let x=lo;x<hi;x+=3)
+   face(g,r,ink,[s-.55,x,.60],[s-.55,Math.min(hi,x+1.8),.60],
+     [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
+ };
+ for(const [i,{at:s,half,lanes}] of RELAY.gates.entries()){
+  if(car.s<s-250||car.s>s+25)continue;
+  const done=i<run.splits.length;
+  if(lanes){
+   if(run.recovering)continue;
+   for(const [j,{lo,hi}] of lanes.entries()){
+    const ink=done?MINT:j===0?blue:AMBER;
+    post(s,lo,ink);post(s,hi,ink);stripe(s,lo,hi,ink);
+    for(let a=s-98;a<s-8;a+=14){
+     const x=(lo+hi)/2;
+     face(g,r,ink,[a,x-1,.55],[a+4,x-1,.55],[a+4,x+1,.55],[a,x+1,.55]);
+    }
    }
+   continue;
   }
-  for(let x=-half;x<half;x+=3){
-   if(i===3||Math.abs(x)<7)
-    face(g,r,ink,[s-.6,x,.60],[s-.6,x+1.8,.60],[s+.6,x+1.8,.60],[s+.6,x,.60]);
-  }
+  const ink=done?MINT:i===3?white:AMBER;
+  post(s,-half-1,ink);post(s,half+1,ink);
+  stripe(s,i===3?-half:-7,i===3?half:7,ink);
+ }
+ if(run.recovering&&car.s>RELAY.rejoin.at-200&&car.s<RELAY.rejoin.at+30){
+  const {at:s,half}=RELAY.rejoin;
+  post(s,-half,RED);post(s,half,RED);stripe(s,-half,half,RED);
  }
  g.emissive=old;
 }
