@@ -5,9 +5,15 @@ import { player,worldOf } from '../src/game/state.js';
 import { freshDrift } from '../src/game/drift.js';
 import { driftCourse,wrapAngle } from '../src/game/ice-kart.js';
 import { setRoadMode } from '../src/game/road-modes.js';
-import { RELAY,FLOOD_RETURN,floodReturnCleared,FLOOD_BRAKE_CAISSON as cask,riftCutCourse,floodLead,floodRunout,startBasinRelay,stepBasinRelay,relayObstacleHit,relayHUD } from '../src/game/basin-relay.js';
+import { RELAY,FLOOD_RETURN,FLOOD_SHUNT,floodReturnCleared,FLOOD_BRAKE_CAISSON as cask,riftCutCourse,floodLead,floodRunout,startBasinRelay,stepBasinRelay,relayObstacleHit,relayHUD } from '../src/game/basin-relay.js';
 
 const middle=(cask.from+cask.to)/2;
+const sh=FLOOD_SHUNT;
+assert.equal(floodReturnCleared(sh.at-1,-18,55,sh.at+1,-18,55),false,'outer apron is not the centre strip');
+assert.equal(floodReturnCleared(sh.at-1,-18,55,sh.at+1,-18,55,sh),true);
+assert.equal(floodReturnCleared(sh.at-1,-18,59,sh.at+1,-18,59,sh),false,'outer apron requires a slower approach');
+assert.equal(floodReturnCleared(sh.at-1,-11,50,sh.at+1,-11,50,sh),false,'the gap is not a third finish');
+assert.equal(floodReturnCleared(sh.at+2,-18,50,sh.at,-18,50,sh),false,'reversing is not a finish');
 assert.equal(relayObstacleHit('rift-tide',cask.from-3,0,cask.from+4,0,1.6),null);
 assert.equal(relayObstacleHit('floodgate',cask.from-3,0,cask.from+4,0,1.6)?.brakeCaisson,true);
 assert.equal(relayObstacleHit('floodgate',middle,-5,middle+2,5,1.6)?.brakeCaisson,true);

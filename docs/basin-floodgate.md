@@ -61,3 +61,19 @@ DevRig headless Chrome software WebGL, normal scripted gamepad input from the gr
 The clean finish runs under the high, glazed service bridge. If you miss the gantry, stay with the red apron, then look for the lower concrete drain mouth with ribbed sidewalls and amber bars. The green strip is still the confirmation that you are slow enough and centred; the amber bars identify the structure, not a new timing gate. The two structures are scenery and leave the existing collision, timing and scoring unchanged.
 
 For normal driving-view captures, set RELAY_CAPTURE to an existing folder and run the rendered proof with RELAY_FLOODGATE=1 and RELAY_LANDMARK_PROOF=1. It captures the service bridge before the clean finish and the drain approach after apron entry.
+
+### Left service shunt
+
+Floodgate Works now keeps two ways to save an overspeed gantry miss. Enter
+between the red apron marks, then choose the existing wide centre return at
+240 km/h or the narrower blue service strip on the left at 205 km/h. The
+unmarked gap between strips awards nothing, and reversing or rejoining after
+both end marks does not finish the run. Both branches remain recovered and
+unranked; they do not replace clean guide records or add collision barriers.
+
+DevRig Chrome software WebGL, normal grid with scripted standard pad: cyan
+and amber cleared the regular gantry in 24.98 s and 24.08 s with no walls.
+A third run missed the gantry at 372.52 km/h, entered the apron, braked and
+kept left to earn LEFT SERVICE SHUNT at 28.80 s, also without a wall. The
+prior centre return and no-brake failure passed the focused simulation
+fixture. Run the rendered scenario with RELAY_FLOODGATE=1 and RELAY_SHUNT=1.
