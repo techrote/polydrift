@@ -12,7 +12,10 @@ Retry starts from the same grid without changing your Drive circuit or ranked re
 
 ## Race your first clean line
 
-The first clean finish on each terrain records a pale practice ghost. On Retry,
+The first clean finish on each terrain and selected guide records its own pale
+practice ghost. A guided run must clear its own sweeper gate to set that
+reference; either gate still completes the challenge. Guide Off has a separate
+reference that accepts either line. On Retry,
 it leaves on the same green light and follows the earlier car's actual line,
 including its drift angle. It cannot collide, affect a split, or replace the
 ranked ghost. It disappears when either run falls out of clean comparison or
@@ -44,3 +47,14 @@ entrance, then merged forward and finished at 8199 m (27.32 s). No wall
 contact in either run. The heading cue and low red markers were inspected at
 normal camera scale. This run was unranked and not compared with a clean
 sector reference. Repeat with RELAY_LATE_MERGE=1 and the normal browser tool.
+
+### Per-guide targets
+
+A rendered DevRig Rift to Tide replay from the normal grid saved Cyan/Ice
+at 23.57 s and 3,710 points. The first Amber/Grip attempt started without
+that ghost, then saved its own 22.77 s and 1,982 points. Retry retained and
+showed the Amber ghost even with the menu selector changed to Cyan. The
+overspeed retry finished on the escape apron and did not replace either
+clean reference. All three had zero wall contacts. Synthetic standard pad
+in muted Chrome software WebGL, not a physical-controller test.
+Repeat with RELAY_COMBINED=1, RELAY_COACH=1 and RELAY_GUIDE_GHOST_PROOF=1.

@@ -452,6 +452,7 @@ const freeBasinRoute=document.getElementById("freeBasinRoute");
 const basinRelayTerrain=document.getElementById("basinRelayTerrain");
 const basinRelayCoach=document.getElementById("basinRelayCoach");
 const basinRelayCleanReferences=new Map();
+const basinRelayReferenceKey=(variant,coach)=>variant+":"+coach;
 const relayTerrain={open:'open',rift:'rift-cut',tide:'tidal-reach','rift-tide':'rift-tide',foundry:'foundry',floodgate:'floodgate'};
 function updateRelayBrief(){
   document.getElementById('basinRelayBrief').textContent=relayBrief(relayTerrain[basinRelayTerrain.value],basinRelayCoach.value);
@@ -506,7 +507,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     }
     if(relay){
       if(rift)game.state.route=riftCutCourse(game.state.route);
-      game.state.basinRelay=startBasinRelay(relayVariant,coach,basinRelayCleanReferences.get(relayVariant),document.getElementById("basinRelayGhost").checked);
+      game.state.basinRelay=startBasinRelay(relayVariant,coach,basinRelayCleanReferences.get(basinRelayReferenceKey(relayVariant,coach)),document.getElementById("basinRelayGhost").checked);
     }
     if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom',drill==='crosscurrent-slalom');
     if(sweeper)game.state.sweeper=startSweeper();
@@ -628,7 +629,8 @@ function showResult(state) {
     const run=state.basinRelay;
     const result=relayResult(run);title.textContent=result.title;text.textContent=result.text;
     const clean=cleanRelayReference(run);
-    if(clean&&!basinRelayCleanReferences.has(run.variant))basinRelayCleanReferences.set(run.variant,clean);
+    const key=basinRelayReferenceKey(run.variant,run.coach);
+    if(clean&&!basinRelayCleanReferences.has(key))basinRelayCleanReferences.set(key,clean);
   }else if(state.slalom){
     const run=state.slalom, key=run.crosscurrent?'current':run.mirrored, best=slalomCleanTargets.get(key)??null;
     const result=slalomResult(run,best);title.textContent=result.title;text.textContent=result.text;

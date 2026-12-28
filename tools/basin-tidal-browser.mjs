@@ -28,6 +28,7 @@ const collectorProof=foundry&&process.env.RELAY_COLLECTOR_PROOF==='1';
 const foundryContact=foundry&&process.env.RELAY_FOUNDRY_CONTACT==='1';
 const floodgate=process.env.RELAY_FLOODGATE==='1';
 const ghostProof=floodgate&&process.env.RELAY_GHOST_PROOF==='1';
+const guideGhostProof=coaching&&process.env.RELAY_GUIDE_GHOST_PROOF==='1';
 const course=floodgate?'floodgate':foundry?'foundry':process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
@@ -132,6 +133,19 @@ try {
     if(floodgate||foundry||course==='rift-tide')assert.equal(await page.evaluate(state+".route.basinVariant"),'rift-cut');
     assert.equal(await page.evaluate(car+'.s'),6160);
     assert.equal(await page.evaluate(relay+'.coach'),coaching?(first?'cyan':'amber'):'off');
+    if(guideGhostProof){
+      const ref=await page.evaluate(relay+'.reference');
+      if(key==='recovery'){
+        assert.equal(ref.variant,'rift-tide');
+        assert.ok(ref.tape.length>100);
+        assert.equal(ref.gateTicks.at(-1),rows.right.gridTicks);
+        assert.equal(ref.points,rows.right.points);
+        assert.notEqual(ref.points,rows.left.points);
+        await page.evaluate("(async()=>{globalThis.guideGhostPose=(await import('/src/game/basin-relay.js')).relayGhostPose})()");
+        await wait("!!guideGhostPose("+relay+","+state+".tick) && "+car+".s>6230");
+        await shot("amber-guide-ghost");
+      }else assert.equal(ref,null);
+    }
     if(key!=='left')await page.evaluate('globalThis.relayProbe=setInterval(()=>{const g=__polydrift.game;if(g.playing&&g.state.basinRelay&&__polydrift.player(g.state).s>=6810){clearInterval(relayProbe);document.querySelector("[data-road-mode=grip]").click()}},16)');
     if(floodgate){
       await wait(car+'.s>6450 && '+car+'.s<6510');
@@ -222,6 +236,7 @@ try {
     }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;
+    if(guideGhostProof&&key!=='recovery')assert.match(await page.evaluate("document.querySelector('#overText').textContent"),/First clean run saved for this terrain and line guide/);
     if(floodgate&&process.env.RELAY_REFERENCE_PROOF==='1'){
       const resultText=await page.evaluate("document.querySelector('#overText').textContent");
       const ref=await page.evaluate(relay+'.reference');

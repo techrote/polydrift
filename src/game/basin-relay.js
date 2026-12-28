@@ -337,6 +337,8 @@ export function relayGhostPose(run,tick){
 }
 export function cleanRelayReference(run){
   if(!run.result||run.result.walls||run.result.misses||run.result.runout!=='SERVICE GANTRY'||run.greenTick===null||run.splits.length!==RELAY.gates.length)return null;
+  const guide=relayCoach(run);
+  if(guide&&run.result.line!==RELAY.gates[2].lanes[guide.lane].name)return null;
   const tape=run.ghostTape?.length>1&&run.ghostTape.at(-1)[0]===run.splits.at(-1)-run.greenTick?
     Object.freeze(run.ghostTape.map(sample=>Object.freeze([...sample]))):null;
   return Object.freeze({variant:run.variant,gateTicks:Object.freeze(run.splits.map(t=>t-run.greenTick)),points:run.result.points,tape});
@@ -359,5 +361,6 @@ export function relayResult(run){
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
     (r.runoutMiss?' / '+r.runoutMiss:'')+' / unranked.'+
     (run.reference?(r.misses?'\nRecovery finish: not compared at the gantry.':r.gridTicks===null?'':'\nFirst clean run: '+relayDelta(r.gridTicks-run.reference.gateTicks.at(-1))+' / '+(r.points-run.reference.points>0?'+':'')+(r.points-run.reference.points)+' banked points vs reference.'):
-      cleanRelayReference(run)?'\nFirst clean run saved as this terrain\'s practice reference until you close or reload.':'')};
+      cleanRelayReference(run)?'\nFirst clean run saved for this terrain and line guide until you close or reload.':
+      !r.misses&&!r.walls&&relayCoach(run)?'\nClean finish on the other line; this guide\'s practice reference was not saved.':'')};
 }
