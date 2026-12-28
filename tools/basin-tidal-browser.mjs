@@ -24,6 +24,7 @@ const coaching=process.env.RELAY_COACH==='1';
 const brakeProof=process.env.RELAY_BRAKE_PROOF==='1';
 const islandProof=process.env.RELAY_ISLAND_PROOF;
 const foundry=process.env.RELAY_FOUNDRY==='1';
+const collectorProof=foundry&&process.env.RELAY_COLLECTOR_PROOF==='1';
 const foundryContact=foundry&&process.env.RELAY_FOUNDRY_CONTACT==='1';
 const floodgate=process.env.RELAY_FLOODGATE==='1';
 const ghostProof=floodgate&&process.env.RELAY_GHOST_PROOF==='1';
@@ -76,7 +77,7 @@ try {
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
       const braking=globalThis.relayEarly?7650:RELAY.brakeCue;
-      const target=s.basinRelay.variant==='floodgate'&&s.basinRelay.runoutMiss?60:globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:79):raw;
+      const target=s.basinRelay.variant==='floodgate'&&s.basinRelay.runoutMiss?60:globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:globalThis.relayLaunch?56:79):raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
@@ -96,7 +97,7 @@ try {
   };
   const receipt=()=>page.evaluate('({...'+relay+'.result,distance:'+car+'.s,title:document.querySelector("#overTitle").textContent,moves:'+state+'.drift.modeChanges})');
   const rows={};
-  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>(!foundryContact||id==='left')&&(!brakeProof||id==='right')&&(!islandProof||id!=='recovery')&&(islandProof!=='right'||id==='right'))){
+  for(const [key,offset,jet,expect] of [['left',0,false,'LEFT LINE'],['right',1,false,'RIGHT LINE'],['recovery',1,false,'RIGHT LINE']].filter(([id])=>(!foundryContact||id==='left')&&(!brakeProof||id==='right')&&(!(islandProof||collectorProof)||id!=='recovery')&&(islandProof!=='right'||id==='right'))){
     const first=brakeProof||islandProof==='right'||key==='left';
     if(coaching){
       if(key==='right')await page.evaluate("document.querySelector('#overBack').click()");
@@ -110,7 +111,7 @@ try {
       }
     }
     if(ghostProof&&key==='recovery')await page.evaluate("document.querySelector('#basinRelayGhost').checked=false");
-    await page.evaluate('globalThis.foundryContact='+foundryContact+';globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch=false;'+
+    await page.evaluate('globalThis.foundryContact='+foundryContact+';globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch='+collectorProof+';'+
       (first||(coaching&&key==='right')?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
     await wait(relay+' && '+state+'.lights<60');
@@ -141,6 +142,13 @@ try {
       await wait(car+'.s>6470 && '+car+'.s<6535');
       assert.match(await page.evaluate(hud+'.textContent'),/FOUNDRY SPLIT/);
       await shot('foundry-approach-'+key);
+      if(collectorProof){
+        await wait(car+'.s>=6610 && '+car+'.s<6660');
+        const live=await page.evaluate('({x:'+car+'.x,s:'+car+'.s,fuel:'+car+'.ice.charge,extra:'+relay+'.collectorCharge||0,cue:'+hud+'.textContent})');
+        if(key==='left'){assert.ok(live.extra>.12,JSON.stringify(live));assert.match(live.cue,/COLLECTOR \/ RELEASE JET/);}
+        else assert.equal(live.extra,0);
+        await shot('foundry-collector-'+key);
+      }
     }
     if(ghostProof){
       await page.evaluate("(async()=>{globalThis.practiceGhostPose=(await import('/src/game/basin-relay.js')).relayGhostPose})()");
@@ -225,6 +233,11 @@ try {
       assert.deepEqual(row.floodSides,[offset===0?'LEFT':'RIGHT','LEFT']);
       assert.equal(row.floodContact,0);
       assert.match(await page.evaluate("document.body.textContent"),offset===0?/OUTSIDE ARC/:/CROSS-CUT/);
+    }
+    if(collectorProof){
+      row.collectorCharge=await page.evaluate(relay+'.collectorCharge||0');
+      assert.ok(key==='left'?row.collectorCharge>.18:row.collectorCharge===0,JSON.stringify(row));
+      assert.ok(row.launch.charge<.78,JSON.stringify(row.launch));
     }
     console.log(key,JSON.stringify(row));
     if(floodgate){

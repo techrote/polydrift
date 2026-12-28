@@ -3,7 +3,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
-import { currentAt, tidalAt, floodWashAt } from './basin-current.js';
+import { currentAt, tidalAt, floodWashAt, FOUNDRY_COLLECTOR, foundryCollectorAt } from './basin-current.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
@@ -195,4 +195,22 @@ export function iceStep(state,car,mask,dt){
   car.dirt=shoulder>RUMBLE?1:0;
   car.jet=lit ? 1 : 0;
   if(!lit)k.charge=Math.min(1,k.charge+dt*(.07+(car.slipAngle>.24&&car.speed>9&&bodyAlong>0?.19:0)));
+  const relay=state.basinRelay, collector=FOUNDRY_COLLECTOR;
+  if(basin&&relay?.variant==='foundry'&&car.s>collector.from&&oldS<collector.to){
+    const front=Math.max(collector.from,oldS,relay.collectorFront??collector.from);
+    const nextFront=Math.min(collector.to,car.s);
+    // Distance, not elapsed time: standing, reversing and repeating the
+    // same strip cannot mint charge. Reserve the ground even while boosting.
+    if(alongNew>0&&nextFront>front){
+      relay.collectorFront=nextFront;
+      if(!jetHeld&&!block&&car.slipAngle<.47){
+        const middle=(nextFront+front)/2, x=(oldX+car.x)/2;
+        const actual=Math.min(1-k.charge,.0058*(nextFront-front)*foundryCollectorAt(middle,x));
+        if(actual>0){
+          k.charge+=actual;
+          relay.collectorCharge=(relay.collectorCharge??0)+actual;
+        }
+      }
+    }
+  }
 }

@@ -24,3 +24,23 @@ The 390×740 scripted browser runs use the standard pad and normal mode selectio
 The lit wedge now has the same angled collision faces as its visible nose. A glancing strike sheds speed and deflects the car toward the side it actually hit, instead of bouncing straight back from a flat face. Steer clear along that lit edge; switching to Grip at a manageable pace can help regain the line. You still lose speed and the result still reports the contact. No extra checkpoint, traction boost or automatic steering is added.
 
 A 390x740 Chrome software-WebGL run used standard pad input from the grid, deliberately aimed at the wedge at roughly 34 m/s, then switched to Grip using the normal controls. The on-hit HUD appeared; it passed the left side, all five gates and the service gantry in 27.35 s with 724 banked points and two wall contacts. No pose changes, reset or forced finish. An earlier uncontrolled fast strike was not recovered by the scripted driver; this is a demonstrated recovery, not a guarantee for every approach. Reproduce with RELAY_FOUNDRY=1 and RELAY_FOUNDRY_CONTACT=1 in tools/basin-tidal-browser.mjs.
+
+## Take the collector or bypass it
+
+The cyan chevrons at the left of the casting bed lead onto a flush charge
+collector at 6568–6672 m. Release Jet and roll straight across the plates
+to put charge back into the same tank you use at the grid and the runout.
+The dry amber side leaves the collector out of the line and still feeds into
+the right-side current later. Neither path is required to finish. Charging gives
+no speed impulse and no drift points. It is earned only on newly covered
+forward ground, so parking, reversing or crossing a charged section again
+does not yield extra fuel. Finish, retry and ranked record rules are unchanged.
+
+Isolated rendered Chrome/WebGL, real input adapter via scripted controller,
+both from the standing grid with launch jet: cyan stayed in Ice and collected
+19 percentage points of extra jet charge, finished clean in 24.08 s with
+3,514 points. Amber went around the dry side, switched to Grip, rode the
+current and finished clean in 23.93 s with 1,379 points and no collector
+charge. Both used the same Service Gantry finish, without contact or gate
+misses. These are representative different drives, not an isolated
+timing comparison or a human lap. No runout jet was required in either proof.

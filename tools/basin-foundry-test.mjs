@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {makeState,worldOf} from '../src/game/state.js';
+import {foundryCollectorAt} from '../src/game/basin-current.js';
 import {freshDrift} from '../src/game/drift.js';
-import {driftCourse,freshIceKart,iceStep} from '../src/game/ice-kart.js';
+import {driftCourse,freshIceKart,iceStep,NITRO} from '../src/game/ice-kart.js';
 import {FOUNDRY_BED, relayObstacleHit, foundryLead,startBasinRelay,stepBasinRelay,relayUsesRift,relayUsesTide,relayBrief} from '../src/game/basin-relay.js';
 const {from,to,centre,half}=FOUNDRY_BED;
 assert.equal(relayObstacleHit('foundry',from-2,-10,to+4,-10,1),null);
@@ -33,3 +34,24 @@ function contact(variant){
 const old=contact('rift-tide'),foundry=contact('foundry');
 assert.ok(old.walls===0&&old.s>from+2&&foundry.walls>0&&foundry.s<from+15,{old,foundry});
 console.log(JSON.stringify({old,foundry}));
+
+assert.equal(foundryCollectorAt(6640,-10),1);
+assert.equal(foundryCollectorAt(6640,11),0);
+assert.equal(foundryCollectorAt(6700,-10),0);
+function collector(variant,x,sign=1,front=0,mask=0){
+ const s=makeState({route:'pass'});s.route=driftCourse(s.route,'basin');s.drift=freshDrift();
+ s.drift.handling=s.drift.initialHandling='grip';s.basinRelay=startBasinRelay(variant);s.lights=0;
+ const c=s.cars[0],at=6630,angle=worldOf(s.route,at,x).a;
+ Object.assign(c,{s:at,x,speed:50,ice:freshIceKart(angle,50*sign)});
+ c.ice.charge=.18;s.basinRelay.collectorFront=front;
+ for(let i=0;i<15;i++){s.tick++;iceStep(s,c,mask,1/60);}
+ return {s:c.s,charge:c.ice.charge,extra:s.basinRelay.collectorCharge??0};
+}
+const plus=collector('foundry',-10);
+assert.ok(plus.extra>.05,plus);
+assert.equal(collector('foundry',12).extra,0);
+assert.equal(collector('floodgate',-10).extra,0);
+assert.equal(collector('foundry',-10,-1).extra,0);
+assert.equal(collector('foundry',-10,1,6672).extra,0);
+assert.equal(collector('foundry',-10,1,0,NITRO).extra,0);
+console.log('Foundry collector one-way / non-jet / scoped charge',plus);

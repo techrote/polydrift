@@ -32,3 +32,12 @@ export function floodWashAt(s,x){
  if(s<=from||s>=to||x<=left||x>=right)return 0;
  return ease((s-from)/13)*ease((to-s)/18)*ease((x-left)/2)*ease((right-x)/3);
 }
+
+// The foundry salvages heat into jet charge only while rolling over the
+// collector. The painted strip, HUD and driving all share these bounds.
+export const FOUNDRY_COLLECTOR=Object.freeze({from:6568,to:6672,left:-19,right:-6});
+export function foundryCollectorAt(s,x){
+ const {from,to,left,right}=FOUNDRY_COLLECTOR;
+ if(s<=from||s>=to||x<=left||x>=right)return 0;
+ return ease((s-from)/15)*ease((to-s)/15)*ease((x-left)/2)*ease((right-x)/2);
+}

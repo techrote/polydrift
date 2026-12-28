@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -265,6 +265,23 @@ export function drawBasinRelay(g,state,car){
    const d=Math.min(10,to-s), a=s+d/2;
    box(g,r,a,centre-half,2*half,1.6,d,0,BASE);
    box(g,r,a,centre-half+.45,2*half-.90,2,d,1.6,casting);
+  }
+  const collector=FOUNDRY_COLLECTOR;
+  // Flush ceramic plates and paired strips on the actual charging footprint.
+  for(let s=collector.from;s<collector.to;s+=8){
+   if(s<car.s-12||s>car.s+170)continue;
+   const d=Math.min(8,collector.to-s);
+   face(g,r,md(45,83,90),[s,collector.left,.48],[s+d,collector.left,.48],
+     [s+d,collector.right,.48],[s,collector.right,.48]);
+   g.emissive=1.4;
+   for(const x of [collector.left,collector.right-.48])
+    face(g,r,MINT,[s,x,.59],[s+d-.4,x,.59],[s+d-.4,x+.48,.59],[s,x+.48,.59]);
+   if(d>=6){
+    const mid=(collector.left+collector.right)/2;
+    face(g,r,MINT,[s+1,mid-2.3,.60],[s+4,mid,.60],[s+5.4,mid,.60],[s+2.4,mid-2.3,.60]);
+    face(g,r,MINT,[s+1,mid+2.3,.60],[s+4,mid,.60],[s+5.4,mid,.60],[s+2.4,mid+2.3,.60]);
+   }
+   g.emissive=0;
   }
   for(const [i,s] of [shoulder+3,from+29,from+58,from+87,to-3].entries()){
    box(g,r,s,centre-half+.5,2*half-1,8,5,1.7,iron);
