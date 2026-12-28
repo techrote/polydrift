@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -309,6 +309,25 @@ export function drawBasinRelay(g,state,car){
    }
   }
   for(const x of [TIDAL_REACH.left,TIDAL_REACH.right])post(TIDAL_REACH.from,x,mint);
+ }
+ if(run.variant==='floodgate'&&car.s>FLOOD_BRAKE_CAISSON.from-245&&car.s<FLOOD_BRAKE_CAISSON.to+22){
+  const {from,to,centre,half}=FLOOD_BRAKE_CAISSON;
+  const concrete=md(73,87,95), hazard=md(248,191,82);
+  const width=half*2;
+  g.emissive=0;
+  for(let s=from;s<to;s+=12){
+   const d=Math.min(12,to-s),at=s+d*.5;
+   box(g,r,at,centre-half,width,1.9,d,0,concrete);
+   box(g,r,at,centre-half+.16,width-.32,.26,d,1.9,BASE);
+   if(s+2<to){
+    g.emissive=1.6;
+    box(g,r,s+Math.min(d*.5,4),centre-half+.08,.3,.25,Math.min(d,3),2.11,hazard);
+    box(g,r,s+Math.min(d*.5,4),centre+half-.38,.3,.25,Math.min(d,3),2.11,hazard);
+    g.emissive=0;
+   }
+  }
+  box(g,r,from+.6,centre-half,width,1.9,1.2,0,AMBER);
+  box(g,r,to-.6,centre-half,width,1.9,1.2,0,AMBER);
  }
  if(run.variant==='floodgate'&&!run.runoutMiss&&run.splits.length>=3&&car.s<RELAY.gates[4].at){
   for(const lane of [0,1]){

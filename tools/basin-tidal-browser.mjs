@@ -157,6 +157,11 @@ try {
       assert.ok(offset===0?witness.x<0:witness.x>8,JSON.stringify(witness));
       assert.match(witness.hud,offset===0?/STAY SHELTERED/:/USE CURRENT/);
       await shot('spillway-route-'+key);
+      await wait(car+'.s>=7730 && '+car+'.s<7790');
+      const brakeLane=await page.evaluate('({x:'+car+'.x,hud:'+hud+'.textContent})');
+      assert.ok(offset===0?brakeLane.x<-2.75:brakeLane.x>2.75,JSON.stringify(brakeLane));
+      assert.match(brakeLane.hud,/BRAKE IN LANE|HOLD LANE/);
+      await shot('braking-caisson-'+key);
     }
     if(key==='right'&&!floodgate){
       await wait(car+'.s>7520');

@@ -96,6 +96,9 @@ export function foundryBedHit(s0,x0,s1,x1,margin){
 }
 // Free-flowing spaces between two actual gate housings, not hidden checkpoints.
 // A wide outer arc avoids the first drum; the inner cut changes sides before the second.
+// A separate concrete caisson makes the braking lanes physically distinct.
+// It ends before either driver needs to move toward the service gantry.
+export const FLOOD_BRAKE_CAISSON=Object.freeze({from:7705,to:7818,centre:0,half:1.15});
 export const FLOOD_BAFFLES=Object.freeze([
   {from:6525,to:6559,centre:-3,half:3.5},
   {from:6662,to:6710,centre:6,half:4.5}
@@ -119,6 +122,10 @@ export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
     if(hit)return hit;
   }
   if(variant==='floodgate'){
+    if(Math.max(s0,s1)>=FLOOD_BRAKE_CAISSON.from-margin&&Math.min(s0,s1)<=FLOOD_BRAKE_CAISSON.to+margin){
+      const hit=relayIslandHit(s0,x0,s1,x1,margin,FLOOD_BRAKE_CAISSON);
+      if(hit)return {...hit,brakeCaisson:true};
+    }
     for(const [index,baffle] of FLOOD_BAFFLES.entries()){
       if(Math.max(s0,s1)<baffle.from-margin||Math.min(s0,s1)>baffle.to+margin)continue;
       const hit=relayIslandHit(s0,x0,s1,x1,margin,baffle);
@@ -136,7 +143,7 @@ export const relayBrakeAt=run=>relayCoach(run)?.brakeAt??RELAY.brakeCue;
 export function relayBrief(variant,coach){
   const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
-  const island=relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
+  const island=variant==='floodgate'?' Hold your braking lane until the centre caisson ends.':relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
   const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
   if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
@@ -258,7 +265,9 @@ export function relayHUD(run,distance,car,tick){
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
     i===4&&flood&&distance<RELAY_ISLAND.to?(run.line==='RIGHT LINE'?'KEEP RIGHT OF PUMP ISLAND':'KEEP LEFT OF PUMP ISLAND'):
-    i===4&&distance<early?'BRAKE BOARDS AHEAD':i===4&&car?(relayApproachCue(run,car)??hint):hint;
+    i===4&&flood&&distance>=FLOOD_BRAKE_CAISSON.from-58&&distance<FLOOD_BRAKE_CAISSON.to?
+      (run.brakeCaissonContact?'CAISSON HIT / KEEP TO ONE SIDE':(car?.speed*3.6>RELAY.gates[4].maxKmh?'BRAKE IN LANE / NO CROSSOVER':'HOLD LANE / GANTRY AHEAD')):
+    i===4&&distance<early?'BRAKE BOARDS AHEAD' :i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
   return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round((insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
