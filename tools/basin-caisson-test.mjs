@@ -5,7 +5,7 @@ import { player,worldOf } from '../src/game/state.js';
 import { freshDrift } from '../src/game/drift.js';
 import { driftCourse,wrapAngle } from '../src/game/ice-kart.js';
 import { setRoadMode } from '../src/game/road-modes.js';
-import { RELAY,FLOOD_BRAKE_CAISSON as cask,riftCutCourse,floodLead,floodRunout,startBasinRelay,stepBasinRelay,relayObstacleHit,relayHUD } from '../src/game/basin-relay.js';
+import { RELAY,FLOOD_RETURN,floodReturnCleared,FLOOD_BRAKE_CAISSON as cask,riftCutCourse,floodLead,floodRunout,startBasinRelay,stepBasinRelay,relayObstacleHit,relayHUD } from '../src/game/basin-relay.js';
 
 const middle=(cask.from+cask.to)/2;
 assert.equal(relayObstacleHit('rift-tide',cask.from-3,0,cask.from+4,0,1.6),null);
@@ -19,7 +19,12 @@ for(const lane of [0,1]){
 assert.equal(relayObstacleHit('floodgate',cask.to+4,-5,cask.to+9,5,1.6),null);
 assert.match(relayHUD({...startBasinRelay('floodgate'),splits:[0,1,2,3]},middle,{speed:82}),/BRAKE IN LANE/);
 
-function drive(lane,fast=false,earlyCross=false){
+assert.equal(floodReturnCleared(8239,0,60,8241,0,60),true);
+assert.equal(floodReturnCleared(8270,0,75,8272,0,70),false);
+assert.equal(floodReturnCleared(8270,12,55,8272,12,55),false);
+assert.equal(floodReturnCleared(8272,0,60,8270,0,60),false);
+assert.equal(floodReturnCleared(8260,20,60,8260,0,60),false);
+function drive(lane,fast=false,earlyCross=false,skipBrake=false){
  const state=makeRace({route:RELAY.route,mode:'qual',seed:9});
  state.drift=freshDrift();
  state.drift.handling=state.drift.initialHandling='ice';
@@ -41,16 +46,22 @@ function drive(lane,fast=false,earlyCross=false){
         .25*wrapAngle(heading-(p.ice?.heading??now.a))-.1*(p.ice?.omega??0);
   const bend=Math.abs(wrapAngle(worldOf(state.route,p.s+v*1.14+25,0).a-now.a));
   const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
-  const target=!fast&&p.s>=(lane===0?7650:RELAY.brakeCue)?60:p.s>=6430&&p.s<6720?Math.min(raw,56):raw;
+  const target=fast&&r.runoutMiss&&!skipBrake?60:!fast&&p.s>=(lane===0?7650:RELAY.brakeCue)?60:p.s>=6430&&p.s<6720?Math.min(raw,56):raw;
   const move=(steer<-.048?BTN.LEFT:steer>.048?BTN.RIGHT:0)|(v>target+3?BTN.DOWN:0)|(v<target?BTN.UP:0);
   const s0=p.s;
   step(state,move);
   if(r.greenTick===null&&state.lights<=0)r.greenTick=state.tick;
   stepBasinRelay(r,state.tick,p,state.drift.banked,state.events.some(e=>e.mine&&e.t==='wall'));
   if(s0<middle&&p.s>=middle)span={x:p.x,kmh:p.speed*3.6};
+  if(skipBrake&&p.s>FLOOD_RETURN.to+2)break;
  }
  const value={...r.result,span,switchTick,brakeCaissonContact:r.brakeCaissonContact??false};
  console.log(JSON.stringify({lane,fast,earlyCross,...value,final:p.s}));
+ if(skipBrake){
+  assert.ok(r.apronTick>0&&r.result===null&&p.s>FLOOD_RETURN.to);
+  assert.match(relayHUD(r,p.s,p),/RETURN MISSED/);
+  return;
+ }
  assert.ok(r.result&&span);
  if(earlyCross){
   assert.ok(r.brakeCaissonContact&&r.result.walls>0);
@@ -59,7 +70,11 @@ function drive(lane,fast=false,earlyCross=false){
  }
  assert.ok(!r.brakeCaissonContact&&r.result.walls===0);
  assert.ok(lane===0?span.x<-2.75:span.x>2.75);
- assert.equal(r.result.runout,fast?'ESCAPE APRON':'SERVICE GANTRY');
+ assert.equal(r.result.runout,fast?'DRAINAGE RETURN':'SERVICE GANTRY');
+ if(fast){
+  assert.ok(r.result.apronTick>0&&r.result.gridTicks>r.result.apronTick);
+  assert.ok(p.s>=FLOOD_RETURN.at&&p.s<=FLOOD_RETURN.to+2&&p.speed*3.6<=FLOOD_RETURN.maxKmh+1);
+ }
  return value;
 }
 const lhs=drive(0),rhs=drive(1),miss=drive(1,true);
@@ -67,3 +82,5 @@ assert.ok(lhs.points>rhs.points&&rhs.tidalTicks>0&&lhs.tidalTicks===0);
 assert.equal(miss.runoutMiss,'Too fast at gantry');
 
 assert.ok(drive(0,false,true).brakeCaissonContact);
+
+drive(1,true,false,true);

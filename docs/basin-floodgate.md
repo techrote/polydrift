@@ -45,3 +45,12 @@ From the normal standing grid in the deterministic game simulation, cyan Ice cle
 Floodgate Works alone now has a dark, shallow wash ribbon on the right of the braking caisson from 7690 m to 7824 m. It tapers in and out with the lane edges. The wet core reduces braking force by up to 26% and sideways tyre recovery by up to 15%; it has no automatic steering or speed cut. The cyan lane stays dry and unchanged. For the amber line, straighten in the current and start braking before the wash rather than relying on a late correction. Neither the current nor the service gantry's acceptance changes.
 
 `node tools/basin-wash-test.mjs` compares equal entry speeds and unchanged geometry on the wet band versus the sibling relay with no wash. `node tools/basin-caisson-test.mjs` verifies both normal standing-grid lines and the existing physical recovery branches under the new traction. These are scripted simulation checks, not human drive times.
+
+## Drainage Return: save an overspeed run
+
+Floodgate Works now treats the red escape apron as an entry, not a finish. After a missed service gantry, enter the apron between the red marks, then brake and centre the car in the marked Drainage Return strip. It accepts forward motion at or below 240 km/h between 8240 and 8370 m, within 10 m of centre. The full strip counts, not just its leading edge: you can enter fast or slightly wide and still correct before its end. The finish remains unranked and never replaces a clean gantry reference. Other Basin Relay variants retain their original apron finish.
+
+Standing-grid simulation with ordinary controls: both clean lines still reach the service gantry, and the right line can recover after a 372 km/h miss without contact. Driving all the way through the return without braking does not finish. `node tools/basin-caisson-test.mjs` checks both outcomes and the return strip's speed, width and direction together.
+
+
+DevRig headless Chrome software WebGL, normal scripted gamepad input from the grid: cyan Ice 24.98 s, amber Grip 24.08 s, and overspeed amber recovered in 27.95 s after missing at 373 km/h. All three had no wall contact. The rendered cue and result were inspected; Retry preserved the clean reference, and Back restored the unchanged Monza GP setup. These are not human or hardware performance timings.

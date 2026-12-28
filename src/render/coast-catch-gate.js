@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -394,6 +394,19 @@ export function drawBasinRelay(g,state,car){
     for(const x of [-half,half])stripe(s,x-1.5,x+1.5,RED);
    }
   }
+ }
+ if(run.variant==='floodgate'&&run.runoutMiss&&car.s>FLOOD_RETURN.at-250&&car.s<FLOOD_RETURN.to+25){
+  const {at,to,half,maxKmh}=FLOOD_RETURN;
+  const ink=run.apronTick!=null&&car.speed*3.6<=maxKmh&&Math.abs(car.x)<=half?MINT:RED;
+  g.emissive=1.6;
+  for(const s of [at,to]){
+   for(const x of [-half,half])post(s,x,ink);
+   stripe(s,-half,half,ink);
+  }
+  for(let s=at+8;s<to-4;s+=12)
+   for(const x of [-half,half])stripe(s,x-.9,x+.9,ink);
+  for(let s=at-60;s<at;s+=18)
+   for(const side of [-1,1])face(g,r,RED,[s,side*4,.61],[s+6,0,.61],[s+2,side*1.1,.61]);
  }
  if(run.recovering&&car.s>RELAY.rejoin.at-200&&car.s<RELAY.rejoin.at+30){
   const {at:s,half}=RELAY.rejoin;

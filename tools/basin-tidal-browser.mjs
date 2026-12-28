@@ -75,7 +75,7 @@ try {
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
       const braking=globalThis.relayEarly?7650:RELAY.brakeCue;
-      const target=globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:79):raw;
+      const target=s.basinRelay.variant==='floodgate'&&s.basinRelay.runoutMiss?60:globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:79):raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
@@ -179,6 +179,11 @@ try {
       console.log('live gantry cue',cue);
       await shot('gantry-approach');
     }
+    if(floodgate&&key==='recovery'){
+      await wait(relay+'.apronTick!=null && '+relay+'.result===null');
+      assert.match(await page.evaluate(hud+'.textContent'),/DRAINAGE RETURN/);
+      await shot('drainage-return');
+    }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;
     if(floodgate&&process.env.RELAY_REFERENCE_PROOF==='1'){
@@ -211,9 +216,10 @@ try {
     assert.equal(row.misses,key==='recovery'?1:0);
     if(foundryContact){assert.ok(row.walls>0&&row.foundryContact);assert.match(await page.evaluate('document.body.textContent'),/AFTER CONTACT/);}
     else if(!floodgate)assert.equal(row.walls,0);
-    assert.equal(row.runout,key==='recovery'?'ESCAPE APRON':'SERVICE GANTRY');
-    const end=key==='recovery'?8150:7930;
-    assert.ok(row.distance>=end&&row.distance<end+15);
+    assert.equal(row.runout,key==='recovery'?(floodgate?'DRAINAGE RETURN':'ESCAPE APRON'):'SERVICE GANTRY');
+    const end=key==='recovery'?(floodgate?8240:8150):7930;
+    assert.ok(row.distance>=end&&row.distance<end+(floodgate&&key==='recovery'?132:15));
+    if(floodgate&&key==='recovery'){assert.ok(row.apronTick>0&&row.gridTicks>row.apronTick&&row.entryKmh>250);await shot('drainage-result');}
     if(key==='left')assert.equal(row.tidalTicks,0);
     else assert.ok(row.tidalTicks>45&&row.moves.length===1&&row.moves[0].to==='grip');
     assert.equal(row.jetTicks,0);
