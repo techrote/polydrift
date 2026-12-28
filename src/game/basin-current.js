@@ -41,3 +41,15 @@ export function foundryCollectorAt(s,x){
  if(s<=from||s>=to||x<=left||x>=right)return 0;
  return ease((s-from)/15)*ease((to-s)/15)*ease((x-left)/2)*ease((right-x)/2);
 }
+
+// Exhaust pulses spill over the amber runout, not the cyan lee. Course
+// distance, lateral falloff and phase are shared by physics and plume cues.
+export const FOUNDRY_VENT=Object.freeze({from:7486,to:7605,left:7,right:23});
+export function foundryVentPulse(seconds){
+ return .32+.68*(.5+.5*Math.sin(seconds*Math.PI*1.3))**2;
+}
+export function foundryVentAt(s,x,seconds){
+ const {from,to,left,right}=FOUNDRY_VENT;
+ if(s<=from||s>=to||x<=left||x>=right)return 0;
+ return ease((s-from)/23)*ease((to-s)/24)*ease((x-left)/4)*ease((right-x)/4)*foundryVentPulse(seconds);
+}

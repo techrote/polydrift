@@ -3,7 +3,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
-import { currentAt, tidalAt, floodWashAt, FOUNDRY_COLLECTOR, foundryCollectorAt } from './basin-current.js';
+import { currentAt, tidalAt, floodWashAt, FOUNDRY_COLLECTOR, foundryCollectorAt, foundryVentAt } from './basin-current.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
@@ -84,6 +84,13 @@ export function iceStep(state,car,mask,dt){
     const thrust=tidalAt(car.s,car.x)*dt;
     k.vx+=(Math.sin(road.a)*24+Math.cos(road.a)*2.8)*thrust;
     k.vz+=(Math.cos(road.a)*24-Math.sin(road.a)*2.8)*thrust;
+  }
+  const vent=basin&&state.basinRelay?.variant==='foundry'?foundryVentAt(car.s,car.x,state.tick/60):0;
+  if(vent>0){
+    // A normal impulse applied against the same wheel and momentum model.
+    const cross=14*vent*dt;
+    k.vx+=Math.cos(road.a)*cross;
+    k.vz-=Math.sin(road.a)*cross;
   }
   const vx0=k.vx,vz0=k.vz;
   const v=Math.hypot(vx0,vz0);

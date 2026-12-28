@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR,FOUNDRY_VENT,foundryVentPulse} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -300,6 +300,25 @@ export function drawBasinRelay(g,state,car){
     const x=foundryLead(s,side),y=foundryLead(s+7,side);
     face(g,r,ink,[s,x-.62,.58],[s+7,y-.62,.58],[s+7,y+.62,.58],[s,x+.62,.58]);
    }
+   g.emissive=0;
+  }
+ }
+ if(run.variant==='foundry'&&car.s>FOUNDRY_VENT.from-210&&car.s<FOUNDRY_VENT.to+55){
+  const {from,to,left,right}=FOUNDRY_VENT, pulse=foundryVentPulse(state.tick/60);
+  const frame=md(57,54,63), pale=md(160,107,73), glow=md(247,119+Math.floor(68*pulse),48);
+  for(const s of [from+9,from+50,to-17]){
+   if(s<car.s-12||s>car.s+190)continue;
+   // Outside the driving band: fan rig remains a landmark, not hidden collision.
+   g.emissive=0;
+   box(g,r,s,right+2,4.8,5,8,0,frame);
+   box(g,r,s,right+1.5,4,2.6,5.5,3.2,pale);
+   box(g,r,s,right+2,3.5,1,4.3,5.8,frame);
+   g.emissive=.6+pulse;
+   for(const x of [left+.4,left+4,left+8,left+12]){
+    const z=s+(x-left)*.32;
+    face(g,r,glow,[z,x,.58],[z+.8,x,.58],[z+.8,x+1.7,.58],[z,x+1.7,.58]);
+   }
+   box(g,r,s,right+1.2,.4,1.2,5,4.1,glow);
    g.emissive=0;
   }
  }

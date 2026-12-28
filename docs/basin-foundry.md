@@ -44,3 +44,20 @@ current and finished clean in 23.93 s with 1,379 points and no collector
 charge. Both used the same Service Gantry finish, without contact or gate
 misses. These are representative different drives, not an isolated
 timing comparison or a human lap. No runout jet was required in either proof.
+
+## Exhaust crossing on the exit
+
+On Foundry Circuit only, the amber runout passes three illuminated extraction
+stacks. Their pulse lights show a lateral push toward the outside of the
+current over the 7486–7605 m approach. Countersteer in the current, or stay
+left in the sheltered cyan runout. The force tapers at the ends and sides;
+nothing changes at an artificial split gate. The cyan lane remains exactly
+outside the gust: a matched 45-tick simulation replay in the lee was
+identical with and without it. At one matched amber entry it moved the car
+1.54 m farther outward over those 45 ticks. This is a handling difference,
+not a speed or human-pace guarantee.
+
+Both rendered intervention runs started from the standing grid and cleared
+the Service Gantry with no misses or wall contacts. Cyan Ice finished in
+24.08 s with 3,514 points; amber Grip/current finished in 23.93 s with
+1,362 points. Browser controls were scripted, not human.

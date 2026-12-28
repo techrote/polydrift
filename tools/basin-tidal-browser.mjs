@@ -188,7 +188,14 @@ try {
       assert.match(brakeLane.hud,/BRAKE IN LANE|HOLD LANE/);
       await shot('braking-caisson-'+key);
     }
-    if(key==='right'&&!floodgate){
+    if(foundry&&collectorProof){
+      await wait(car+'.s>=7512 && '+car+'.s<7575');
+      const side=await page.evaluate(car+'.x');
+      assert.ok(key==='left'?side<0:side>7,side);
+      assert.match(await page.evaluate(hud+'.textContent'),/EXHAUST PUSHES OUT/);
+      await shot('foundry-exhaust-'+key);
+    }
+    if(key==='right'&&!floodgate&&!collectorProof){
       await wait(car+'.s>7520');
       assert.match(await page.evaluate(hud+'.textContent'),/RIGHT CURRENT/);
       await shot('tidal-runout');
