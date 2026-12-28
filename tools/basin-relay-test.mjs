@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,startBasinRelay,cleanRelayReference,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt,relayApronEntered} from '../src/game/basin-relay.js';
+import {RELAY,startBasinRelay,cleanRelayReference,relayGhostPose,stepBasinRelay,relayLineOffset,relayHUD,relayResult,relayBrief,relayBrakeAt,relayApronEntered} from '../src/game/basin-relay.js';
 for(const [offset,line] of [[-9,'LEFT LINE'],[9,'RIGHT LINE'],[0,'RECOVERY LINE']]){
  const run=startBasinRelay(), car={s:RELAY.spawn,x:0,speed:60,ice:{boost:0,charge:.75}};
  let tick=12;
@@ -103,4 +103,28 @@ Object.assign(refRun,{previous:7929,previousX:0,previousSpeed:55,splits:[254,630
 stepBasinRelay(refRun,1478,{s:7931,x:0,speed:55},1300,false);
 assert.match(relayResult(refRun).text,/0.20s AHEAD \/ \+100 banked points/);
 assert.match(relayResult({...refRun,result:{...refRun.result,misses:1}}).text,/not compared at the gantry/);
-console.log('Basin Relay: both sweeper lines, missed-gate recovery, split and jet checks passed.');
+const path=startBasinRelay('floodgate'), car={s:RELAY.spawn,x:0,speed:60,yaw:0};
+path.greenTick=100;
+for(let t=0;!path.result&&t<400;t++){
+ car.s=RELAY.spawn+t*6.5;car.x=car.s>7310&&car.s<7400?-10:0;
+ car.yaw=t<3?3.12:-3.12;
+ stepBasinRelay(path,100+t,car,0,false);
+}
+const archived=cleanRelayReference(path);
+assert.ok(archived.tape.length>40);
+assert.deepEqual(archived.tape[0],[0,RELAY.spawn,0,3.12]);
+assert.equal(archived.tape.at(-1)[0],path.result.gridTicks);
+const retry=startBasinRelay('floodgate','amber',archived);
+retry.greenTick=217;
+assert.equal(relayGhostPose(retry,216),null);
+const pose=relayGhostPose(retry,218.5);
+assert.equal(pose.s,RELAY.spawn+9.75);
+assert.ok(Math.abs(Math.abs(pose.yaw)-Math.PI)<.001,'yaw follows the short arc');
+assert.equal(relayGhostPose(retry,217+path.result.gridTicks),null);
+assert.equal(relayGhostPose({...retry,showGhost:false},218.5),null);
+assert.equal(relayGhostPose({...retry,walls:1},218.5),null);
+assert.equal(relayGhostPose({...retry,misses:1},218.5),null);
+assert.equal(relayGhostPose({...startBasinRelay('tide','off',archived),greenTick:217},218.5),null);
+assert.deepEqual(Object.keys(retry.reference).sort(),['gateTicks','points','tape','variant']);
+assert.ok(Object.isFrozen(archived.tape)&&Object.isFrozen(archived.tape[0]));
+console.log('Basin Relay: lines, recovery, splits and first-clean ghost passed.');

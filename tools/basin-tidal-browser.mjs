@@ -26,6 +26,7 @@ const islandProof=process.env.RELAY_ISLAND_PROOF;
 const foundry=process.env.RELAY_FOUNDRY==='1';
 const foundryContact=foundry&&process.env.RELAY_FOUNDRY_CONTACT==='1';
 const floodgate=process.env.RELAY_FLOODGATE==='1';
+const ghostProof=floodgate&&process.env.RELAY_GHOST_PROOF==='1';
 const course=floodgate?'floodgate':foundry?'foundry':process.env.RELAY_COMBINED?'rift-tide':'tide';
 let browser, page;
 try {
@@ -108,6 +109,7 @@ try {
         await shot('cyan-brief');
       }
     }
+    if(ghostProof&&key==='recovery')await page.evaluate("document.querySelector('#basinRelayGhost').checked=false");
     await page.evaluate('globalThis.foundryContact='+foundryContact+';globalThis.relayLine='+offset+';globalThis.relayJet='+jet+';globalThis.relayFast='+(key==='recovery')+';globalThis.relayEarly='+(key==='left')+';globalThis.relayLaunch=false;'+
       (first||(coaching&&key==='right')?"document.querySelector('[data-menu-page=challenges]').click();document.querySelector('#basinRelay').click()":
       'document.querySelector("#retryResult").click()'));
@@ -139,6 +141,21 @@ try {
       await wait(car+'.s>6470 && '+car+'.s<6535');
       assert.match(await page.evaluate(hud+'.textContent'),/FOUNDRY SPLIT/);
       await shot('foundry-approach-'+key);
+    }
+    if(ghostProof){
+      await page.evaluate("(async()=>{globalThis.practiceGhostPose=(await import('/src/game/basin-relay.js')).relayGhostPose})()");
+      const probe="(()=>{const s=__polydrift.game.state,c=__polydrift.player(s),r=s.basinRelay,g=practiceGhostPose(r,s.tick);return {live:g&&[g.s,g.x],mine:[c.s,c.x],toggle:r.showGhost,ranked:s.ghost,tape:r.reference?.tape?.length??0};})()";
+      const visible=await page.evaluate(probe);
+      assert.equal(visible.ranked,null);
+      if(key==='left')assert.deepEqual([visible.live,visible.tape],[null,0]);
+      else{
+        assert.ok(visible.tape>100);
+        assert.equal(visible.toggle,key==='right');
+        if(key==='right'){
+          assert.ok(visible.live&&Math.abs(visible.live[1]-visible.mine[1])>5,JSON.stringify(visible));
+          await shot('practice-ghost-crosscut');
+        }else assert.equal(visible.live,null);
+      }
     }
     if(foundryContact){
       await wait(relay+'.foundryContact===true');

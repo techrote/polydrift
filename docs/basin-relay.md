@@ -10,6 +10,16 @@ Open **Challenges → Basin Relay** for a continuous unranked run on The Pass, f
 
 Retry starts from the same grid without changing your Drive circuit or ranked records. This challenge doesn't alter the track's normal handling, barriers, or the Classic settings.
 
+## Race your first clean line
+
+The first clean finish on each terrain records a pale practice ghost. On Retry,
+it leaves on the same green light and follows the earlier car's actual line,
+including its drift angle. It cannot collide, affect a split, or replace the
+ranked ghost. It disappears when either run falls out of clean comparison or
+the recording reaches its finish. Turn it off under **Challenges → Race your
+first clean run**; timing deltas still work. The reference stays in this page
+only and cannot leak into a different terrain.
+
 ## DevRig rendered check
 Scripted standard-pad input from the grid in muted Chrome software WebGL
 at 390 × 740. No wall-contact events in any run.

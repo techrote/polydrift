@@ -2,7 +2,7 @@ import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
 import { BasinAfterwake } from './mimir/basin-afterwake.js';
 import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom,drawBasinRelay} from './coast-catch-gate.js';
-import {RELAY} from '../game/basin-relay.js';
+import {RELAY,relayGhostPose} from '../game/basin-relay.js';
 import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
 import { ocean } from '../game/plasma-ocean.js';
@@ -1792,8 +1792,10 @@ export class Renderer {
    * you can hit.
    */
   phantom(state, theme, p) {
-    if (!state.ghost || !state.ghostAt || state.ghostAt.done) return;
-    const car = state.ghostCar;
+    const practice=state.basinRelay;
+    const car=practice?relayGhostPose(practice,state.tick+(state.alpha||0)):
+      state.ghost&&state.ghostAt&&!state.ghostAt.done?state.ghostCar:null;
+    if(!car||practice&&Math.abs(car.s-p.s)<3&&Math.abs(car.x-p.x)<2)return;
     const away = car.s - p.s;
     if (away < -60 || away > 780) return;
     const at = this.at(state, car);
@@ -1817,7 +1819,7 @@ export class Renderer {
      */
     this.rt.stipple = Math.abs(away) < 70 ? 1 : 0;
     const pitch = -Math.atan(at.slope)+(car.icePitch??0);
-    drawRacer(this.rt, car, at.x, at.y, at.z, at.a, tint, this.lightAt, pitch, courseTune(state)?.bodyScale??1);
+    drawRacer(this.rt, car, at.x, at.y, at.z, at.a+(practice?car.yaw:0), tint, this.lightAt, pitch, courseTune(state)?.bodyScale??1);
     this.rt.stipple = 0;
   }
 

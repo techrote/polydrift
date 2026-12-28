@@ -151,8 +151,8 @@ export function relayBrief(variant,coach){
     (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island;
   return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island+(variant==='floodgate'?' If you miss, use the red apron and brake to 240 km/h for the return strip.':'');
 }
-export function startBasinRelay(variant='open',coach='off',reference=null){
-  return {variant,reference:reference?.variant===variant?reference:null,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
+export function startBasinRelay(variant='open',coach='off',reference=null,showGhost=true){
+  return {variant,showGhost,ghostTape:reference?.variant===variant?null:[],reference:reference?.variant===variant?reference:null,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
 }
 export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.result||!Number.isFinite(car.s)||!Number.isFinite(car.x))return run.result;
@@ -161,6 +161,9 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   run.previousX=car.x;
   run.previousSpeed=Number.isFinite(car.speed)?car.speed:0;
   if(wall)run.walls++;
+  if(run.walls||run.misses)run.ghostTape=null;
+  const sample=ghostSample(run,tick,car);
+  if(sample&&sample[0]%3===0)run.ghostTape.push(sample);
   const gate=relayGate(run);
   const advance=s>before&&s-before<25;
   const bedMid=(FOUNDRY_BED.from+FOUNDRY_BED.to)/2;
@@ -222,6 +225,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
     run.splitDelta={ticks:tick-run.greenTick-run.reference.gateTicks[cursor],gate:gate.name,at:tick};
   }
   if(run.splits.length===RELAY.gates.length){
+    if(sample&&run.ghostTape.at(-1)?.[0]!==sample[0])run.ghostTape.push(sample);
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
       walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
   }
@@ -301,9 +305,34 @@ export function relayHUD(run,distance,car,tick){
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
   return relayVariantTitle(run.variant)+' '+(i+1)+'/'+RELAY.gates.length+' / '+name+' '+Math.max(0,Math.round((gate===FLOOD_RETURN&&distance>=at?FLOOD_RETURN.to:insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
 }
+// Sample the committed simulation, not screen frames. The tape is only held
+// in this page, only for the first clean run on each terrain, and never races.
+function ghostSample(run,tick,car){
+  if(!run.ghostTape||run.greenTick===null)return null;
+  const elapsed=tick-run.greenTick;
+  if(elapsed<0||elapsed>65*360||(!run.ghostTape.length&&elapsed!==0))return null;
+  const yaw=Number.isFinite(car.yaw)?car.yaw:0;
+  return [elapsed,car.s,car.x,yaw];
+}
+export function relayGhostPose(run,tick){
+  const tape=run?.reference?.tape;
+  if(!run?.showGhost||run.greenTick===null||!tape||run.walls||run.misses||run.result)return null;
+  const elapsed=tick-run.greenTick;
+  if(!Number.isFinite(elapsed)||elapsed<0||elapsed>=tape.at(-1)[0])return null;
+  let lo=0,hi=tape.length-1;
+  while(hi-lo>1){
+    const mid=(lo+hi)>>1;
+    if(tape[mid][0]<=elapsed)lo=mid;else hi=mid;
+  }
+  const a=tape[lo],b=tape[hi],f=(elapsed-a[0])/(b[0]-a[0]);
+  const turn=Math.atan2(Math.sin(b[3]-a[3]),Math.cos(b[3]-a[3]));
+  return {s:a[1]+(b[1]-a[1])*f,x:a[2]+(b[2]-a[2])*f,yaw:a[3]+turn*f,team:1,speed:0,vx:0,slide:0};
+}
 export function cleanRelayReference(run){
   if(!run.result||run.result.walls||run.result.misses||run.result.runout!=='SERVICE GANTRY'||run.greenTick===null||run.splits.length!==RELAY.gates.length)return null;
-  return Object.freeze({variant:run.variant,gateTicks:Object.freeze(run.splits.map(t=>t-run.greenTick)),points:run.result.points});
+  const tape=run.ghostTape?.length>1&&run.ghostTape.at(-1)[0]===run.splits.at(-1)-run.greenTick?
+    Object.freeze(run.ghostTape.map(sample=>Object.freeze([...sample]))):null;
+  return Object.freeze({variant:run.variant,gateTicks:Object.freeze(run.splits.map(t=>t-run.greenTick)),points:run.result.points,tape});
 }
 function relayDelta(ticks){
   return ticks===0?'ON REFERENCE':(Math.abs(ticks)/60).toFixed(2)+'s '+(ticks<0?'AHEAD':'BEHIND');
