@@ -54,7 +54,7 @@ try {
   await page.evaluate(`(async () => {
     const {worldOf}=await import('/src/game/state.js');
     const {wrapAngle}=await import('/src/game/ice-kart.js');
-    const {RELAY,relayLineOffset,foundryLead,floodLead}=await import('/src/game/basin-relay.js');
+    const {RELAY,relayLineOffset,foundryLead,floodLead,floodRunout}=await import('/src/game/basin-relay.js');
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
       const {game,player}=__polydrift,s=game.state;
       if(!s?.basinRelay||!game.playing)return [];
@@ -64,9 +64,9 @@ try {
       if(s.basinRelay.variant==='foundry'&&c.s<6810)bias=foundryLead(look,globalThis.relayLine===1?1:-1);
       if(s.basinRelay.variant==='floodgate'&&c.s<7370)bias=floodLead(look,globalThis.relayLine);
       if(globalThis.foundryContact&&!s.basinRelay.foundryContact&&c.s<6660)bias=0;
-      if(c.s>=7370&&c.s<7720){
+      if(c.s>=7370&&c.s<(s.basinRelay.variant==='floodgate'?7930:7720)){
         const fade=Math.min(1,Math.max(0,(7720-c.s)/105));
-        bias=(globalThis.relayLine===1?13:-5)*fade;
+        bias=s.basinRelay.variant==='floodgate'?floodRunout(Math.min(7905,look),globalThis.relayLine):(globalThis.relayLine===1?13:-5)*fade;
       }
       const aim=worldOf(s.route,look,bias);
       const heading=Math.atan2(aim.x-now.x,aim.z-now.z);
@@ -151,7 +151,14 @@ try {
       assert.match(await page.evaluate(hud+'.textContent'),/NARROW RIFT/);
       await shot('rift-neck');
     }
-    if(key==='right'){
+    if(floodgate){
+      await wait(car+'.s>=7560 && '+car+'.s<7610');
+      const witness=await page.evaluate('({x:'+car+'.x,hud:'+hud+'.textContent})');
+      assert.ok(offset===0?witness.x<0:witness.x>8,JSON.stringify(witness));
+      assert.match(witness.hud,offset===0?/STAY SHELTERED/:/USE CURRENT/);
+      await shot('spillway-route-'+key);
+    }
+    if(key==='right'&&!floodgate){
       await wait(car+'.s>7520');
       assert.match(await page.evaluate(hud+'.textContent'),/RIGHT CURRENT/);
       await shot('tidal-runout');

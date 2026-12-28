@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {makeState,worldOf} from '../src/game/state.js';
 import {freshDrift} from '../src/game/drift.js';
 import {driftCourse,freshIceKart,iceStep} from '../src/game/ice-kart.js';
-import {FLOOD_BAFFLES,floodLead,relayObstacleHit,relayUsesRift,relayUsesTide,relayBrief,startBasinRelay,relayHUD,relayResult,stepBasinRelay} from '../src/game/basin-relay.js';
+import {FLOOD_BAFFLES,floodLead,floodRunout,RELAY_ISLAND,relayObstacleHit,relayUsesRift,relayUsesTide,relayBrief,startBasinRelay,relayHUD,relayResult,stepBasinRelay} from '../src/game/basin-relay.js';
 assert.ok(relayUsesRift('floodgate')&&relayUsesTide('floodgate'));
 assert.match(relayBrief('floodgate','off'),/cross from right to left/);
 for(const [i,b] of FLOOD_BAFFLES.entries()){
@@ -48,3 +48,12 @@ for(const [xs,label] of [[[-12,-9],'OUTSIDE ARC'],[[11,-9],'CROSS-CUT']]){
  assert.ok(relayResult(r).text.includes(label+' (AFTER CONTACT)'));
 }
 console.log('Floodgate Works: two open lanes, two actual contacts, existing Rift to Tide unaffected.');
+
+for (const lane of [0,1]){
+ for(let s=RELAY_ISLAND.from-3;s<RELAY_ISLAND.to+3;s+=2){
+  const x=floodRunout(s,lane),next=floodRunout(s+2,lane);
+  assert.ok(lane===0?x<0:x>8);
+  assert.equal(relayObstacleHit('floodgate',s,x,s+2,next,1.6),null);
+ }
+ assert.ok(Math.abs(floodRunout(7910,lane))<11);
+}

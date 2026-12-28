@@ -105,6 +105,13 @@ export const FLOOD_LINES=Object.freeze([
   freezeLead([[6400,0],[6480,10],[6540,10],[6620,-9],[6718,-9],[6810,-4],[6990,8],[7140,8],[7320,11],[7365,12],[7435,6],[7500,0]])
 ]);
 export const floodLead=(s,line)=>relayLineOffset({lead:FLOOD_LINES[line]},s);
+// Keep the escape route open: these guides indicate the two playable sides of
+// the existing pump island and converge only once the island is behind the car.
+export const FLOOD_RUNOUT=Object.freeze([
+  freezeLead([[7365,-12],[7455,-6],[7520,-5],[7670,-5],[7750,-4],[7910,-5]]),
+  freezeLead([[7365,12],[7455,13],[7520,13],[7670,13],[7738,8],[7805,4],[7910,5]])
+]);
+export const floodRunout=(s,line)=>relayLineOffset({lead:FLOOD_RUNOUT[line]},s);
 export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
 export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
   if(variant==='foundry'){
@@ -236,6 +243,8 @@ export function relayHUD(run,distance,car,tick){
   const coach=relayCoach(run);
   const early=relayBrakeAt(run);
   const insideApron=i===4&&run.runoutMiss&&distance>=RELAY.apron.at&&distance<RELAY.apron.to;
+  const flood=run.variant==='floodgate';
+  const floodExit=run.line==='RIGHT LINE'?'AMBER / USE CURRENT, THEN MERGE LEFT':'CYAN / STAY SHELTERED, THEN BRAKE';
   const cue=insideApron?'MERGE BETWEEN RED MARKS':distance>=at?'RE-CROSS FORWARD':
     i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?(run.floodContact&&distance<FLOOD_BAFFLES[run.floodContact-1].to?'FLOODGATE HIT / STEER AROUND THE HOUSING':'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN'):
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
@@ -243,10 +252,12 @@ export function relayHUD(run,distance,car,tick){
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
     i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
+    i===3&&flood&&run.line!=='RECOVERY LINE'?floodExit:
     i===3&&coach?(coach.lane===0?'COAST LEFT / CYAN BRAKE BOARDS AHEAD':relayUsesTide(run.variant)?'RIGHT CURRENT / THEN STRAIGHTEN':'STRAIGHTEN / JET OPTIONAL'):
     i===3&&relayUsesTide(run.variant)?'RIGHT CURRENT / CALM LEFT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
+    i===4&&flood&&distance<RELAY_ISLAND.to?(run.line==='RIGHT LINE'?'KEEP RIGHT OF PUMP ISLAND':'KEEP LEFT OF PUMP ISLAND'):
     i===4&&distance<early?'BRAKE BOARDS AHEAD':i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';

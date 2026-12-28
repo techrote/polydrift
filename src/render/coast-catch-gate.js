@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,floodLead,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -310,6 +310,23 @@ export function drawBasinRelay(g,state,car){
   }
   for(const x of [TIDAL_REACH.left,TIDAL_REACH.right])post(TIDAL_REACH.from,x,mint);
  }
+ if(run.variant==='floodgate'&&!run.runoutMiss&&run.splits.length>=3&&car.s<RELAY.gates[4].at){
+  for(const lane of [0,1]){
+   const ink=lane===0?blue:AMBER;
+   g.emissive=coach&&coach.lane!==lane ? .75 : 1.85;
+   for(let s=7390;s<7910;s+=lane===0?22:16){
+    if(s<car.s-12||s>car.s+205)continue;
+    const x=floodRunout(s,lane),y=floodRunout(s+8,lane);
+    if(lane===0)face(g,r,ink,[s,x-.64,.59],[s+8,y-.64,.59],[s+8,y+.64,.59],[s,x+.64,.59]);
+    else for(const side of [-1,1])face(g,r,ink,[s,x+side*1.9,.61],[s+8,y,.61],[s+6,y,.61],[s,x+side*.95,.61]);
+   }
+   const at=lane===0?7650:RELAY.brakeCue;
+   if(car.s>at-175&&car.s<at+12){
+    const edge=floodRunout(at,lane);
+    for(const off of [-5,0,5])stripe(at+off,edge-3,edge+3,ink);
+   }
+  }
+ }
  if(run.splits.length===3&&car.s>RELAY.jetCue-170&&car.s<RELAY.jetCue+18){
   // Three inset strips read as an optional runout marker, not a timing gate.
   g.emissive=2;
@@ -317,7 +334,7 @@ export function drawBasinRelay(g,state,car){
  }
  if(run.splits.length===4){
   const brakeAt=relayBrakeAt(run), brakeInk=coach?.lane===0?blue:AMBER;
-  for(const [s,n] of [[brakeAt,3],[7805,2],[7870,1]]){
+  for(const [s,n] of run.variant==='floodgate'?[[7805,2],[7870,1]]:[[brakeAt,3],[7805,2],[7870,1]]){
    if(car.s<s-160||car.s>s+12)continue;
    for(const sign of [-1,1]){
     const x=sign*15;
