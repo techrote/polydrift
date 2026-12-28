@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RELAY,RIFT_CUT,riftCutCourse,relayHUD,startBasinRelay} from '../src/game/basin-relay.js';
+import {RELAY,RIFT_CUT,riftCutCourse,relayHUD,startBasinRelay,RIFT_LEE_BAFFLES,riftLeeLead,relayObstacleHit} from '../src/game/basin-relay.js';
 import {basinHalf,driftCourse,iceStep,freshIceKart,NITRO} from '../src/game/ice-kart.js';
 import {makeState,nodeAt,worldOf} from '../src/game/state.js';
 import {BTN} from '../src/constants.js';
@@ -72,3 +72,29 @@ assert.ok(ribbed.speed<plain.speed-.22 && ribbed.slip<plain.slip-.06,JSON.string
 for(const mask of [0,BTN.UP,BTN.DOWN|NITRO])assert.deepEqual(catchProbe('rift-tide',catchS,catchX,mask),catchProbe('tidal-reach',catchS,catchX,mask));
 for(const [s,x] of [[catchS,-5],[7640,catchX],[7840,catchX]])assert.deepEqual(catchProbe('rift-tide',s,x,BTN.DOWN),catchProbe('tidal-reach',s,x,BTN.DOWN));
 console.log('Rift catch strip: same-pose 82 m/s entry, brake only:',JSON.stringify({ribbed,plain}));
+
+// The displayed lee windbreak is real, not just painted: the same swept
+// car pose contacts it only in Rift to Tide. Both intended lines remain open.
+for(const part of RIFT_LEE_BAFFLES){
+  assert.equal(relayObstacleHit('rift-tide',part.from-3,part.centre,part.from+3,part.centre,.8)?.riftLee,true);
+  for(const variant of ['rift-cut','tidal-reach','foundry','floodgate'])
+    assert.equal(relayObstacleHit(variant,part.from-3,part.centre,part.from+3,part.centre,.8)?.riftLee,undefined);
+  for(let s=part.from-1;s<=part.to+1;s+=2){
+    const x=riftLeeLead(s);
+    assert.ok(x<part.centre-part.half-2 && x>-20);
+    assert.equal(relayObstacleHit('rift-tide',s,x,s+1,riftLeeLead(s+1),1.5),null);
+    const [left,right]=riftCatchBounds(s);
+    assert.equal(relayObstacleHit('rift-tide',s,(left+right)/2,s+1,(left+right)/2,1.5),null);
+  }
+}
+for(const variant of ['rift-tide','tidal-reach']){
+  const state=makeState({route:'pass'});state.route=cut;state.drift=freshDrift();state.basinRelay=startBasinRelay(variant);
+  const {from,centre}=RIFT_LEE_BAFFLES[0],c=state.cars[0],a=worldOf(cut,from-1.2,centre).a;
+  Object.assign(c,{s:from-1.2,x:centre,speed:80,ice:freshIceKart(a,80)});
+  iceStep(state,c,0,1/60);
+  assert.equal(state.events.some(e=>e.t==='wall'),variant==='rift-tide');
+}
+const leftRelay={...startBasinRelay('rift-tide'),splits:[1,2,3,4],line:'LEFT LINE'};
+assert.match(relayHUD(leftRelay,7730,{speed:60,x:-11}),/STAY LEFT OF THE WIND BREAK/);
+assert.match(relayHUD(leftRelay,7832,{speed:60,x:-4}),/WIND BREAK CLEAR/);
+console.log('Rift lee: physical variant-local collision and two unobstructed lane guides');

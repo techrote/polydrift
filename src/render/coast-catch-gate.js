@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -382,6 +382,31 @@ export function drawBasinRelay(g,state,car){
    pier(s,half-.45,.45,5,4.2,4.56,AMBER);
    g.emissive=0;
   }
+ }
+ if(run.variant==='rift-tide'&&car.s>7290&&car.s<7925){
+  const casing=md(68,87,99), rib=md(45,64,74), edge=md(108,228,245);
+  for(const {from,to,centre,half} of RIFT_LEE_BAFFLES){
+   if(car.s>to+22||car.s<from-225)continue;
+   for(let s=from;s<to;s+=12){
+    const span=Math.min(12,to-s),at=s+span/2;
+    g.emissive=0;
+    box(g,r,at,centre-half,half*2,1.5,span,0,casing);
+    box(g,r,at,centre-half+.2,half*2-.4,2.45,span,1.5,rib);
+    g.emissive=1.2;
+    box(g,r,at,centre-half,.24,.18,span,3.8,edge);
+   }
+   for(const s of [from+.8,to-.8]){
+    g.emissive=1.5;
+    box(g,r,s,centre-half,half*2,1.5,1.6,1.5,edge);
+   }
+  }
+  g.emissive=1.0;
+  for(let s=7455;s<7910;s+=17){
+   if(s<car.s-12||s>car.s+205)continue;
+   const x=riftLeeLead(s),tip=riftLeeLead(s+8);
+   face(g,r,edge,[s,x-1.4,.61],[s+8,tip,.61],[s+3,x,.61],[s,x+1.4,.61]);
+  }
+  g.emissive=0;
  }
  if(run.variant==='rift-tide'&&car.s>RIFT_CATCH.from-210&&car.s<RIFT_CATCH.to+24){
   const drain=md(37,61,66),ribs=md(168,236,197),lip=md(117,190,161);

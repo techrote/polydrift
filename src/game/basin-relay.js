@@ -119,11 +119,28 @@ export const FLOOD_RUNOUT=Object.freeze([
   freezeLead([[7365,12],[7455,13],[7520,13],[7670,13],[7738,8],[7805,4],[7910,5]])
 ]);
 export const floodRunout=(s,line)=>relayLineOffset({lead:FLOOD_RUNOUT[line]},s);
+// Sheltered exit: stay on the dry side of the staggered concrete windbreak
+// until the second nose is behind you, then merge toward the existing gantry.
+export const RIFT_LEE_BAFFLES=Object.freeze([
+  {from:7684,to:7743,centre:-1.6,half:1.2},
+  {from:7741,to:7800,centre:.1,half:1.2}
+].map(Object.freeze));
+const RIFT_LEE_LINE=Object.freeze({lead:freezeLead([
+  [7440,-5],[7525,-7],[7655,-9],[7715,-12],[7765,-11],[7810,-7],[7885,-2],[7930,0]
+])});
+export const riftLeeLead=s=>relayLineOffset(RIFT_LEE_LINE,s);
 export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
 export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
   if(variant==='foundry'){
     const hit=foundryBedHit(s0,x0,s1,x1,margin);
     if(hit)return hit;
+  }
+  if(variant==='rift-tide'){
+    for(const b of RIFT_LEE_BAFFLES){
+      if(Math.max(s0,s1)<b.from-margin||Math.min(s0,s1)>b.to+margin)continue;
+      const hit=relayIslandHit(s0,x0,s1,x1,margin,b);
+      if(hit)return {...hit,riftLee:true};
+    }
   }
   if(variant==='floodgate'){
     if(Math.max(s0,s1)>=FLOOD_BRAKE_CAISSON.from-margin&&Math.min(s0,s1)<=FLOOD_BRAKE_CAISSON.to+margin){
@@ -148,7 +165,7 @@ export function relayBrief(variant,coach){
   const narrow=variant==='rift-tide'?'In the pinch, cyan ribs grip and the smooth amber deck carries the slide. ':relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=variant==='floodgate'?' Hold your braking lane until the centre caisson ends.':relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
-  const catchBrief=variant==='rift-tide'?' After the island, lift off jet and brake on the inward drain ribs to catch the slide. ':'';
+  const catchBrief=variant==='rift-tide'?' Past the island, stay outside the cyan windbreak until its far end, or brake on the right mint drain ribs. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
   const foundry=variant==='foundry'?'Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
@@ -308,6 +325,9 @@ export function relayHUD(run,distance,car,tick){
     i===3&&run.variant==='foundry'&&distance>=FOUNDRY_VENT.from-80&&distance<FOUNDRY_VENT.to?
       'RIGHT CURRENT / EXHAUST PUSHES OUT / CYAN LEE LEFT':
     i===3&&coach?(coach.lane===0?'COAST LEFT / CYAN BRAKE BOARDS AHEAD':relayUsesTide(run.variant)?'RIGHT CURRENT / THEN STRAIGHTEN':'STRAIGHTEN / JET OPTIONAL'):
+    i===3&&run.variant==='rift-tide'?'RIGHT CURRENT / CYAN WIND SHELTER':
+    i===4&&run.variant==='rift-tide'&&!run.runoutMiss&&run.line==='LEFT LINE'&&distance<RIFT_LEE_BAFFLES[1].to?'STAY LEFT OF THE WIND BREAK / BRAKE':
+    i===4&&run.variant==='rift-tide'&&!run.runoutMiss&&run.line==='LEFT LINE'&&distance>=RIFT_LEE_BAFFLES[1].to?'WIND BREAK CLEAR / '+(car?relayApproachCue(run,car)??hint:hint):
     i===3&&relayUsesTide(run.variant)?'RIGHT CURRENT / CALM LEFT':
     i===3?(distance<RELAY.jetCue?'WHITE BARS MARK JET':'HOLD JET OR COAST'):
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
