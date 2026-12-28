@@ -44,3 +44,11 @@ crossing the test checks a conservative yaw-adjusted 3.0 m × 5.2 m
 vehicle envelope, independently of the chosen paint/body mesh. Posts are
 visual references, not hard collision objects; a miss can continue into
 the run-out. Existing wall contacts still disqualify the attempt.
+
+### If the amber gate goes wide
+
+Straighten and brake onto the wider blue apron, then drive through to the end
+of the run-out. The apron checks clearance and speed on its painted crossbar.
+It records a recovery, not a clean gate or a banked line. Overshooting or
+hitting the wall still fails. The apron is visual road authoring, not a
+hard barrier or a change to vehicle grip.

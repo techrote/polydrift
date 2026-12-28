@@ -61,6 +61,7 @@ export function drawCoastCatch(g,state,car){
  const run=state.coastCatch, r=state.route;
  if(!run||car.s<CATCH.gate-265||car.s>CATCH.exit+15)return;
  const ink=run.gate?(run.gate.margin>=0?MINT:RED):AMBER;
+ const blue=run.recovery?(run.recovery.secured?MINT:RED):md(106,214,255);
  const old=g.emissive;
  // A dedicated practice approach stencil, not a road barrier or a direction assist.
  // Meter count shrinks toward the gate; the side pairs mark the same opening as its posts.
@@ -82,6 +83,17 @@ export function drawCoastCatch(g,state,car){
   g.emissive=2;
   box(g,r,CATCH.gate,x,1.25,5.6,2.05,4.85,ink);
 
+ }
+ if(car.s>CATCH.gate-120){
+  // A flat, visible braking apron, not a hidden collision wall or an assist.
+  const {gate,recovery,recoveryHalf:half,exit}=CATCH;
+  g.emissive=0;
+  face(g,r,md(37,64,81),[gate+8,-half,.44],[gate+8,half,.44],[exit,half,.44],[exit,-half,.44]);
+  g.emissive=1.3;
+  for(const x of [-half,half])for(let s=gate+10;s<exit;s+=9)
+   face(g,r,blue,[s,x-.30,.50],[s,x+.30,.50],[s+5,x+.30,.50],[s+5,x-.30,.50]);
+  for(let x=-half+1;x<half;x+=2)
+   face(g,r,blue,[recovery-.45,x,.52],[recovery-.45,x+1,.52],[recovery+.45,x+1,.52],[recovery+.45,x,.52]);
  }
  g.emissive=2;
  for(let i=-6;i<7;i+=2)face(g,r,ink,[CATCH.gate-.35,i,.55],[CATCH.gate-.35,i+1,.55],

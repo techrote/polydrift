@@ -3,7 +3,7 @@ import {CATCH,startCoastCatch,stepCoastCatch,gateMargin} from '../src/game/coast
 import {makeRace} from '../src/game/sim.js';
 import {worldOf} from '../src/game/state.js';
 const route=makeRace({route:'coast',mode:'qual',seed:9}).route;
-const step=(r,s,x,t,bank=0,wall=false,yaw=0)=>stepCoastCatch(r,t,route,{s,x,ice:{heading:worldOf(route,s,0).a+yaw}},bank,wall);
+const step=(r,s,x,t,bank=0,wall=false,yaw=0,speed=60)=>stepCoastCatch(r,t,route,{s,x,speed,ice:{heading:worldOf(route,s,0).a+yaw}},bank,wall);
 assert.equal(gateMargin(5,0),.5);
 assert.ok(gateMargin(5,Math.PI/2)<0);
 const r=startCoastCatch();
@@ -29,3 +29,16 @@ assert.equal(finishLine(119).bankedLine,false);
 assert.equal(finishLine(120).bankedLine,true);
 assert.equal(finishLine(1000,true).bankedLine,false);
 assert.equal(finishLine(0,false,500).bankedLine,false);
+
+const apron=(x,speed,wall=false)=>{
+ const q=startCoastCatch();
+ for(const [s,dx,t] of [[1399,0,1],[1401,0,2],[1804,7,3],[1806,7,4],[1859,x,5],[1861,x,6],[1884,0,7],[1886,0,8]])
+  step(q,s,dx,t,500,wall&&t===7,0,speed);
+ return q.result;
+};
+assert.equal(apron(0,60).recovered,true);
+assert.equal(apron(0,60).cleared,false);
+assert.equal(apron(0,60).bankedLine,false);
+assert.equal(apron(12,60).recovered,false);
+assert.equal(apron(0,80).recovered,false);
+assert.equal(apron(0,60,true).recovered,false);

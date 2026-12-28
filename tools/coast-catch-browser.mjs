@@ -60,7 +60,8 @@ try {
       const steer=.75*wrapAngle(heading-Math.atan2(c.ice?.vx||0,c.ice?.vz||1))+
         .25*wrapAngle(heading-(c.ice?.heading??now.a))-.1*(c.ice?.omega??0);
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
-      const target=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.72;
+      const brakeApron=catchProfile.recover&&s.coastCatch.gate?.margin<0&&c.s<1868;
+      const target=brakeApron?61:(bend<.27?122:bend<.55?104:bend<.8?89:66)*.72;
       return [{id:'catch-proof',index:0,connected:true,mapping:'standard',axes:[pulsing?1:Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===0?pulsing:i===3?swap:i===6?pulsing||v>target+3:i===7?!pulsing&&v<target:false,value:0}))}];
     }});
@@ -74,7 +75,7 @@ try {
   await wait("!!__polydrift.game.state.coastCatch && __polydrift.game.playing");
   assert.equal(await page.evaluate('__polydrift.game.state.drift.handling'),'slide');
   await wait(done); const lateSlide=await receipt();
-  assert.ok(!lateSlide.cleared&&lateSlide.margin<0&&lateSlide.walls===0,JSON.stringify(lateSlide));
+  assert.ok(!lateSlide.cleared&&lateSlide.margin<0&&lateSlide.walls===0&&!lateSlide.recovered&&lateSlide.recovery.margin>0&&lateSlide.recovery.speed>72,JSON.stringify(lateSlide));
   await page.evaluate("catchProfile.useX=true;document.querySelector('#retryResult').click()");
   await wait("__polydrift.game.playing && __polydrift.game.state.coastCatch && !__polydrift.game.state.coastCatch.gate");
   await wait("__polydrift.player(__polydrift.game.state).s>1758");
@@ -88,10 +89,19 @@ try {
   await wait("__polydrift.game.playing && __polydrift.game.state.coastCatch && !__polydrift.game.state.coastCatch.gate");
   await wait(done); const earlySlide=await receipt();
   assert.ok(earlySlide.cleared&&earlySlide.heading==='slide'&&earlySlide.pb==='7654321',JSON.stringify(earlySlide));
+  await page.evaluate("catchProfile={at:1710,hold:24,useX:false,recover:true};document.querySelector('#retryResult').click()");
+  await wait("__polydrift.game.playing && __polydrift.game.state.coastCatch?.gate?.margin<0 && !__polydrift.game.state.coastCatch.recovery");
+  if(process.env.COAST_CATCH_SCREENSHOT){
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    await fs.writeFile(process.env.COAST_CATCH_SCREENSHOT.replace(/\.png$/,'-recovery.png'),Buffer.from(shot.data,'base64'));
+  }
+  await wait(done); const apron=await receipt();
+  assert.equal(apron.offset,lateSlide.offset);
+  assert.ok(apron.recovered&&!apron.cleared&&!apron.bankedLine&&apron.walls===0&&apron.pb==='7654321',JSON.stringify(apron));
   await page.evaluate("document.querySelector('#overBack').click()");
   assert.ok(await page.evaluate("document.querySelector('[data-route=monza]').classList.contains('active') && document.querySelector('[data-mode=gp]').classList.contains('active')"));
   assert.deepEqual(page.logs.filter(row=>row.level==='error'),[]);
-  console.log(JSON.stringify({lateSlide,lateX,earlySlide}));
+  console.log(JSON.stringify({lateSlide,lateX,earlySlide,apron}));
 
 }finally{
   await page?.close();browser?.kill();await new Promise(resolve=>server.close(resolve));
