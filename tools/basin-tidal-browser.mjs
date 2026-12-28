@@ -57,7 +57,8 @@ try {
   await page.evaluate(`(async () => {
     const {worldOf}=await import('/src/game/state.js');
     const {wrapAngle}=await import('/src/game/ice-kart.js');
-    const {RELAY,relayLineOffset,foundryLead,floodLead,floodRunout}=await import('/src/game/basin-relay.js');
+    const {RELAY,relayLineOffset,foundryLead,floodLead,floodRunout,riftLeeLead,riftPumpLead}=await import('/src/game/basin-relay.js');
+    const {riftCatchBounds}=await import('/src/game/basin-current.js');
     Object.defineProperty(navigator,'getGamepads',{value:()=>{
       const {game,player}=__polydrift,s=game.state;
       if(!s?.basinRelay||!game.playing)return [];
@@ -71,6 +72,13 @@ try {
         const fade=Math.min(1,Math.max(0,(7720-c.s)/105));
         bias=s.basinRelay.variant==='floodgate'?floodRunout(Math.min(7905,look),globalThis.relayLine):(globalThis.relayLine===1?13:-5)*fade;
       }
+      if(s.basinRelay.variant==='rift-tide'){
+        if(globalThis.relayLine===0&&look>=7440&&look<7930)bias=riftLeeLead(look);
+        if(globalThis.relayLine===1&&c.s>=7585&&c.s<7840){
+          const [l,r]=riftCatchBounds(look); bias=(l+r)*.5*Math.min(1,Math.max(0,(7875-look)/60));
+        }
+        if(look>=8080)bias=riftPumpLead(Math.min(8740,look));
+      }
       if(globalThis.relayShunt&&s.basinRelay.runoutMiss)bias=-18;
       const aim=worldOf(s.route,look,bias);
       const heading=Math.atan2(aim.x-now.x,aim.z-now.z);
@@ -78,8 +86,8 @@ try {
         .25*wrapAngle(heading-(c.ice?.heading??now.a))-.1*(c.ice?.omega??0);
       const bend=Math.abs(wrapAngle(worldOf(s.route,c.s+v*1.14+25,0).a-now.a));
       const raw=(bend<.27?122:bend<.55?104:bend<.8?89:66)*.85;
-      const braking=globalThis.relayEarly?7650:RELAY.brakeCue;
-      const target=s.basinRelay.variant==='floodgate'&&s.basinRelay.runoutMiss?(globalThis.relayShunt?51:60):globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:globalThis.relayLaunch?56:79):raw;
+      const braking=s.basinRelay.variant==='rift-tide'?(globalThis.relayLine===0?7640:7674):globalThis.relayEarly?7650:RELAY.brakeCue;
+      const target=s.basinRelay.variant==='rift-tide'&&c.s>=8060?(c.s<8610?40:49):s.basinRelay.variant==='floodgate'&&s.basinRelay.runoutMiss?(globalThis.relayShunt?51:60):globalThis.foundryContact&&c.s>=6480&&c.s<6690?34:!globalThis.relayFast&&c.s>=braking?60:(s.basinRelay.variant==='foundry'||s.basinRelay.variant==='floodgate')&&c.s>=6430&&c.s<6720?Math.min(raw,s.basinRelay.variant==='floodgate'?56:globalThis.relayLaunch?56:79):raw;
       return [{id:'relay-proof',index:0,connected:true,mapping:'standard',axes:[Math.abs(steer)>.048?Math.sign(steer):0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:i===6?v>target+3:i===7?v<target:i===5&&((globalThis.relayLaunch&&c.s<RELAY.spawn+195)||(globalThis.relayJet&&c.s>=RELAY.jetCue&&c.s<RELAY.gates[3].at)),value:0}))}];
     }});
@@ -235,6 +243,19 @@ try {
       assert.match(await page.evaluate(hud+'.textContent'),/DRAINAGE RETURN/);
       await shot('drainage-return');
     }
+    if(course==='rift-tide'){
+      await wait(car+'.s>=8340 && '+car+'.s<8370');
+      const intake=await page.evaluate('({s:'+car+'.s,x:'+car+'.x,hud:'+hud+'.textContent})');
+      assert.ok(intake.x>3,JSON.stringify(intake));
+      assert.match(intake.hud,/KEEP RIGHT OF THE INTAKES/);
+      await shot('pump-intake-'+key);
+      await wait(car+'.s>=8560 && '+car+'.s<8590');
+      const house=await page.evaluate('({s:'+car+'.s,x:'+car+'.x,hud:'+hud+'.textContent})');
+      assert.ok(house.x<-3,JSON.stringify(house));
+      assert.match(house.hud,/CROSS LEFT/);
+      await shot('pump-house-'+key);
+      console.log('normal pump sector',JSON.stringify({key,intake,house}));
+    }
     await wait(relay+'.result!==null && !__polydrift.game.playing');
     const row=await receipt();rows[key]=row;
     if(guideGhostProof&&key!=='recovery')assert.match(await page.evaluate("document.querySelector('#overText').textContent"),/First clean run saved for this terrain and line guide/);
@@ -274,7 +295,8 @@ try {
     if(foundryContact){assert.ok(row.walls>0&&row.foundryContact);assert.match(await page.evaluate('document.body.textContent'),/AFTER CONTACT/);}
     else if(!floodgate)assert.equal(row.walls,0);
     assert.equal(row.runout,key==='recovery'?(floodgate?(process.env.RELAY_SHUNT==='1'?'LEFT SERVICE SHUNT':'DRAINAGE RETURN'):'ESCAPE APRON'):'SERVICE GANTRY');
-    const end=key==='recovery'?(floodgate?8240:8150):7930;
+    const end=course==='rift-tide'?8740:key==='recovery'?(floodgate?8240:8150):7930;
+    if(course==='rift-tide'){assert.equal(row.finishGate,'TIDE PUMP LOCK');assert.equal(row.splits.length,5);}
     assert.ok(row.distance>=end&&row.distance<end+(floodgate&&key==='recovery'?150:15));
     if(floodgate&&key==='recovery'){assert.ok(row.apronTick>0&&row.gridTicks>row.apronTick&&row.entryKmh>250);await shot('drainage-result');}
     if(key==='left')assert.equal(row.tidalTicks,0);

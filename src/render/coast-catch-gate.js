@@ -1,4 +1,4 @@
-import {RELAY,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayGates,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -201,9 +201,17 @@ export function drawBasinRelay(g,state,car){
    face(g,r,ink,[s-.55,x,.60],[s-.55,Math.min(hi,x+1.8),.60],
      [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
  };
- for(const [i,{at:s,half,lanes}] of RELAY.gates.entries()){
+ for(const [i,{at:s,half,lanes}] of relayGates(run).entries()){
   if(car.s<s-(lanes?(run.variant==='floodgate'?820:505):250)||car.s>s+25)continue;
   const done=i<run.splits.length;
+  if(s===RIFT_PUMP_LOCK.at){
+   const ink=done?MINT:white;
+   for(const x of [-half-2,half]){g.emissive=0;box(g,r,s,x,2,10,8,0,BASE);g.emissive=2;box(g,r,s,x,2,9.7,7,7,ink);}
+   g.emissive=0;box(g,r,s,-half-2,half*2+4,12,8,10,BASE);
+   g.emissive=2;box(g,r,s,-half,half*2,11.4,7.8,10.7,ink);
+   stripe(s,-half,half,ink);
+   continue;
+  }
   if(i===4){
    const ink=run.runoutMiss?RED:MINT;
    for(const x of [-half-2.1,half+.6]){
@@ -250,6 +258,63 @@ export function drawBasinRelay(g,state,car){
   const ink=done?MINT:i===3?white:AMBER;
   post(s,-half-1,ink);post(s,half+1,ink);
   stripe(s,i===3?-half:-7,i===3?half:7,ink);
+ }
+ if(run.variant==='rift-tide'&&car.s>8050&&car.s<RIFT_PUMP_LOCK.at+25){
+  const hull=md(32,55,65),rail=md(86,95,91),oxide=md(135,82,48),concrete=md(64,66,61);
+  for(const {from,to,centre,half,side} of RIFT_PUMP_BANKS){
+   if(car.s<from-246||car.s>to+20)continue;
+   const inner=side<0?centre+half:centre-half;
+   g.emissive=0;box(g,r,(from+to)/2,centre-half,half*2,2.4,to-from,0,concrete);
+   for(let a=from+8;a<to-2;a+=12){
+    box(g,r,a,inner+(side<0?-2:0),2,5.1,9,1.1,rail);
+    g.emissive=1.5;box(g,r,a-4,inner-.23,.46,3.64,6.9,3.1,side<0?MINT:AMBER);
+    g.emissive=0;
+   }
+   if(side<0){
+    // Recessed sea intakes: repeated dark grille bays held beneath a long header.
+    for(const a of [from+17,from+36,from+55]){
+     box(g,r,a,-19,13,8,11,2.4,hull);box(g,r,a,-18.6,12.1,11.5,10,10.2,rail);
+     for(let z=0;z<4;z++)box(g,r,a,-17.8+z*2.7,.9,6,10.2,3.1,rail);
+    }
+    box(g,r,from+35,-24,4,17,58,1.5,oxide);
+   }else{
+    // Tall dry pump building and two exhaust stacks; all on one physical pad.
+    box(g,r,from+34,5,24,15.5,54,2.4,hull);
+    box(g,r,from+35,6,22,16.6,55,15.4,rail);
+    // Sealed front-face bays and a corrosion band make the dry house legible
+    // before entering the crossover, not just as a dark rectangle in profile.
+    for(const x of [6,13,20,27]){
+     box(g,r,from+6.8,x,3.2,11.25,1.2,5.25,rail);
+     box(g,r,from+6.0,x+.43,2.35,10.65,.6,5.95,hull);
+     g.emissive=1.15;box(g,r,from+5.6,x+.7,1.8,8.15,.24,7.77,AMBER);g.emissive=0;
+    }
+    box(g,r,from+6.1,5,24,4.6,.95,3.8,oxide);
+    for(const a of [from+16,from+49]){
+     box(g,r,a,17,4.4,21,5,5,oxide);
+     g.emissive=2;box(g,r,a,17,4.4,21.6,5,21,AMBER);g.emissive=0;
+     g.emissive=1.6;box(g,r,a,4.8,.65,11.5,9,9.4,AMBER);g.emissive=0;
+    }
+   }
+  }
+  if(car.s>8240&&car.s<8495){
+   // A high pressure header above the reversal. Keep its legs entirely out
+   // of the racing line and its overhead face clearly above the vehicle.
+   g.emissive=0;
+   box(g,r,8454,-91,182,15.2,3.4,12.6,rail);
+   box(g,r,8454,-91,182,12.73,3.9,12.25,oxide);
+   for(const x of [-91,88]){
+    box(g,r,8454,x,3.2,15.1,5.3,0,concrete);
+    box(g,r,8454,x-.48,4.16,15.3,5.9,12.0,oxide);
+   }
+   for(const x of [-27,-9,9,27]){
+    g.emissive=1.3;box(g,r,8452.05,x,2.2,13.63,.28,13.18,MINT);g.emissive=0;
+   }
+  }
+  for(let a=8130;a<RIFT_PUMP_LOCK.at-11;a+=16){
+   if(a<car.s-9||a>car.s+175)continue;
+   const x=riftPumpLead(a),z=riftPumpLead(a+5);
+   g.emissive=1.5;face(g,r,white,[a,x-.56,.6],[a+5,z-.56,.6],[a+5,z+.56,.6],[a,x+.56,.6]);
+  }
  }
  if(!run.splits.length){
   // A pair of grid lamps and progressively spaced white launch stripes.

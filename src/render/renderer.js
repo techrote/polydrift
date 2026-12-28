@@ -2,7 +2,7 @@ import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
 import { BasinAfterwake } from './mimir/basin-afterwake.js';
 import {drawCoastCatch,drawJetExit,drawBrakeBox,drawOffsetSlalom,drawBasinRelay} from './coast-catch-gate.js';
-import {RELAY,relayGhostPose} from '../game/basin-relay.js';
+import {relayGates,relayGhostPose} from '../game/basin-relay.js';
 import {emitBasaltShore} from './mimir/basalt-shore.js';
 import { basinHalf } from '../game/ice-kart.js';
 import { ocean } from '../game/plasma-ocean.js';
@@ -2125,7 +2125,7 @@ export class Renderer {
     rt.panel(4, SCREEN_H - 34, 104, 30, HUD_BACK, HUD_EDGE);
     const row = SCREEN_H - 30;
     if (state.basinRelay) {
-      rt.text('GATES ' + state.basinRelay.splits.length + '/' + RELAY.gates.length, 8, row, GOOD);
+      rt.text('GATES ' + state.basinRelay.splits.length + '/' + relayGates(state.basinRelay).length, 8, row, GOOD);
       rt.text('R TO RESTART', 8, row + 10, HUD_DIM);
     } else if (state.freeBasin) {
       rt.text('NO FINISH LINE', 8, row, GOOD);
