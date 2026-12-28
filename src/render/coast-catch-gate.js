@@ -138,6 +138,43 @@ export function drawBrakeBox(g,state,car){
  g.emissive=old;
 }
 
+// The exits share a plant, but have distinct silhouettes from the car.
+function floodServiceBridge(g,r,s,half,signal){
+ const steel=md(51,67,75), joint=md(112,126,125), glass=md(39,89,96);
+ g.emissive=0;
+ box(g,r,s,-half-2.1,half*2+4.3,15,7.4,11.3,steel);
+ for(const z of [-3.8,3.8]){
+  box(g,r,s+z,-half-2.6,half*2+5.2,15.35,.45,14.7,joint);
+  for(let x=-half-1;x<half;x+=2.7){
+   face(g,r,glass,[s+z,x,12.35],[s+z,x+2,12.35],[s+z,x+2,14.2],[s+z,x,14.2]);
+   face(g,r,joint,[s+z,x,12.1],[s+z,x+.25,12.1],[s+z,x+1.05,14.7],[s+z,x+.78,14.7]);
+  }
+ }
+ g.emissive=.85;
+ box(g,r,s,-half,half*2,11.65,7.55,11.30,signal);
+}
+
+function floodDrainFrame(g,r,s,half,signal){
+ const concrete=md(72,78,79), dark=md(36,43,48), steel=md(108,103,89);
+ g.emissive=0;
+ for(const side of [-1,1]){
+  const edge=side<0?-half-5:half;
+  box(g,r,s+2,edge,5,7.65,13,0,concrete);
+  box(g,r,s-4,edge,5,8.1,1.15,7.4,steel);
+  const outside=side<0?-half-7:half+5;
+  box(g,r,s+11,outside,2,4.5,30,0,dark);
+  for(let a=s+1;a<s+26;a+=5)box(g,r,a,outside,2.05,4.8,.45,4.38,steel);
+ }
+ box(g,r,s,-half-5,half*2+10,8.15,8,6.85,concrete);
+ box(g,r,s-4.35,-half-4.65,half*2+9.3,8.28,.34,7.96,steel);
+ for(const side of [-1,1])for(let i=0;i<3;i++)
+   box(g,r,s-4.65,(side<0?-half-4.35:half+.55)+i*1.3,.35,5.95,.5,2.3,dark);
+ g.emissive=1.1;
+ for(const edge of [-half-1,half+.22])
+   box(g,r,s-4.48,edge,.77,6.4,.3,3.2,signal);
+ for(const x of [-half+3,0,half-3])
+   box(g,r,s-4.48,x-1.15,2.3,7.42,.36,7.16,signal);
+}
 export function drawBasinRelay(g,state,car){
  const r=state.route,old=g.emissive,run=state.basinRelay;
  const blue=md(105,208,255),white=md(225,243,255),coach=relayCoach(run);
@@ -161,7 +198,8 @@ export function drawBasinRelay(g,state,car){
     g.emissive=0;box(g,r,s,x,1.6,12,3.2,0,BASE);
     g.emissive=1;box(g,r,s,x,1.6,9.6,3.2,7.2,ink);
    }
-   g.emissive=0;box(g,r,s,-half-2.1,half*2+4.3,12.6,3.2,11.3,BASE);
+   if(run.variant==='floodgate')floodServiceBridge(g,r,s,half,ink);
+   else{g.emissive=0;box(g,r,s,-half-2.1,half*2+4.3,12.6,3.2,11.3,BASE);}
    g.emissive=2;box(g,r,s,-half,half*2,11.4,3.4,10.7,ink);
    stripe(s,-half,half,ink);
    continue;
@@ -397,6 +435,7 @@ export function drawBasinRelay(g,state,car){
  }
  if(run.variant==='floodgate'&&run.runoutMiss&&car.s>FLOOD_RETURN.at-250&&car.s<FLOOD_RETURN.to+25){
   const {at,to,half,maxKmh}=FLOOD_RETURN;
+  floodDrainFrame(g,r,at,half,run.apronTick==null?RED:AMBER);
   const ink=run.apronTick!=null&&car.speed*3.6<=maxKmh&&Math.abs(car.x)<=half?MINT:RED;
   g.emissive=1.6;
   for(const s of [at,to]){

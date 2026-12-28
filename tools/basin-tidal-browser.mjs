@@ -179,6 +179,10 @@ try {
       console.log('live gantry cue',cue);
       await shot('gantry-approach');
     }
+    if(floodgate&&key==='left'&&process.env.RELAY_LANDMARK_PROOF==='1'){
+      await wait(car+'.s>=7840 && '+car+'.s<7900');
+      await shot('floodgate-service-bridge');
+    }
     if(floodgate&&key==='recovery'){
       await wait(relay+'.apronTick!=null && '+relay+'.result===null');
       assert.match(await page.evaluate(hud+'.textContent'),/DRAINAGE RETURN/);

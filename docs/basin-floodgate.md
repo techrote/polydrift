@@ -54,3 +54,10 @@ Standing-grid simulation with ordinary controls: both clean lines still reach th
 
 
 DevRig headless Chrome software WebGL, normal scripted gamepad input from the grid: cyan Ice 24.98 s, amber Grip 24.08 s, and overspeed amber recovered in 27.95 s after missing at 373 km/h. All three had no wall contact. The rendered cue and result were inspected; Retry preserved the clean reference, and Back restored the unchanged Monza GP setup. These are not human or hardware performance timings.
+
+
+## Read the two finishes at speed
+
+The clean finish runs under the high, glazed service bridge. If you miss the gantry, stay with the red apron, then look for the lower concrete drain mouth with ribbed sidewalls and amber bars. The green strip is still the confirmation that you are slow enough and centred; the amber bars identify the structure, not a new timing gate. The two structures are scenery and leave the existing collision, timing and scoring unchanged.
+
+For normal driving-view captures, set RELAY_CAPTURE to an existing folder and run the rendered proof with RELAY_FLOODGATE=1 and RELAY_LANDMARK_PROOF=1. It captures the service bridge before the clean finish and the drain approach after apron entry.
