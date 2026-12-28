@@ -3,7 +3,7 @@ import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
 import { ocean } from './plasma-ocean.js';
-import { currentAt, tidalAt, floodWashAt, FOUNDRY_COLLECTOR, foundryCollectorAt, foundryVentAt } from './basin-current.js';
+import { currentAt, tidalAt, floodWashAt, FOUNDRY_COLLECTOR, foundryCollectorAt, foundryVentAt, riftDeckAt } from './basin-current.js';
 import { capRcSpeed, courseTune, rcMotor } from './rc-tuning.js';
 import { blendRoadMode } from './road-modes.js';
 export const NITRO = 128;
@@ -119,6 +119,8 @@ export function iceStep(state,car,mask,dt){
   let lateral=k.vx*rx+k.vz*rz;
   const fast=clamp((forward-21)/49,0,1);
   const wash=basin&&state.basinRelay?.variant==='floodgate'?floodWashAt(car.s,car.x):0;
+  const deck=basin&&state.basinRelay?.variant==='rift-tide'?riftDeckAt(car.s,car.x):0;
+  const deckGrip=1-(deck<0?.14:.19)*deck;
   const available=power ? (rc?rcMotor(rc,forward):(driveAcceleration+66*fast)*Math.max(.12,1-Math.max(0,forward)/maxBase)) : 0;
   const slow=brake ? Math.sign(forward)*Math.min((21+54*fast)*(rc?.brake??1)*(1-.26*wash),Math.abs(forward)/dt) : 0;
   const handDrag=Math.sign(forward)*k.brake*4.7;
@@ -126,7 +128,7 @@ export function iceStep(state,car,mask,dt){
   forward*=Math.exp(-(power?.082:.34)*dt);
   // Finite tyre impulse leaves a full, readable sideways slide at large slip.
   const slopeGrip=1-.12*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
-  const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip*(1-.15*wash);
+  const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip*(1-.15*wash)*deckGrip;
   lateral*=Math.exp(-sidewaysRate*dt*(rc?.grip??1)*runoffGrip(state.route,car.s,car.x));
   k.vx=fx*forward+rx*lateral;
   k.vz=fz*forward+rz*lateral;

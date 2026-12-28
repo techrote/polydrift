@@ -34,3 +34,17 @@ for(const route of [open,cut]){
 }
 assert.match(relayHUD({...startBasinRelay('rift-cut'),splits:[1,2]},7120),/SET YOUR LINE EARLY/);
 console.log('Rift Cut tapers, retains both gates and causes actual wall contact only on the new geometry');
+// Equal injected slip over the same position, comparing each deck against Rift Cut.
+function slipAfter(variant,x,s=7210){
+  const state=makeState({route:'pass'});
+  state.route=cut;state.drift=freshDrift();state.basinRelay=startBasinRelay(variant);
+  const c=state.cars[0],a=worldOf(cut,s,x).a;
+  Object.assign(c,{s,x,speed:43,ice:freshIceKart(a,43)});
+  c.ice.vx+=9*Math.cos(a);c.ice.vz-=9*Math.sin(a);
+  iceStep(state,c,0,1/60);
+  return Math.abs(c.ice.vx*Math.cos(c.ice.heading)-c.ice.vz*Math.sin(c.ice.heading));
+}
+assert.ok(slipAfter('rift-tide',-10)<slipAfter('rift-cut',-10),'ribbed deck should eat more slip');
+assert.ok(slipAfter('rift-tide',10)>slipAfter('rift-cut',10),'glazed deck should retain more slip');
+assert.equal(slipAfter('rift-tide',0),slipAfter('rift-cut',0),'centre strip remains unchanged');
+assert.equal(slipAfter('rift-tide',-10,7040),slipAfter('rift-cut',-10,7040),'outside deck remains unchanged');

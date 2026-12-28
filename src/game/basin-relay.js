@@ -145,7 +145,7 @@ const coaches=Object.freeze({
 export const relayCoach=run=>Object.hasOwn(coaches,run.coach)?coaches[run.coach]:null;
 export const relayBrakeAt=run=>relayCoach(run)?.brakeAt??RELAY.brakeCue;
 export function relayBrief(variant,coach){
-  const narrow=relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
+  const narrow=variant==='rift-tide'?'In the pinch, cyan ribs grip and the smooth amber deck carries the slide. ':relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=variant==='floodgate'?' Hold your braking lane until the centre caisson ends.':relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';

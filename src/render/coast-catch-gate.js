@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR,FOUNDRY_VENT,foundryVentPulse} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR,FOUNDRY_VENT,foundryVentPulse,RIFT_DECK} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -382,6 +382,22 @@ export function drawBasinRelay(g,state,car){
    pier(s,half-.45,.45,5,4.2,4.56,AMBER);
    g.emissive=0;
   }
+ }
+ if(run.variant==='rift-tide'&&car.s>RIFT_DECK.from-200&&car.s<RIFT_DECK.to+25){
+  const {from,to,inner,outer}=RIFT_DECK;
+  const dry=md(57,70,81), rib=md(116,198,221), glazed=md(69,53,53), glare=md(242,154,99);
+  g.emissive=0;
+  for(let s=from;s<to;s+=8){
+   if(s<car.s-10||s>car.s+195)continue;
+   const end=Math.min(to,s+8);
+   face(g,r,dry,[s,-outer,.49],[s,-inner,.49],[end,-inner,.49],[end,-outer,.49]);
+   face(g,r,glazed,[s,inner,.49],[s,outer,.49],[end,outer,.49],[end,inner,.49]);
+   g.emissive=.65;
+   face(g,r,rib,[s,-outer+.7,.52],[s,-inner-.7,.52],[s+1.15,-inner-.7,.52],[s+1.15,-outer+.7,.52]);
+   face(g,r,glare,[s,inner+.6,.52],[s,inner+1.1,.52],[end,inner+1.1,.52],[end,inner+.6,.52]);
+   g.emissive=0;
+  }
+  if(car.s<from+15){post(from,-outer,rib);post(from,outer,glare);}
  }
  if(relayUsesTide(run.variant)&&car.s>TIDAL_REACH.from-230&&car.s<TIDAL_REACH.to+18){
   const mint=md(99,253,218);

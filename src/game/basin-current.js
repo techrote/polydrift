@@ -53,3 +53,12 @@ export function foundryVentAt(s,x,seconds){
  if(s<=from||s>=to||x<=left||x>=right)return 0;
  return ease((s-from)/23)*ease((to-s)/24)*ease((x-left)/4)*ease((right-x)/4)*foundryVentPulse(seconds);
 }
+
+/** The optional Rift to Tide approach has two different wheel surfaces. */
+export const RIFT_DECK=Object.freeze({from:7070,to:7440,inner:4,outer:19});
+export function riftDeckAt(s,x){
+ const {from,to,inner,outer}=RIFT_DECK;
+ const y=Math.abs(x);
+ if(s<=from||s>=to||y<=inner||y>=outer)return 0;
+ return Math.sign(x)*ease((s-from)/45)*ease((to-s)/35)*ease((y-inner)/3)*ease((outer-y)/4);
+}
