@@ -62,3 +62,19 @@ export function riftDeckAt(s,x){
  if(s<=from||s>=to||y<=inner||y>=outer)return 0;
  return Math.sign(x)*ease((s-from)/45)*ease((to-s)/35)*ease((y-inner)/3)*ease((outer-y)/4);
 }
+
+
+// The Rift catch strip starts beyond the spillway island and slants toward
+// the gantry. Its bounds are also used to paint the exposed drain ribs.
+export const RIFT_CATCH=Object.freeze({from:7664,to:7826,left:12,right:20,inset:7});
+export function riftCatchBounds(s){
+ const {from,to,left,right,inset}=RIFT_CATCH;
+ const shift=inset*ease((s-from)/(to-from));
+ return [left-shift,right-shift];
+}
+export function riftCatchAt(s,x){
+ const {from,to}=RIFT_CATCH;
+ if(s<=from||s>=to)return 0;
+ const [left,right]=riftCatchBounds(s);
+ return ease((s-from)/12)*ease((to-s)/12)*ease((x-left)/1.6)*ease((right-x)/1.6);
+}

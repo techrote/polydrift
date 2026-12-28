@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR,FOUNDRY_VENT,foundryVentPulse,RIFT_DECK} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt,FOUNDRY_COLLECTOR,FOUNDRY_VENT,foundryVentPulse,RIFT_DECK,RIFT_CATCH,riftCatchBounds} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -381,6 +381,19 @@ export function drawBasinRelay(g,state,car){
    pier(s,-half,.45,5,4.2,4.56,blue);
    pier(s,half-.45,.45,5,4.2,4.56,AMBER);
    g.emissive=0;
+  }
+ }
+ if(run.variant==='rift-tide'&&car.s>RIFT_CATCH.from-210&&car.s<RIFT_CATCH.to+24){
+  const drain=md(37,61,66),ribs=md(168,236,197),lip=md(117,190,161);
+  for(let at=RIFT_CATCH.from;at<RIFT_CATCH.to;at+=9){
+   if(at<car.s-22||at>car.s+205)continue;
+   const end=Math.min(at+9,RIFT_CATCH.to),[l,rgt]=riftCatchBounds(at),[l2,r2]=riftCatchBounds(end);
+   face(g,r,drain,[at,l,.42],[end,l2,.42],[end,r2,.42],[at,rgt,.42]);
+   for(const [a,b] of [[l,l2],[rgt-.25,r2-.25]])face(g,r,lip,[at,a,.51],[end,b,.51],[end,b+.25,.51],[at,a+.25,.51]);
+   if(end-at>=7){
+    const [c,d]=riftCatchBounds(at+2),[c2,d2]=riftCatchBounds(at+4);
+    face(g,r,ribs,[at+2,c+.65,.53],[at+4,c2+.65,.53],[at+4,d2-.65,.53],[at+2,d-.65,.53]);
+   }
   }
  }
  if(run.variant==='rift-tide'&&car.s>RIFT_DECK.from-200&&car.s<RIFT_DECK.to+25){

@@ -148,12 +148,13 @@ export function relayBrief(variant,coach){
   const narrow=variant==='rift-tide'?'In the pinch, cyan ribs grip and the smooth amber deck carries the slide. ':relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=variant==='floodgate'?' Hold your braking lane until the centre caisson ends.':relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
+  const catchBrief=variant==='rift-tide'?' After the island, lift off jet and brake on the inward drain ribs to catch the slide. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
   const foundry=variant==='foundry'?'Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
-  if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+vent;
+  if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
   if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
-    (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+vent;
-  return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.' +island+vent+(variant==='floodgate'?' If you miss, use the red apron. Brake to 240 km/h for the centre strip, or to 205 km/h and stay left for the blue shunt.':'');
+    (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+catchBrief+vent;
+  return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.' +island+catchBrief+vent+(variant==='floodgate'?' If you miss, use the red apron. Brake to 240 km/h for the centre strip, or to 205 km/h and stay left for the blue shunt.':'');
 }
 export function startBasinRelay(variant='open',coach='off',reference=null,showGhost=true){
   return {variant,showGhost,ghostTape:reference?.variant===variant?null:[],reference:reference?.variant===variant?reference:null,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
@@ -302,7 +303,7 @@ export function relayHUD(run,distance,car,tick){
         distance<FOUNDRY_COLLECTOR.to?'FOUNDRY SPLIT / COLLECTOR LEFT, BYPASS RIGHT':'FOUNDRY SPLIT / REJOIN AHEAD'):
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
-    i===2&&!run.recovering?'TAKE LEFT OR RIGHT · CYAN ARC / AMBER CUT':
+    i===2&&!run.recovering?'TAKE LEFT OR RIGHT Â· CYAN ARC / AMBER CUT':
     i===3&&flood&&run.line!=='RECOVERY LINE'?floodExit:
     i===3&&run.variant==='foundry'&&distance>=FOUNDRY_VENT.from-80&&distance<FOUNDRY_VENT.to?
       'RIGHT CURRENT / EXHAUST PUSHES OUT / CYAN LEE LEFT':
