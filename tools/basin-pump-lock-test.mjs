@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {makeState,nodeAt} from '../src/game/state.js';
 import {basinHalf,driftCourse} from '../src/game/ice-kart.js';
-import {RELAY,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,cleanRelayReference,relayGates,relayHUD,relayObstacleHit,riftPumpLead,stepBasinRelay,startBasinRelay} from '../src/game/basin-relay.js';
+import {RELAY,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,cleanRelayReference,relayGates,relayHUD,relayObstacleHit,riftPumpLead,stepBasinRelay,startBasinRelay} from '../src/game/basin-relay.js';
 
 function drive(variant,goFast=false){
   const run=startBasinRelay(variant);run.greenTick=0;
@@ -25,12 +25,25 @@ assert.equal(clean.run.splits.length,5);
 assert.equal(clean.run.result,null);
 assert.match(relayHUD(clean.run,8340,{x:9,speed:39}),/6\/6.*KEEP RIGHT/);
 assert.match(relayHUD(clean.run,8550,{x:-9,speed:39}),/CROSS LEFT/);
-assert.equal(clean.cross(RIFT_PUMP_LOCK.at,25),null);
-assert.equal(clean.run.splits.length,5);
 assert.equal(clean.cross(RIFT_PUMP_LOCK.at,0,43).finishGate,'TIDE PUMP LOCK');
 const ref=cleanRelayReference(clean.run);
 assert.equal(ref.gateTicks.length,6);
 assert.equal(ref.tape.at(-1)[0],clean.run.result.gridTicks);
+const runoff=drive('rift-tide');
+assert.equal(runoff.cross(RIFT_PUMP_LOCK.at,25),null);
+assert.equal(runoff.run.splits.length,5);
+assert.equal(runoff.run.misses,1);
+assert.match(relayHUD(runoff.run,RIFT_PUMP_RECOVERY.at,{x:25,speed:70}),/PUMP RUNOFF 114m.*BRAKE TO 220/);
+assert.equal(runoff.cross(RIFT_PUMP_RECOVERY.at,25,50),null);
+assert.equal(runoff.move(RIFT_PUMP_RECOVERY.at+2,12,68),null);
+assert.equal(runoff.move(RIFT_PUMP_RECOVERY.at+4,12,68),null);
+assert.equal(runoff.move(RIFT_PUMP_RECOVERY.at+7,12,59).finishRecovery,'PUMP RUNOFF');
+assert.equal(cleanRelayReference(runoff.run),null);
+const reverse=drive('rift-tide');
+assert.equal(reverse.cross(RIFT_PUMP_LOCK.at,25),null);
+assert.equal(reverse.move(RIFT_PUMP_RECOVERY.to+1,0,50),null);
+assert.equal(reverse.move(RIFT_PUMP_RECOVERY.to-1,0,45),null);
+assert.equal(reverse.move(RIFT_PUMP_RECOVERY.to-2,0,45),null);
 const recovery=drive('rift-tide',true);
 assert.equal(recovery.run.splits.length,4);
 assert.equal(recovery.run.misses,1);
