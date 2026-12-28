@@ -23,3 +23,12 @@ export function tidalAt(s,x){
  if(s<=from||s>=to||x<=left||x>=right)return 0;
  return ease((s-from)/46)*ease((to-s)/49)*ease((x-left)/4)*ease((right-x)/5);
 }
+
+// Water from the spillway collects between the caisson and outer shoulder.
+// Motion effects and in-world wet strip use the same course-space limits.
+export const FLOOD_WASH=Object.freeze({from:7690,to:7824,left:2.6,right:21.5});
+export function floodWashAt(s,x){
+ const {from,to,left,right}=FLOOD_WASH;
+ if(s<=from||s>=to||x<=left||x>=right)return 0;
+ return ease((s-from)/13)*ease((to-s)/18)*ease((x-left)/2)*ease((right-x)/3);
+}

@@ -1,5 +1,5 @@
 // A continuous unranked run on The Pass. Beacons never change collision.
-import {TIDAL_REACH,tidalAt} from "./basin-current.js";
+import {TIDAL_REACH,tidalAt,floodWashAt} from "./basin-current.js";
 function freezeLead(points){return Object.freeze(points.map(Object.freeze));}
 const lanes=Object.freeze([
   Object.freeze({name:'LEFT LINE',lo:-18,hi:-5,lead:freezeLead([[7080,0],[7180,-7],[7290,-14],[7365,-12],[7435,-6],[7500,0]])}),
@@ -147,7 +147,7 @@ export function relayBrief(variant,coach){
   const foundry=variant==='foundry'?'Choose either side of the raised casting bed before Reversal. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island;
   if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
-    (current?'Use the right current, straighten, then brake at the amber boards. ':'Straighten on the runout and brake at the amber boards.')+island;
+    (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island;
   return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.'+island;
 }
 export function startBasinRelay(variant='open',coach='off',reference=null){
@@ -266,7 +266,7 @@ export function relayHUD(run,distance,car,tick){
     i===4&&run.runoutMiss?run.runoutMiss.toUpperCase()+' / '+hint:
     i===4&&flood&&distance<RELAY_ISLAND.to?(run.line==='RIGHT LINE'?'KEEP RIGHT OF PUMP ISLAND':'KEEP LEFT OF PUMP ISLAND'):
     i===4&&flood&&distance>=FLOOD_BRAKE_CAISSON.from-58&&distance<FLOOD_BRAKE_CAISSON.to?
-      (run.brakeCaissonContact?'CAISSON HIT / KEEP TO ONE SIDE':(car?.speed*3.6>RELAY.gates[4].maxKmh?'BRAKE IN LANE / NO CROSSOVER':'HOLD LANE / GANTRY AHEAD')):
+      (run.brakeCaissonContact?'CAISSON HIT / KEEP TO ONE SIDE':(car?.speed*3.6>RELAY.gates[4].maxKmh?(floodWashAt(distance,car?.x??0)>.25?'BRAKE IN LANE / WET DECK':'BRAKE IN LANE / NO CROSSOVER'):'HOLD LANE / GANTRY AHEAD')):
     i===4&&distance<early?'BRAKE BOARDS AHEAD' :i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';

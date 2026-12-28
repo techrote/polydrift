@@ -3,7 +3,7 @@ import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
 import {md} from './colour.js';
-import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt} from '../game/basin-current.js';
+import {CURRENT_BANDS,currentAt,TIDAL_REACH,tidalAt,FLOOD_WASH,floodWashAt} from '../game/basin-current.js';
 
 const BASE=md(27,36,48), AMBER=md(255,171,53), MINT=md(100,255,210), RED=md(255,83,125);
 function face(g,r,c,...points){
@@ -309,6 +309,25 @@ export function drawBasinRelay(g,state,car){
    }
   }
   for(const x of [TIDAL_REACH.left,TIDAL_REACH.right])post(TIDAL_REACH.from,x,mint);
+ }
+ // Dark shallow ribbons show the untreated wash; keep painted line cues above.
+ if(run.variant==='floodgate'&&car.s>FLOOD_WASH.from-195&&car.s<FLOOD_WASH.to+14){
+  const {from,to,left,right}=FLOOD_WASH;
+  const dark=md(32,69,89), glint=md(93,184,202);
+  g.emissive=0;
+  for(let s=from+3;s<to-5;s+=8){
+   if(s<car.s-12||s>car.s+190)continue;
+   const end=Math.min(to,s+8);
+   face(g,r,dark,[s,left,.49],[s,right,.49],[end,right,.49],[end,left,.49]);
+   for(let x=left+2;x<right-2;x+=3.7){
+    if(floodWashAt(s,x)<.16)continue;
+    const offset=.55*Math.sin(s*.2+x);
+    g.emissive=.55;
+    face(g,r,glint,[s+1,x+offset,.50],[s+6,x+offset+.38,.50],
+      [s+6,x+offset+.56,.50],[s+1,x+offset+.20,.50]);
+    g.emissive=0;
+   }
+  }
  }
  if(run.variant==='floodgate'&&car.s>FLOOD_BRAKE_CAISSON.from-245&&car.s<FLOOD_BRAKE_CAISSON.to+22){
   const {from,to,centre,half}=FLOOD_BRAKE_CAISSON;
