@@ -21,6 +21,8 @@ export const DEBUG_PORT = Number(process.env.CHROME_PORT) || 9334;
 
 const CHROMES = [
   process.env.CHROME,
+  ...(process.platform === 'win32' ? [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
+    .filter(Boolean).map(root => path.join(root, 'Google', 'Chrome', 'Application', 'chrome.exe')) : []),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/usr/bin/google-chrome',

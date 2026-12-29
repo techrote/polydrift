@@ -12,6 +12,10 @@ npm start
 
 Open [localhost:8080](http://localhost:8080/). The server needs Node.js and the repository declares no packages to install. If port 8080 is already in use, set `PORT` before starting another server. This is a local playtest, not the upstream WebTrack demo.
 
+**Windows static preview:** double-click `Open Polydrift.cmd`. It opens a loopback server for this exact checkout and build; if its usual port is occupied by a different server, it tries another port without stopping that server. The browser labels this **local-only**: scores and ghosts are browser-local, not shared. Use `npm start` above with your intended board configuration for board-backed play. Browser-local saves belong to their URL; switching to a different port uses a separate set of local records.
+
+For release checks, run `npm test` with Chrome or Chromium installed. Set `CHROME` to its executable path if it is not found automatically.
+
 ## Pick a first drive
 
 - **Drift Attack → Original circuit:** try a familiar layout first. Use WASD or the arrow keys, countersteer into the slide, and straighten to bank it. Contact can break the chain. Hold Shift or X for jet; release to stop thrust. Use Space for handbrake when it isn't already held, and R for a fresh practice start.

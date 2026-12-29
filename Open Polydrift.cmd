@@ -2,6 +2,18 @@
 setlocal
 cd /d "%~dp0"
 where node >nul 2>&1 || (echo Node.js is required.& pause & exit /b 1)
-set "POLYDRIFT_PORT=41728"
-powershell -NoProfile -Command "$u='http://127.0.0.1:41728/'; try {$ok=(Invoke-WebRequest $u -TimeoutSec 1).Content.Contains('POLYDRIFT / Cloudline')}catch{$ok=$false}; if(!$ok){Start-Process node -ArgumentList 'tools/preview.mjs' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden; for($i=0;$i -lt 20 -and !$ok;$i++){Start-Sleep -Milliseconds 250;try{$ok=(Invoke-WebRequest $u -TimeoutSec 1).Content.Contains('POLYDRIFT / Cloudline')}catch{}}}; if(!$ok){throw 'Polydrift could not start on port 41728'}; Start-Process $u"
-if errorlevel 1 pause
+if /i "%~1"=="--print-url" goto :print_url
+set "POLYDRIFT_URL="
+for /f "delims=" %%U in ('node tools\preview.mjs --launch') do set "POLYDRIFT_URL=%%U"
+if not defined POLYDRIFT_URL (
+  echo Polydrift could not find a verified local preview.
+  pause
+  exit /b 1
+)
+echo Local-only preview: shared scores and ghosts are unavailable.
+start "" "%POLYDRIFT_URL%"
+exit /b %errorlevel%
+
+:print_url
+node tools\preview.mjs --launch
+exit /b %errorlevel%

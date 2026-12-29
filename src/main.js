@@ -43,7 +43,7 @@ import { REVERSAL, startReversal, stepReversal, reversalHUD, reversalResult } fr
 import { SWEEPER, startSweeper, stepSweeper, sweeperHUD, sweeperResult } from './game/sweeper-trial.js';
 import { fixedClassicTune, holdHandbrakeByDefault, initialRoadHandling, rcResult } from './game/rc-tuning.js';
 import { NITRO } from './game/ice-kart.js';
-import { isShiftJet, JetKeys } from './game/jet-keys.js';
+import { isPracticeShiftJet, JetKeys } from './game/jet-keys.js';
 import { ROAD_MODES, ROAD_SLOTS, roadModeAvailable, setRoadMode } from './game/road-modes.js';
 import { DEFAULT_ROAD_KEYS, ROAD_KEY_OPTIONS, assignRoadKey, loadRoadKeys,
   resolveRoadKeys, roadKeyLabel, roadSlotEvent, saveRoadKeys, basinXKey } from './game/road-keys.js';
@@ -55,11 +55,25 @@ const PRACTICE_PAD = Object.freeze({ jet: NITRO, handbrake: DRIFT });
 
 const TICK_MS = 1000 / 60;
 
-const canvas = document.getElementById('screen');
+let canvas = document.getElementById('screen');
 const gpuStatus = document.getElementById('gpuStatus');
 let graphics = null;
-try { if (new URLSearchParams(location.search).get('gpu') !== 'off') graphics = await DriftGPU.open(canvas); }
-catch (error) { console.warn('Polydrift WebGPU:', error.message); gpuStatus.textContent = 'WebGL fallback · ' + error.message; }
+let canvasClaimed = false;
+try {
+  if (new URLSearchParams(location.search).get('gpu') !== 'off') {
+    graphics = await DriftGPU.open(canvas, () => { canvasClaimed = true; });
+  }
+} catch (error) {
+  console.warn('Polydrift WebGPU:', error.message);
+  gpuStatus.textContent = 'WebGL fallback · ' + error.message;
+  if (canvasClaimed) {
+    // Canvas context type is permanent even after unconfigure. Swap before any
+    // gameplay listeners are installed; cloning keeps sizing, ID and focusability.
+    const replacement = canvas.cloneNode(false);
+    canvas.replaceWith(replacement);
+    canvas = replacement;
+  }
+}
 if (graphics) gpuStatus.textContent = 'WebGPU / XenoField depth, clouds and plasma';
 else if (!gpuStatus.textContent.startsWith('WebGL fallback')) gpuStatus.textContent = 'WebGL fallback · requested in URL';
 const renderer = new Renderer(canvas, document.getElementById('hud'), graphics);
@@ -89,6 +103,8 @@ const visuals=wireGraphics({graphics,query:new URLSearchParams(location.search),
 }});
 const handKeys = new Set();
 const jetKeys=new JetKeys();
+const boundAction=code=>ACTIONS.find(action=>bindings[0][action]===code);
+const practiceShiftJet=code=>isPracticeShiftJet(code,boundAction(code));
 function heldTouchAction(button) {
   let owner = null;
   const clear = () => {
@@ -119,8 +135,8 @@ function clearTouchActions() { touchHand.clear(); touchJet.clear(); }
 window.addEventListener('blur', () => { handKeys.clear(); jetKeys.clear(); clearTouchActions(); touch.reset(); });
 window.addEventListener('keydown', e => {
   if(visuals.modal.open||rcTune.panel.open||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
-  const bound=ACTIONS.find(action=>bindings[0][action]===e.code);
-  if(game.playing&&!game.paused&&game.state?.drift&&jetKeys.press(e,!bound)){
+  const bound=boundAction(e.code);
+  if(game.playing&&!game.paused&&game.state?.drift&&jetKeys.press(e,!bound,isPracticeShiftJet(e.code,bound))){
     e.preventDefault();
     return;
   }
@@ -277,7 +293,7 @@ function frame(now) {
     while (game.acc >= TICK_MS) {
       game.acc -= TICK_MS;
       steps++;
-      step(game.state, input.mask(0,game.state.drift?isShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
+      step(game.state, input.mask(0,game.state.drift?practiceShiftJet:undefined,game.state.drift?PRACTICE_PAD:null) | ((handKeys.size || touchHand.active) && game.state.drift ? DRIFT : 0) | ((jetKeys.active || touchJet.active) && game.state.drift ? NITRO : 0));
       if(game.state.linkedBanks)observeLinkedBanks(game.state.linkedBanks,game.state.tick,player(game.state),game.state.drift,game.state.events);
       const relay=game.state.basinRelay;
       if(relay&&relay.greenTick===null&&game.state.lights<=0)relay.greenTick=game.state.tick;

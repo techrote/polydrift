@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {JetKeys,isShiftJet} from '../src/game/jet-keys.js';
+import {JetKeys,isShiftJet,isPracticeShiftJet} from '../src/game/jet-keys.js';
 import {BTN} from '../src/constants.js';
 import {InputDevices,PRESETS,DRIVE_ALIASES} from '../src/input.js';
 import {resolveRoadKeys} from '../src/game/road-keys.js';
@@ -55,3 +55,23 @@ keys.press({code:'KeyX'});assert.equal(keys.active,true);keys.clear();
 keys.press({code:'ShiftLeft',repeat:true});assert.equal(keys.active,false);
 assert.equal(keys.press({code:'KeyX'},false),false);
 console.log('Both Shift keys deliver real held thrust, release stops it, and old Shift brake does not fire simultaneously.');
+
+for (const code of ['ShiftLeft','ShiftRight']) {
+ const remapped={...PRESETS[0].bindings,up:code};
+ const action=key=>Object.keys(remapped).find(a=>remapped[a]===key);
+ const ignore=key=>isPracticeShiftJet(key,action(key));
+ input.setBindings([remapped,PRESETS[1].bindings]);
+ input.down=new Set([code]);
+ assert.equal(input.mask(0),BTN.UP,'ranked honors the explicit binding');
+ assert.equal(input.mask(0,ignore),BTN.UP,'practice also honors it');
+ const remappedKeys=new JetKeys();
+ assert.equal(remappedKeys.press({code},!action(code),ignore(code)),false);
+ assert.equal(remappedKeys.active,false);
+ const remappedRace=make();
+ for(let tick=0;tick<15;tick++)step(remappedRace,input.mask(0,ignore)|(remappedKeys.active?NITRO:0));
+ assert.ok(player(remappedRace).speed>0);
+ assert.equal(player(remappedRace).jet,0);
+ for(const legacy of [undefined,'fire','switch'])assert.equal(isPracticeShiftJet(code,legacy),true);
+ for(const direction of ['up','down','left','right'])assert.equal(isPracticeShiftJet(code,direction),false);
+}
+console.log('Explicit Shift driving remaps preserve ranked and practice throttle without firing jet.');

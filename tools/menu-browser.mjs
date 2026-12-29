@@ -79,11 +79,21 @@ try {
     await click('[data-mode=gp]');
     await nav('records');
     await assertPage('!document.querySelector("#scoresBox").hidden && document.querySelector("#scoresLevel").textContent.toLowerCase().includes("monaco")');
+    await nav('drive');
+    await assertPage('document.querySelector("#routeBlurb").textContent.length>20');
+    await click('#start');
+    await wait('__polydrift.game.playing && document.querySelector("#menu").classList.contains("hidden")');
+    const startedAt=await page.evaluate('__polydrift.game.state.tick');
+    await wait('__polydrift.game.state.tick>'+String(startedAt+12));
+    await key('Escape','Escape');
+    await wait('__polydrift.game.paused');
+    await click('#quit');
+    await wait('!__polydrift.game.playing && !document.querySelector("#menu-drive").hidden');
     await nav('garage');
     await assertPage('document.querySelector("#rallyBodyPreview").getBoundingClientRect().width>0');
     await nav('settings');
     await click('#controlsBox summary');
-    await assertPage('document.querySelectorAll("#keysBody tr").length>2');
+    await assertPage('document.querySelectorAll("#keysBody tr").length===6');
     if(width===1280){
       const focus=selector=>page.evaluate('document.querySelector('+JSON.stringify(selector)+').focus()');
       const bindings='localStorage.getItem("polydrift.bindings.v1")';
@@ -120,7 +130,7 @@ try {
     await click('#graphicsDialog button[aria-label="Close graphics lab"]');
     await wait('!document.querySelector("#graphicsDialog").open');
     await nav('challenges');
-    await assertPage('document.querySelector(".panelFooter").hidden && document.querySelectorAll(".challenge-grid button").length===4');
+    await assertPage('document.querySelector(".panelFooter").hidden && ["#freeBasin","#basinRelay","#sweeperTrial","#reversalLab","#jetExit","#coastCatch"].every(id=>!!document.querySelector(id)?.getClientRects().length)');
     await shot('challenges');
     await click('#coastCatch');
     await wait('__polydrift.game.playing && !!__polydrift.game.state.coastCatch');

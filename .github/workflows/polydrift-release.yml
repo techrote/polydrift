@@ -1,0 +1,26 @@
+name: Polydrift release checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node and Chrome release smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Chrome availability
+        run: google-chrome --version
+      - name: Run release tests
+        run: npm test
+        env:
+          CHROME: /usr/bin/google-chrome

@@ -163,13 +163,24 @@ function grow(b,need) {
 const blend={color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'}};
 
 export class DriftGPU {
-  static async open(canvas){
+  static async open(canvas,onCanvasClaimed){
     if(!navigator.gpu)throw Error('No WebGPU API in this browser');
     const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
     if(!adapter)throw Error('No WebGPU adapter');
     const g=new DriftGPU(canvas);
-    await g.init(adapter);
-    return g;
+    try {
+      await g.init(adapter,onCanvasClaimed);
+      return g;
+    } catch (error) {
+      // A failed startup must not retain the partially allocated GPU device.
+      // Cleanup is best-effort so it never obscures the startup error.
+      try { g.context?.unconfigure(); } catch {}
+      if (g.device) {
+        try { PlasmaProfile.detach(g.device); } catch {}
+        try { g.device.destroy(); } catch {}
+      }
+      throw error;
+    }
   }
 
   constructor(canvas){
@@ -187,12 +198,12 @@ export class DriftGPU {
     return shader;
   }
 
-  async init(adapter){
+  async init(adapter,onCanvasClaimed){
     this.adapterInfo=adapter.info; const d=this.device=await adapter.requestDevice();
     const XenoField=globalThis.XenoField;
     PlasmaProfile.attach(d,adapter.info);PlasmaProfile.setMode(false,false);
     d.addEventListener('uncapturederror',e=>this.onError(e.error.message));
-    d.lost.then(e=>this.onError('WebGPU device lost: '+e.message));
+    d.lost.then(e=>{if(e.reason!=='destroyed')this.onError('WebGPU device lost: '+e.message);});
     this.format=navigator.gpu.getPreferredCanvasFormat();
     this.cameraBuffer=this.buffer('Mimir camera',this.uniforms.byteLength,GPUBufferUsage.UNIFORM);
     this.grade=this.buffer('Mimir filmic grade',16,GPUBufferUsage.UNIFORM);
@@ -249,6 +260,8 @@ export class DriftGPU {
     // Claim the canvas only after every pipeline has initialized, so the
     // original renderer can still be used when the adapter is unsuitable.
     this.context=this.canvas.getContext('webgpu');
+    if(!this.context)throw Error('Could not acquire a WebGPU canvas context');
+    onCanvasClaimed?.();
     this.context.configure({device:d,format:this.format,alphaMode:'opaque'});
   }
 
