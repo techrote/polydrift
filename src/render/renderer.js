@@ -1,3 +1,4 @@
+import {INTAKE_SHELF,intakeShelf} from '../game/basin-intake-shelf.js';
 import { courseTune } from '../game/rc-tuning.js';
 import { electroZone, plasmaWake } from './mimir/electro-zone.js';
 import { BasinAfterwake } from './mimir/basin-afterwake.js';
@@ -516,7 +517,11 @@ export class Renderer {
     const lookSpine=state.drift?worldOf(route,here+lookAhead,0):look;
     // Keep the camera on its steady grade; add only positive static terrain
     // clearance on uphill runoff, never tyre bob, bank or ocean displacement.
-    let runoffLift=0, cameraGround=backSpine.y, runoffBlend=0, carBearing=0;
+    // Follow the intake's static grade on the chosen lateral line. The
+    // ordinary basin camera still rejects ocean waves and small bank motion.
+    const shelfBack=route.basinShelf?intakeShelf(here-followBack,side*.89).height:0;
+    const shelfLook=route.basinShelf?intakeShelf(here+lookAhead,side).height:0;
+    let runoffLift=0, cameraGround=backSpine.y+shelfBack, runoffBlend=0, carBearing=0;
     if(state.drift&&!route.basinScale&&Math.abs(side)>back.node.half){
       const at=worldOf(route,here,side);
       const amount=Math.abs(side)-at.node.half;
@@ -540,7 +545,7 @@ export class Renderer {
       y: cameraGround + high,
       z: back.z,
       yaw: trackHeading+pan,
-      pitch: Math.atan2(cameraGround + high - (lookSpine.y + 1.1 + runoffLift),
+      pitch: Math.atan2(cameraGround + high - (lookSpine.y + shelfLook + 1.1 + runoffLift),
         state.drift?Math.hypot(lookSpine.x-backSpine.x,lookSpine.z-backSpine.z)||1:flat)+(rc?.cameraPitch??0)*Math.PI/180,
       // Rolled with the road, but not all the way with it. A camera bolted to
       // the car would roll the full eighteen degrees through Tarzan and you
@@ -580,6 +585,23 @@ export class Renderer {
       const correction=Math.max(0,along-allowance);
       cam.x+=sx*correction;
       cam.z+=sz*correction;
+    }
+    // Slow draw cadence can leave the chase eye a bend behind at this fork.
+    // Limit the extra stretch locally so the player can still see the climb
+    // and the car at the same time. Fade outside the authored shelf sector.
+    if(route.basinShelf){
+      const near=Math.max(0,Math.min(1,(here-INTAKE_SHELF.from+112)/70,(INTAKE_SHELF.to+98-here)/70));
+      const focus=near*near*(3-2*near);
+      const d=Math.hypot(want.x-cam.x,want.z-cam.z);
+      const together=d>7?focus*(1-7/d):0;
+      if(together>0){
+        cam.x+=(want.x-cam.x)*together;
+        cam.z+=(want.z-cam.z)*together;
+        cam.y+=(want.y-cam.y)*together;
+        cam.pitch+=(want.pitch-cam.pitch)*together;
+        const error=want.yaw-cam.yaw;
+        cam.yaw+=Math.atan2(Math.sin(error),Math.cos(error))*together;
+      }
     }
     // Heading is an angle, so it has to be eased the short way round or the
     // camera spins the wrong way through every hairpin that crosses north.
@@ -906,10 +928,11 @@ export class Renderer {
   keepBasin(route) {
     const g=this.rt;
     g.record();
-    const v=(n,x,y=0)=>[n.x+n.nx*x,roadY(n,x)+y,n.z+n.nz*x];
+    const v=(n,x,y=0)=>[n.x+n.nx*x,roadY(n,x)+y+(route.basinShelf?intakeShelf(n.s,x).height:0),n.z+n.nz*x];
     for(let i=0;i<route.nodes.length;i++){
       g.mark();
-      const a=nodeStep(route,i,0),b=nodeStep(route,i,1), aw=basinHalf(a,route),bw=basinHalf(b,route);
+      const a={...nodeStep(route,i,0),s:i*route.seg},b={...nodeStep(route,i,1),s:(i+1)*route.seg};
+      const aw=basinHalf(a,route),bw=basinHalf(b,route);
       g.ground=4;
       const slice=route.basinScale?32:20,sub=route.basinScale?6:3,blend=(u,v,t)=>u.map((x,j)=>x+(v[j]-x)*t);
       for(let lane=0;lane<slice;lane++){
@@ -950,7 +973,7 @@ export class Renderer {
      * menu, because the car driving round behind the menu is a race too.
      */
     const basin=state.drift&&route.basinScale;
-    const worldKey=route.key+(basin?'/ice-basin'+(route.basinVariant?'/'+route.basinVariant:''):'');
+    const worldKey=route.key+(basin?'/ice-basin'+(route.basinVariant?'/'+route.basinVariant:'')+(route.basinShelf?'/intake-shelf':''):'');
     if (this.world && this.worldOf===worldKey) return;
     rt.forget(this.world);
     this.worldOf=worldKey;
@@ -1860,8 +1883,9 @@ export class Renderer {
         car.s+(car.along??car.speed)*delta,car.x+car.vx*delta,car.yaw,
         bodyScale,shell,at,car.roll||0,pitch);
       const flatBasin=state.drift&&route.basinScale&&!rt.basinFloorWaves;
+      const bank=route.basinShelf?Math.atan(intakeShelf(car.s,car.x).across):0;
       const bodyCar=pose?{...car,roll:pose.roll,icePitch:0}:flatBasin
-        ? {...car,roll:(car.roll||0)-(car.ice?.waveRoll??0),icePitch:0}:car;
+        ? {...car,roll:(car.roll||0)-(car.ice?.waveRoll??0)+bank,icePitch:0}:bank?{...car,roll:(car.roll||0)+bank}:car;
       const height=pose?.y??at.y,tilt=pose?.pitch??pitch;
       if (!rt.shadow) drawShadow(rt, at.x, height, at.z, yaw, 1.15*bodyScale, 2.5*bodyScale, tint, tilt);
       drawRacer(rt, bodyCar, at.x, height, at.z, yaw, tint, this.lightAt, tilt, bodyScale, shell);

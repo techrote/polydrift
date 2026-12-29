@@ -1,3 +1,5 @@
+import {intakeShelf} from './basin-intake-shelf.js';
+
 /**
  * What a race is made of, and how to read it.
  *
@@ -269,12 +271,13 @@ export function worldOf(route, s, x, lift = 0) {
   const dish = a.dish + (b.dish - a.dish) * t;
   const nx = a.nx + (b.nx - a.nx) * t;
   const nz = a.nz + (b.nz - a.nz) * t;
+  const shelf = route.basinShelf ? intakeShelf(s,x) : null;
   return {
     x: a.x + (b.x - a.x) * t + nx * x,
     // Camber at a twelfth, banking at its face value: on a dished corner the
     // inside of the road really is metres below the outside, and a car sitting
     // on it has to sit on it.
-    y: a.y + (b.y - a.y) * t + lift - bank * x * 0.12 - dish * x,
+    y: a.y + (b.y - a.y) * t + lift - bank * x * 0.12 - dish * x + (shelf?.height??0),
     z: a.z + (b.z - a.z) * t + nz * x,
     // The heading is continuous round the lap and then jumps by two pi at the
     // line, so the two are compared the short way round rather than subtracted.
@@ -283,7 +286,7 @@ export function worldOf(route, s, x, lift = 0) {
     dish,
     // Interpolated like everything else here: taken from the near node alone it
     // holds for six metres and then steps, and a car pitched by it steps with it.
-    slope: a.slope + (b.slope - a.slope) * t,
+    slope: a.slope + (b.slope - a.slope) * t + (shelf?.along??0),
     curve: a.curve,
     node: a,
   };

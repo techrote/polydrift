@@ -8,7 +8,22 @@ Under **Challenges → Basin Relay terrain**, choose **Rift to Tide** and start 
 
 The rift narrows the same terrain the car collides with. The forward and lateral current acts on the right as that shore opens, with no jet fuel cost. The standing start, jet, normal finish, escape and unranked scoring are shared with the other Relay layouts. The three existing terrain settings remain selectable.
 
-## Rendered verification
+## Intake Shelf
+
+Between **Approach** and **Reversal**, follow the cyan pilot lights left up the
+bank if you want more grip and a calmer entry. Ease the steering across the
+side slope, stay in Ice, and let the shelf roll back down into Reversal.
+Alternatively, stay beside the amber marks on the low deck to carry speed,
+then switch to Grip after Reversal and follow the right line into the current.
+Neither fork adds a gate or makes the other line mandatory.
+
+A from-grid deterministic drive of the full six-gate run reached Tide Pump Lock
+in 42.42 s on cyan (3,580 banked points, no jet) and 41.53 s on amber
+(2,012 points, jet through the runout). Both were clean. These are two valid
+strategies, not a like-for-like claim about which surface is faster. The
+older timing table below predates the shelf and the Pump Lock finish.
+
+## Historical rendered verification
 
 DevRig Chrome software WebGL at 390 × 740, synthetic pad input from the normal grid, no position injection. All three logged no wall contact, no jet, and retained a previously saved practice best:
 

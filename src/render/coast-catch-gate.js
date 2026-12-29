@@ -1,3 +1,4 @@
+import {INTAKE_SHELF,intakeLead} from '../game/basin-intake-shelf.js';
 import {RELAY,relayGates,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
@@ -269,6 +270,22 @@ export function drawBasinRelay(g,state,car){
   const ink=done?MINT:i===3?white:AMBER;
   post(s,-half-1,ink);post(s,half+1,ink);
   stripe(s,i===3?-half:-7,i===3?half:7,ink);
+ }
+ if(r.basinShelf&&car.s>INTAKE_SHELF.from-285&&car.s<INTAKE_SHELF.to+30){
+  // Blue pilot lights climb the bank; amber remains down on the flats.
+  for(let s=INTAKE_SHELF.from-32;s<=INTAKE_SHELF.to;s+=12){
+   if(s<car.s-8||s>car.s+240)continue;
+   const x=intakeLead(s), b=intakeLead(s+4);
+   g.emissive=1.4;
+   face(g,r,MINT,[s,x-.48,.25],[s+4,b-.48,.25],[s+4,b+.48,.25],[s,x+.48,.25]);
+   face(g,r,AMBER,[s,7.1,.24],[s+4,7.1,.24],[s+4,7.9,.24],[s,7.9,.24]);
+   if(s%36==10){
+    g.emissive=.35;
+    box(g,r,s,-26,.8,1.8,.8,.2,md(93,108,110));
+    g.emissive=1.5;
+    box(g,r,s,-26,.8,2.25,.8,1.8,MINT);
+   }
+  }
  }
  if(run.variant==='rift-tide'&&car.s>8050&&car.s<RIFT_PUMP_LOCK.at+25){
   const hull=md(32,55,65),rail=md(86,95,91),oxide=md(135,82,48),concrete=md(64,66,61);

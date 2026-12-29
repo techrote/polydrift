@@ -1,4 +1,5 @@
 // A continuous unranked run on The Pass. Beacons never change collision.
+import {INTAKE_SHELF} from './basin-intake-shelf.js';
 import {TIDAL_REACH,tidalAt,floodWashAt,FOUNDRY_COLLECTOR,foundryCollectorAt,FOUNDRY_VENT} from "./basin-current.js";
 function freezeLead(points){return Object.freeze(points.map(Object.freeze));}
 const lanes=Object.freeze([
@@ -179,13 +180,14 @@ export function relayBrief(variant,coach){
   const narrow=variant==='rift-tide'?'In the pinch, cyan ribs grip and the smooth amber deck carries the slide. ':relayUsesRift(variant)?'Set up before the basalt pinch. ':'';
   const current=relayUsesTide(variant);
   const island=variant==='floodgate'?' Hold your braking lane until the centre caisson ends.':relayHasSpillway(variant)?' Pass the spillway island on your chosen side.':'';
+  const shelfBrief=variant==='rift-tide'?'Before Reversal, climb the cyan intake shelf for grip or stay on the low amber deck for pace. ':'';
   const catchBrief=variant==='rift-tide'?' Past the island, stay outside the cyan windbreak until its far end, or brake on the right mint drain ribs. After the Gantry split, thread right then left between the pump banks and finish at Tide Pump Lock. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
   const foundry=variant==='foundry'?'Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
-  if(coach==='cyan')return foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
-  if(coach==='amber')return foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
+  if(coach==='cyan')return shelfBrief+foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
+  if(coach==='amber')return shelfBrief+foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+catchBrief+vent;
-  return foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.' +island+catchBrief+vent+(variant==='floodgate'?' If you miss, use the red apron. Brake to 240 km/h for the centre strip, or to 205 km/h and stay left for the blue shunt.':'');
+  return shelfBrief+foundry+narrow+(current?'The right current adds speed. ':'Either sweeper line is valid. ')+'Brake below 250 km/h for the gantry, or recover through the red apron.' +island+catchBrief+vent+(variant==='floodgate'?' If you miss, use the red apron. Brake to 240 km/h for the centre strip, or to 205 km/h and stay left for the blue shunt.':'');
 }
 export function startBasinRelay(variant='open',coach='off',reference=null,showGhost=true){
   return {variant,showGhost,ghostTape:reference?.variant===variant?null:[],reference:reference?.variant===variant?reference:null,coach:Object.hasOwn(coaches,coach)?coach:"off",previous:RELAY.spawn,previousX:0,previousSpeed:0,greenTick:null,launch:null,splits:[],walls:0,bankAtEntry:0,jetTicks:0,line:null,misses:0,recovering:false,tidalTicks:0,runout:null,runoutMiss:null,entryKmh:null,result:null};
@@ -337,6 +339,7 @@ export function relayHUD(run,distance,car,tick){
     distance<RIFT_PUMP_BANKS[0].to?'PUMP LOCK / KEEP RIGHT OF THE INTAKES':
     distance<RIFT_PUMP_BANKS[1].to?'CROSS LEFT / KEEP CLEAR OF THE PUMP HOUSE':'PUMP LOCK CLEAR / FINISH BETWEEN WHITE POSTS';
   const cue=gate===RIFT_PUMP_RECOVERY?(distance>=RIFT_PUMP_RECOVERY.to?'PUMP RUNOFF MISSED / RETRY':car&&car.speed*3.6>RIFT_PUMP_RECOVERY.maxKmh?'PUMP RUNOFF / BRAKE TO 220 KM/H':'PUMP RUNOFF / MERGE BETWEEN AMBER MARKS'):gate===RIFT_PUMP_LOCK?lockCue:gate===FLOOD_RETURN?returnCue:insideApron?'MERGE BETWEEN RED MARKS':distance>=at?'RE-CROSS FORWARD':
+    i===1&&run.variant==='rift-tide'&&distance<INTAKE_SHELF.to?'INTAKE SHELF / CYAN HIGH GRIP OR AMBER LOW PACE':
     i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?(run.floodContact&&distance<FLOOD_BAFFLES[run.floodContact-1].to?'FLOODGATE HIT / STEER AROUND THE HOUSING':'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN'):
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
       (run.foundryContact&&!run.foundrySide?'CASTING BED HIT / STEER CLEAR ALONG THE LIT EDGE':

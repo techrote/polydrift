@@ -1,4 +1,5 @@
 import {relayUsesTide,relayObstacleHit} from './basin-relay.js';
+import {intakeShelf} from './basin-intake-shelf.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -92,6 +93,14 @@ export function iceStep(state,car,mask,dt){
     k.vx+=Math.cos(road.a)*cross;
     k.vz-=Math.sin(road.a)*cross;
   }
+  // The bank trades pace on the way up for better purchase on the high deck.
+  // Resolve the same authored grade as the draw path into planar acceleration.
+  const shelf=state.route.basinShelf?intakeShelf(car.s,car.x):null;
+  if(shelf?.deck>0){
+    const tangent=16*shelf.along*dt, normal=16*shelf.across*dt;
+    k.vx-=Math.sin(road.a)*tangent+Math.cos(road.a)*normal;
+    k.vz-=Math.cos(road.a)*tangent-Math.sin(road.a)*normal;
+  }
   const vx0=k.vx,vz0=k.vz;
   const v=Math.hypot(vx0,vz0);
   const fx0=Math.sin(k.heading),fz0=Math.cos(k.heading);
@@ -131,7 +140,7 @@ export function iceStep(state,car,mask,dt){
   forward*=Math.exp(-(power?.082:.34)*dt);
   // Finite tyre impulse leaves a full, readable sideways slide at large slip.
   const slopeGrip=1-.12*clamp(Math.hypot(surface.dx,surface.dz)/.27,0,1);
-  const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip*(1-.15*wash)*deckGrip*(1+.32*catching);
+  const sidewaysRate=Math.max(.24,profile.side-profile.handSide*k.brake+profile.brakeGrip*Number(brake)-profile.liftSlip*lift)*(1-.37*clamp(Math.abs(lateral)/14,0,1))*slopeGrip*(1-.15*wash)*deckGrip*(1+.22*(shelf?.deck??0))*(1+.32*catching);
   lateral*=Math.exp(-sidewaysRate*dt*(rc?.grip??1)*runoffGrip(state.route,car.s,car.x));
   k.vx=fx*forward+rx*lateral;
   k.vz=fz*forward+rz*lateral;
