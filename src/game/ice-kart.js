@@ -1,5 +1,5 @@
 import {relayUsesTide,relayObstacleHit,recordFoundryRunoutBurn} from './basin-relay.js';
-import {intakeShelf} from './basin-intake-shelf.js';
+import {basinBank} from './basin-bank.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -95,7 +95,7 @@ export function iceStep(state,car,mask,dt){
   }
   // The bank trades pace on the way up for better purchase on the high deck.
   // Resolve the same authored grade as the draw path into planar acceleration.
-  const shelf=state.route.basinShelf?intakeShelf(car.s,car.x):null;
+  const shelf=basinBank(state.route,car.s,car.x);
   if(shelf?.deck>0){
     const tangent=16*shelf.along*dt, normal=16*shelf.across*dt;
     k.vx-=Math.sin(road.a)*tangent+Math.cos(road.a)*normal;

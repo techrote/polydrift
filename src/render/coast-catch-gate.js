@@ -1,4 +1,5 @@
 import {INTAKE_SHELF,intakeLead} from '../game/basin-intake-shelf.js';
+import {FOUNDRY_BANK} from '../game/basin-bank.js';
 import {RELAY,relayGates,foundryGateRecovery,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
@@ -413,6 +414,20 @@ export function drawBasinRelay(g,state,car){
     face(g,r,ink,[s,x-.62,.58],[s+7,y-.62,.58],[s+7,y+.62,.58],[s,x+.62,.58]);
    }
    g.emissive=0;
+  }
+ }
+ if(run.variant==='foundry'&&r.basinFoundryBank&&car.s>FOUNDRY_BANK.from-210&&car.s<FOUNDRY_BANK.to+55){
+  const {from,to,inner,outer}=FOUNDRY_BANK;
+  // Flush markings follow the real static terrain; outer line is optional.
+  const ink=md(85,198,234);
+  for(let s=from+6;s<to-7;s+=15){
+    if(s<car.s-12||s>car.s+190)continue;
+    g.emissive=.8;
+    for(const x of [inner-.55,outer+.55])
+      face(g,r,ink,[s,x,.55],[s+6,x,.55],[s+6,x-.32,.55],[s,x-.32,.55]);
+    const x=(inner+outer)/2;
+    face(g,r,ink,[s,x-1.1,.55],[s+3,x+.3,.55],[s+4,x+.3,.55],[s+1,x-1.1,.55]);
+    g.emissive=0;
   }
  }
  if(run.variant==='foundry'&&car.s>FOUNDRY_VENT.from-210&&car.s<FOUNDRY_VENT.to+55){

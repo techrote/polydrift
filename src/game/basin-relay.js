@@ -1,5 +1,6 @@
 // A continuous unranked run on The Pass. Beacons never change collision.
 import {INTAKE_SHELF} from './basin-intake-shelf.js';
+import {FOUNDRY_BANK,foundryBank} from './basin-bank.js';
 import {TIDAL_REACH,tidalAt,floodWashAt,FOUNDRY_COLLECTOR,foundryCollectorAt,FOUNDRY_VENT} from "./basin-current.js";
 function freezeLead(points){return Object.freeze(points.map(Object.freeze));}
 const lanes=Object.freeze([
@@ -408,6 +409,7 @@ export function relayHUD(run,distance,car,tick){
     i===4&&flood&&distance<RELAY_ISLAND.to?(run.line==='RIGHT LINE'?'KEEP RIGHT OF PUMP ISLAND':'KEEP LEFT OF PUMP ISLAND'):
     i===4&&flood&&distance>=FLOOD_BRAKE_CAISSON.from-58&&distance<FLOOD_BRAKE_CAISSON.to?
       (run.brakeCaissonContact?'CAISSON HIT / KEEP TO ONE SIDE':(car?.speed*3.6>RELAY.gates[4].maxKmh?(floodWashAt(distance,car?.x??0)>.25?'BRAKE IN LANE / WET DECK':'BRAKE IN LANE / NO CROSSOVER'):'HOLD LANE / GANTRY AHEAD')):
+    i===4&&run.variant==='foundry'&&distance<FOUNDRY_BANK.to?(car&&foundryBank(distance,car.x).deck>.1?'CYAN BANK / COAST AND MERGE TO GANTRY':'CYAN BANK LEFT / OPTIONAL COAST OR CENTRE BRAKE'):
     i===4&&distance<early?'BRAKE BOARDS AHEAD' :i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
