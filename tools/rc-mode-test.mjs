@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {rcMotor, sanitizeRc, RC_DEFAULTS, capRcSpeed} from '../src/game/rc-tuning.js';
+import {classicWall, driftCourse, NITRO} from '../src/game/ice-kart.js';
+import {Renderer} from '../src/render/renderer.js';
+import {makeRace,step} from '../src/game/sim.js';
+import {freshDrift} from '../src/game/drift.js';
+import {ROUTES, player} from '../src/game/state.js';
+import {BTN,CAR_HALF} from '../src/constants.js';
+assert.deepEqual(sanitizeRc({}),RC_DEFAULTS);
+const weird=sanitizeRc({bodyScale:-5,cameraFov:999,driveTop:'50',curveStart:700,curveEnd:4});
+assert.deepEqual([weird.bodyScale,weird.cameraFov,weird.driveTop,weird.curveEnd],[.1,125,600,701]);
+assert.equal(rcMotor(RC_DEFAULTS,0),82);
+assert.equal(rcMotor(RC_DEFAULTS,RC_DEFAULTS.driveTop/3.6),0);
+assert.ok(rcMotor({...RC_DEFAULTS,curveShape:.5},550/3.6)<rcMotor({...RC_DEFAULTS,curveShape:3},550/3.6));
+assert.equal(capRcSpeed(RC_DEFAULTS,true,28,1/60),900/3.6);
+function init(key='monza', override) {
+ const s=makeRace({route:key,mode:'qual',seed:4});
+ const original=s.route;
+ if (override) s.rc=sanitizeRc(override);
+ s.route=driftCourse(s.route,'classic',true);
+ assert.equal(s.route,original);assert.equal(s.route.basinScale,undefined);
+ s.drift=freshDrift();s.clock=360;s.lights=0;s.laps=1;return s;
+}
+for(const key of Object.keys(ROUTES))init(key,{});
+const go=(s,n,mask=BTN.UP)=>{for(let i=0;i<n;i++)step(s,mask);return player(s);};
+const slow=init('monza',{driveLow:15,driveHigh:15}), fast=init('monza',{driveLow:55,driveHigh:55});
+assert.ok(go(fast,30).speed>go(slow,30).speed*1.9);
+const a=init('monza',{}), b=init('monza',{bodyScale:2,cameraBack:35,cameraFov:85});
+assert.deepEqual(go(a,90).ice,go(b,90).ice);
+const r1={rt:{w:1280,h:720},wob:()=>0,edgeCamera:{tick:null}}, r2={rt:{w:1280,h:720},wob:()=>0,edgeCamera:{tick:null}};
+const c1=Renderer.prototype.follow.call(r1,a,player(a)), c2=Renderer.prototype.follow.call(r2,b,player(b));
+assert.notEqual(r1.rt.focal,r2.rt.focal);
+assert.ok(Math.hypot(c1.x-c2.x,c1.z-c2.z)>20);
+const f=init('monza',{driveTop:25,jetTop:50,driveLow:100,driveHigh:100,jetThrust:3,jetFuel:2});
+const p=go(f,130);assert.ok(p.speed<=25/3.6+1e-8);
+go(f,110,BTN.UP|NITRO);assert.ok(p.speed>25/3.6 && p.speed<=50/3.6+1e-7);
+assert.ok(classicWall(f.route.nodes[0],CAR_HALF*.4)>classicWall(f.route.nodes[0],CAR_HALF*2));
+console.log('RC: original geometry, independent render/physics, camera framing and FOV, motor curve and both speed caps pass.');

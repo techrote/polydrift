@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {BTN} from '../src/constants.js';
+import {ROUTES,player,worldOf,nodeAt} from '../src/game/state.js';
+import {freshDrift} from '../src/game/drift.js';
+import {makeRace,step} from '../src/game/sim.js';
+import {driftCourse,classicWall,NITRO} from '../src/game/ice-kart.js';
+import {Renderer} from '../src/render/renderer.js';
+let checked=0;
+for(const [key,info] of Object.entries(ROUTES)){
+ const s=makeRace({route:key,mode:'qual',seed:7}),original=s.route,p=player(s);
+ if(info.real)assert.equal(driftCourse(original,'auto',info.real),original);
+ s.route=driftCourse(original,'classic',info.real);
+ assert.equal(s.route,original,'classic must not rescale or rebuild the actual map');
+ const basin=driftCourse(original,'basin',info.real);
+ assert.equal(basin.metres,original.metres*3.4);
+ assert.equal(nodeAt(basin,basin.metres*.73).i,nodeAt(original,original.metres*.73).i);
+ s.drift=freshDrift();s.lights=0;s.clock=360;s.laps=1;p.s=0;p.x=0;p.lap=0;
+ for(let i=0;i<26;i++)step(s,BTN.UP);
+ const before=p.speed;
+ step(s,BTN.UP|NITRO);
+ assert.ok(p.speed>before&&p.jet>0&&p.s>2,'same jet-kart engine works on classic road');
+ const rest=worldOf(s.route,p.s,p.x);
+ assert.equal(Renderer.prototype.at(s,p).y,rest.y,'classic road is not given invisible ocean displacement');
+ p.x=classicWall(rest.node)+5;
+ p.ice.vx=Math.cos(rest.a)*12;p.ice.vz=-Math.sin(rest.a)*12;
+ step(s,0);
+ const {i,t}=nodeAt(s.route,p.s), nodes=s.route.nodes;
+ const bound=classicWall(nodes[i])*(1-t)+classicWall(nodes[(i+1)%nodes.length])*t;
+ assert.ok(Math.abs(p.x-bound)<1e-9);
+ assert.ok(s.events.some(e=>e.mine&&e.t==='wall'));
+ checked++;
+}
+console.log(checked+' original layouts retain their geometry and matching wall limits with the jet kart.');

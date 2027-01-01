@@ -1,0 +1,40 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+const dir=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
+const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
+const tmp=http.createServer();process.env.CHROME_PORT=await listen(tmp);await new Promise(r=>tmp.close(r));
+const {launch,open,sleep}=await import(pathToFileURL(path.join(dir,'tools/browser.js')).href);
+const server=http.createServer(async(q,s)=>{try{const n=new URL(q.url,'http://127.0.0.1').pathname.slice(1)||'index.html';const f=path.resolve(dir,n);if(!f.startsWith(dir+path.sep))return s.writeHead(403).end();s.setHeader('Content-Type',{'.js':'application/javascript','.css':'text/css','.html':'text/html','.png':'image/png'}[path.extname(f)]||'application/octet-stream');s.end(await fs.readFile(f));}catch{s.writeHead(404).end();}});
+const port=await listen(server),url='http://127.0.0.1:'+port+'/?gpu=off&drift-test=1';let br,p;
+
+try{
+ br=await launch({width:1024,height:670});p=await open('about:blank',{width:1024,height:670});
+ await p.send('Page.enable');await p.send('Network.enable');await p.send('Network.setBlockedURLs',{urls:['https://*']});
+ const wait=async e=>{for(let i=0;i<200;i++){if(await p.evaluate(e))return;await sleep(55);}throw Error(e+' unavailable '+JSON.stringify(p.logs.slice(-8)));};
+ const nav=async()=>{await p.send('Page.navigate',{url});await wait('!!window.__polydrift && !__polydrift.game.playing');};
+ const down=(code,key,n)=>p.key('keyDown',code,n,key),up=(code,key,n)=>p.key('keyUp',code,n,key);
+ const tap=async(code,key,n)=>{await down(code,key,n);await up(code,key,n);};
+ const handling=()=>p.evaluate("__polydrift.game.state.drift.handling");
+ await nav();
+ const slots=()=>p.evaluate("[...document.querySelectorAll('[data-road-key-slot]')].map(e=>e.value)");
+ const meter=()=>p.evaluate("Boolean(__polydrift.game.meter)");
+ const start=()=>p.evaluate("document.querySelector('#start').click()");
+ await p.evaluate("const e=document.querySelector('[data-road-key-slot=\\\"0\\\"]');e.value='KeyM';e.dispatchEvent(new Event('change',{bubbles:true}))");
+ await nav();assert.equal((await slots())[0],'KeyM');
+ await start();await tap('KeyM','m',77);
+ assert.equal(await handling(),'grip','M selects the rebound road slot');
+ assert.equal(await meter(),false,'a road shortcut must not also toggle frame diagnostics');
+ await p.evaluate("localStorage.removeItem('polydrift.road-keys.v1')");
+ await nav();assert.equal((await slots())[0],'Digit1');
+ await start();await down('KeyM','m',77);
+ assert.equal(await meter(),true,'unbound M still opens frame diagnostics');
+ await p.send('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyM',key:'m',windowsVirtualKeyCode:77,autoRepeat:true});
+ assert.equal(await meter(),true,'holding M does not flicker the diagnostics');
+ await up('KeyM','m',77);
+ await tap('KeyM','m',77);assert.equal(await meter(),false,'a fresh press closes the meter');
+ assert.deepEqual(p.logs.filter(x=>x.level==='error'&&!/Failed to load resource/.test(x.text)),[]);
+ console.log('Road/meter shortcut browser checks pass.');
+}finally{await p?.close().catch(()=>{});br?.kill();server.close();}

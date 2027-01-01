@@ -1,3 +1,5 @@
+import { tickDriftScore } from './drift.js';
+import { iceStep } from './ice-kart.js';
 /**
  * The simulation. Sixty ticks a second, and the only thing in the game allowed
  * to change the state.
@@ -102,7 +104,7 @@ export function step(state, mask = 0) {
    */
   if (state.lapNote > 0) state.lapNote--;
   if (state.checkNote > 0) state.checkNote--;
-  state.clock -= DT;
+  if (!state.freeBasin) state.clock -= DT;
   // The afternoon going, if it is going at all. Measured on distance rather
   // than on the clock, so a race that has gone badly gets dark at the same place
   // on the circuit as one that has gone well - the light is a property of how
@@ -110,22 +112,27 @@ export function step(state, mask = 0) {
   state.light = state.dusk
     ? Math.max(0, Math.min(1, player(state).s / (state.route.metres * state.laps)))
     : 0;
-  if (state.clock <= 0) {
+  if (!state.freeBasin && state.clock <= 0) {
     state.clock = 0;
     return end(state, 'time');
   }
 
-  control(state, player(state), mask);
-  for (let i = 1; i < state.cars.length; i++) think(state, state.cars[i]);
-  for (const car of state.cars) drive(state, car);
-
-  tow(state);
-  contacts(state);
-  record(state);
-  haunt(state);
-  laps(state);
-  order(state);
-  checkpoints(state);
+  if (state.drift) {
+    iceStep(state, player(state), mask, DT);
+    if (!state.freeBasin) laps(state);
+    tickDriftScore(state.drift, player(state), state.events, DT, player(state).done);
+  } else {
+    control(state, player(state), mask);
+    for (let i = 1; i < state.cars.length; i++) think(state, state.cars[i]);
+    for (const car of state.cars) drive(state, car);
+    tow(state);
+    contacts(state);
+    record(state);
+    haunt(state);
+    laps(state);
+    order(state);
+    checkpoints(state);
+  }
 
   const p = player(state);
   if (p.done) return end(state, 'finish');

@@ -21,6 +21,8 @@ export const DEBUG_PORT = Number(process.env.CHROME_PORT) || 9334;
 
 const CHROMES = [
   process.env.CHROME,
+  ...(process.platform === 'win32' ? [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
+    .filter(Boolean).map(root => path.join(root, 'Google', 'Chrome', 'Application', 'chrome.exe')) : []),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/usr/bin/google-chrome',
@@ -31,7 +33,7 @@ const CHROMES = [
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Start a browser, or use one that is already listening on the port. */
-export async function launch({ width = 1600, height = 900 } = {}) {
+export async function launch({ width = 1600, height = 900, extraArgs = [] } = {}) {
   try {
     const res = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
     if (res.ok) return { kill() {} };
@@ -55,6 +57,7 @@ export async function launch({ width = 1600, height = 900 } = {}) {
         '--no-first-run',
         '--disable-extensions',
         `--window-size=${width},${height}`,
+        ...extraArgs,
         'about:blank',
       ], { stdio: 'ignore' });
       proc.on('error', () => {});

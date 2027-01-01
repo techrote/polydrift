@@ -151,14 +151,38 @@ export function keyLabel(code) {
   return code;
 }
 
+export const DRIVE_ALIASES = Object.freeze({
+  ArrowUp: BTN.UP, ArrowDown: BTN.DOWN, ArrowLeft: BTN.LEFT, ArrowRight: BTN.RIGHT,
+  KeyW: BTN.UP, KeyS: BTN.DOWN, KeyA: BTN.LEFT, KeyD: BTN.RIGHT,
+});
+
+// Stock arrow/WASD steering accepts both layouts. Custom bindings are exact.
+export function activeDriveAliases(bindings) {
+  const directions=['up','down','left','right'];
+  return PRESETS.slice(0,2).some(p=>directions.every(k=>bindings[k]===p.bindings[k]))
+    ? DRIVE_ALIASES : {};
+}
+export function rebindAction(bindings, action, code) {
+  const next={...bindings};
+  const previous=bindings[action];
+  for(const key of ACTIONS)if(key!==action&&next[key]===code)next[key]=previous;
+  next[action]=code;
+  return next;
+}
+export function selectedPracticePad(pads) {
+  return Array.from(pads ?? []).find(p => p?.connected && p.mapping === 'standard');
+}
+
 export class InputDevices {
-  constructor(bindings = loadBindings()) {
+  constructor(bindings = loadBindings(), { drivingAliases = false } = {}) {
+    this.drivingAliases = drivingAliases;
     this.down = new Set();
     this.enabled = true;
     this.touch = null; // on-screen controls, when there are any
     this.setBindings(bindings);
 
     this._onKeyDown = (e) => {
+      if (e.target?.closest?.('input, select, textarea, [contenteditable="true"], dialog[open]')) return;
       if (this.swallow.has(e.code)) e.preventDefault();
       this.down.add(e.code);
     };
@@ -167,6 +191,7 @@ export class InputDevices {
   }
 
   setBindings(bindings) {
+    this.down.clear();
     this.bindings = bindings;
     this.lookup = bindings.map((slotBindings) => {
       const map = {};
@@ -176,6 +201,9 @@ export class InputDevices {
       }
       return map;
     });
+    if (this.drivingAliases) for (const [code, bit] of Object.entries(activeDriveAliases(bindings[0]))) {
+      this.lookup[0][code] ??= bit;
+    }
     this.swallow = new Set(ALWAYS_SWALLOW);
     for (const map of this.lookup) for (const code of Object.keys(map)) this.swallow.add(code);
   }
@@ -197,23 +225,40 @@ export class InputDevices {
   }
 
   /** Bitmask for one local slot (0 or 1), keyboard and gamepad merged. */
-  mask(slot) {
+  mask(slot, ignoreKeyboard, practicePad = null) {
     if (!this.enabled) return 0;
     let m = 0;
     const map = this.lookup[slot] || {};
     for (const code of this.down) {
+      if(ignoreKeyboard?.(code))continue;
       const bit = map[code];
       if (bit) m |= bit;
     }
     // The on-screen controls drive the first slot, which is the one every
     // single player and online match uses.
     const touch = slot === 0 && this.touch ? this.touch.mask : 0;
-    return m | touch | this.gamepadMask(slot);
+    return m | touch | (practicePad ? this.practiceGamepadMask(slot, practicePad) : this.gamepadMask(slot));
   }
 
-  gamepadMask(slot) {
+  // Solo Drift/RC only. Keep the historical gamepad mapping for ranked modes.
+  practiceGamepadMask(slot, { jet, handbrake }) {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads || slot !== 0) return 0;
+    const pads = navigator.getGamepads() || [];
+    const pad = selectedPracticePad(pads);
+    if (!pad) return pads[slot]?.connected === false ? 0 : this.gamepadMask(slot, pads);
+    const b = (i) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.35;
+    const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+    return (b(7) || b(12) || y < -0.35 ? BTN.UP : 0)
+      | (b(6) || b(13) || y > 0.35 ? BTN.DOWN : 0)
+      | (b(14) || x < -0.35 ? BTN.LEFT : 0)
+      | (b(15) || x > 0.35 ? BTN.RIGHT : 0)
+      | (b(5) ? jet : 0)
+      | (b(0) ? handbrake : 0);
+  }
+
+  gamepadMask(slot, sampledPads) {
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return 0;
-    const pads = navigator.getGamepads();
+    const pads = sampledPads ?? navigator.getGamepads();
     const pad = pads ? pads[slot] : null;
     if (!pad) return 0;
     let m = 0;

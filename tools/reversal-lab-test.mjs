@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {startReversal,stepReversal,reversalResult} from '../src/game/reversal-lab.js';
+const a=startReversal();
+assert.equal(stepReversal(a,1,7206,100,false),null,'a jump past both gates does not count');
+assert.equal(a.entryTick,null);
+stepReversal(a,2,6409,90,false);
+stepReversal(a,3,6410,95,false);
+stepReversal(a,20,6809,120,false);
+stepReversal(a,21,6810,120,true);
+stepReversal(a,35,7204,210,false);
+assert.deepEqual(stepReversal(a,36,7205,220,false),{ticks:33,first:18,points:125,walls:1});
+assert.match(reversalResult(a).text,/Baseline saved/);
+const b=startReversal(Object.freeze({...a.result}));
+assert.equal(b.entryTick,null);
+assert.equal(b.result,null);
+assert.match(reversalResult(b).text,/No comparison saved/);
+b.result={ticks:29,first:18,points:128,walls:0};
+assert.match(reversalResult(b).text,/vs first: -0.07 s, \+3 pts, -1 wall ticks/);
+console.log('Ordered sector gates, split, compare and incomplete-run checks passed.');
+

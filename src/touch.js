@@ -23,6 +23,7 @@ export class TouchControls {
     this.origin = { x: 0, y: 0 };
     this.elements = null;
     this.visible = false;
+    this.buttonStates = [];
   }
 
   /** @param {{root: Element, stick: Element, knob: Element, kick: Element, swap: Element}} elements */
@@ -31,6 +32,7 @@ export class TouchControls {
     const { stick, knob, kick, swap } = elements;
 
     stick.addEventListener('pointerdown', (e) => {
+      if (this.stickPointer !== null) return;
       stick.setPointerCapture(e.pointerId);
       this.stickPointer = e.pointerId;
       const box = stick.getBoundingClientRect();
@@ -51,25 +53,33 @@ export class TouchControls {
     };
     stick.addEventListener('pointerup', release);
     stick.addEventListener('pointercancel', release);
+    stick.addEventListener('lostpointercapture', release);
 
     this.button(kick, BTN.FIRE);
     this.button(swap, BTN.SWITCH);
   }
 
   button(el, bit) {
+    const state = { el, pointer: null };
+    this.buttonStates.push(state);
     const down = (e) => {
+      if (state.pointer !== null) return;
       el.setPointerCapture?.(e.pointerId);
+      state.pointer = e.pointerId;
       this.mask |= bit;
       el.classList.add('pressed');
       e.preventDefault();
     };
-    const up = () => {
+    const up = (e) => {
+      if (e.pointerId !== state.pointer) return;
+      state.pointer = null;
       this.mask &= ~bit;
       el.classList.remove('pressed');
     };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
     el.addEventListener('pointerleave', up);
   }
 
@@ -104,10 +114,20 @@ export class TouchControls {
     knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
   }
 
+  reset() {
+    this.mask = 0;
+    this.stickPointer = null;
+    if (this.elements) this.elements.knob.style.transform = 'translate(-50%, -50%)';
+    for (const state of this.buttonStates) {
+      state.pointer = null;
+      state.el.classList.remove('pressed');
+    }
+  }
+
   show(on) {
     this.visible = on;
     this.elements?.root.classList.toggle('hidden', !on);
-    if (!on) this.mask = 0;
+    if (!on) this.reset();
   }
 }
 

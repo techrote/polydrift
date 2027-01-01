@@ -9,3 +9,4 @@ highscores.json
 worker/.admin-key
 shots
 .osm-cache/
+src/render/mimir/astra-local/
