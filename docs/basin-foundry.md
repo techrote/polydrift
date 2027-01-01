@@ -149,3 +149,38 @@ reference, separate variant and fresh retry. Run
 npm test chain. Actual browser/rendering and human pace not qualified this
 turn; DevRig foreground hardware was active. No new geometry or existing
 physics/handling/record changes.
+
+## Heat Relay browser evidence (2027-01-01 20:30 lane)
+
+The preceding browser hold is now closed for the exact draft source
+afd8233ec29fdc6ff31a43b6a3a344eb19f936c2. All 68 executable/menu/style/icon/data
+source inputs were reconstructed from exact Git blob identities before this
+test. Isolated DevRig Chrome software WebGL2 (ANGLE Vulkan SwiftShader
+Subzero), no owner foreground or physical GPU. The regression uses ordinary
+menu selection, Foundry Circuit launch, retry and the production standard-pad
+input reader with a synthetic pad sampled from game telemetry. It does not
+inject position, score, intermediate physics or finish states.
+
+| Route from standing grid | Time | Bank | Recovered / used | Contract |
+| --- | ---: | ---: | ---: | --- |
+| Cyan with runout jet | 22.733s (1364 ticks) | 4107 | 25.043% / 15.000% | Complete |
+| Cyan without runout jet | 22.733s (1364 ticks) | 4106 | 25.043% / 0% | Not complete |
+| Amber bypass with runout jet | 22.433s (1346 ticks) | 1978 | 0% / 15.000% | Not complete |
+
+All three finish at Service Gantry, zero wall contacts/misses, ordinary clean
+Foundry result and correct Heat Relay result. The amber run invokes the
+ordinary Grip button once, the two cyan runs remain Ice. HUD shows the
+collector and runout progress; each retry begins at s=6160, speed=0,
+collector=0 and runout burn=0. Ranked localStorage sentinel unchanged, no
+extra ranked records, no uncaught page errors. Existing display rounds down
+the floating-point 0.14999999999999947 burn value to 14%; exact ledger is
+15% within floating precision; this is noted rather than altered in a
+qualification-only lane. No simulation, rank, or live-preview source edits.
+
+Optional browser regression: use Node 24 and an existing playwright-core
+installation; set POLYDRIFT_PLAYWRIGHT to its package directory if not
+installed in this checkout and CHROME to the test browser executable,
+then run node tools/basin-foundry-heat-browser.mjs. Context blocks service
+workers and external requests; Chrome is software-only. Browser results
+are not human play or hardware timing evidence. Actual log SHA256
+8f51b6dda6160750f349ecedc2bef1538d10c49587c98c1c0a2b825d1796e8fd.
