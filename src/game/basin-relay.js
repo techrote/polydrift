@@ -84,6 +84,28 @@ export const FOUNDRY_GATE_RECOVERY=Object.freeze([
 export const foundryGateRecovery=run=>run.variant==='foundry'&&run.earlyGateMiss!=null?FOUNDRY_GATE_RECOVERY[run.earlyGateMiss]:null;
 // The raised casting bed divides the early high-speed approach. With the
 // bed offset to the right, the cyan line has extra room to carry a slide.
+// Optional Heat Relay contract. The existing collector is the only source
+// of credited recovered charge; a separate ledger measures real jet drain
+// on first forward passage across the existing white runout bars.
+export const FOUNDRY_HEAT_RELAY=Object.freeze({collect:.12,burn:.08,from:RELAY.jetCue,to:RELAY.gates[3].at});
+export function recordFoundryRunoutBurn(run,s0,s1,along,burn,blocked){
+  if(run?.variant!=='foundry'||run.result||![s0,s1,along,burn].every(Number.isFinite)||
+     s1<=s0||s1-s0>=25||along<=0)return;
+  const {from,to}=FOUNDRY_HEAT_RELAY;
+  const front=Math.max(from,s0,run.heatFront??from),next=Math.min(to,s1);
+  if(next<=front)return;
+  // Reserve traversed ground regardless of throttle, contact, or jet state.
+  // Only the actual fuel drain attributable to the in-strip fraction counts.
+  run.heatFront=next;
+  if(!blocked&&burn>0)run.heatBurn=(run.heatBurn??0)+burn*(next-front)/(s1-s0);
+}
+export function foundryHeatStatus(run){
+  if(run.variant!=='foundry')return null;
+  const collected=run.collectorCharge??0,burned=run.heatBurn??0;
+  const ready=collected>=FOUNDRY_HEAT_RELAY.collect&&burned>=FOUNDRY_HEAT_RELAY.burn;
+  const complete=Boolean(ready&&run.result&&run.result.runout==='SERVICE GANTRY'&&!run.result.misses&&!run.result.walls);
+  return {collected,burned,ready,complete};
+}
 export const FOUNDRY_BED=Object.freeze({from:6560,shoulder:6571,to:6676,centre:2,half:5});
 const FOUNDRY_COLLECTOR_LEAD=freezeLead([[6415,0],[6480,-7],[6530,-15],[6668,-15],[6720,-12],[6800,0]]);
 export const foundryLead=(s,side)=>{
@@ -191,7 +213,7 @@ export function relayBrief(variant,coach){
   const shelfBrief=variant==='rift-tide'?'Before Reversal, climb the cyan intake shelf for grip or stay on the low amber deck for pace. ':'';
   const catchBrief=variant==='rift-tide'?' Past the island, stay outside the cyan windbreak until its far end, or brake on the right mint drain ribs. After the Gantry split, thread right then left between the pump banks and finish at Tide Pump Lock. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
-  const foundry=variant==='foundry'?'Cross the amber Approach and Reversal posts; a wide miss has a forward red merge strip. Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
+  const foundry=variant==='foundry'?'Cross the amber Approach and Reversal posts; a wide miss has a forward red merge strip. Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. Optional HEAT RELAY: collect 12%, spend 8% on the white runout bars, finish the gantry clean. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return shelfBrief+foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
   if(coach==='amber')return shelfBrief+foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+catchBrief+vent;
@@ -295,6 +317,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
     if(sample&&run.ghostTape.at(-1)?.[0]!==sample[0])run.ghostTape.push(sample);
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
       walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='rift-tide'?{finishGate:RIFT_PUMP_LOCK.name,finishKmh:(gate===RIFT_PUMP_RECOVERY?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,...(run.finishMiss?{finishRecovery:RIFT_PUMP_RECOVERY.name}:{})}:{}),...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{}),...(run.earlyGateMisses?{earlyGateMisses:[...run.earlyGateMisses]}:{})};
+    if(run.variant==='foundry')run.result.heatRelay=foundryHeatStatus(run);
   }
   return run.result;
 }
@@ -371,7 +394,7 @@ export function relayHUD(run,distance,car,tick){
         distance<FOUNDRY_COLLECTOR.to?'FOUNDRY SPLIT / COLLECTOR LEFT, BYPASS RIGHT':'FOUNDRY SPLIT / REJOIN AHEAD'):
     i===2&&!run.recovering&&coach?(coach.lane===0?'CYAN ARC / SET LEFT IN ICE':'AMBER CUT / SWITCH TO GRIP')+(relayUsesRift(run.variant)?' / NARROW RIFT':''):
     i===2&&!run.recovering&&relayUsesRift(run.variant)?'NARROW RIFT / SET YOUR LINE EARLY':
-    i===2&&!run.recovering?'TAKE LEFT OR RIGHT Â· CYAN ARC / AMBER CUT':
+    i===2&&!run.recovering?'TAKE LEFT OR RIGHT Ã‚Â· CYAN ARC / AMBER CUT':
     i===3&&flood&&run.line!=='RECOVERY LINE'?floodExit:
     i===3&&run.variant==='foundry'&&distance>=FOUNDRY_VENT.from-80&&distance<FOUNDRY_VENT.to?
       'RIGHT CURRENT / EXHAUST PUSHES OUT / CYAN LEE LEFT':
@@ -388,7 +411,9 @@ export function relayHUD(run,distance,car,tick){
     i===4&&distance<early?'BRAKE BOARDS AHEAD' :i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
-  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+gates.length+' / '+name+' '+Math.max(0,Math.round(((gate===FLOOD_RETURN||gate===RIFT_PUMP_RECOVERY||earlyMerge)&&distance>=at?gate.to:insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
+  const heat=foundryHeatStatus(run);
+  const heatCue=heat?' / HEAT '+Math.floor(100*heat.collected)+'/12% TAKEN, '+Math.floor(100*heat.burned)+'/8% USED'+(heat.ready?' / CLEAN FINISH':''):'';
+  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+gates.length+' / '+name+' '+Math.max(0,Math.round(((gate===FLOOD_RETURN||gate===RIFT_PUMP_RECOVERY||earlyMerge)&&distance>=at?gate.to:insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare+heatCue;
 }
 // Sample the committed simulation, not screen frames. The tape is only held
 // in this page, only for the first clean run on each terrain, and never races.
@@ -438,6 +463,7 @@ export function relayResult(run){
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
     (r.runoutMiss?' / '+r.runoutMiss:'')+(r.earlyGateMisses?' / RECOVERED '+r.earlyGateMisses.join(' + '):'')+(r.finishGate?'\n'+(r.finishRecovery?'RECOVERED VIA '+r.finishRecovery:r.finishGate)+' / '+(r.splits[4]/60).toFixed(2)+' s beyond '+(r.runoutMiss?'the apron':'the gantry')+' / '+Math.round(r.finishKmh)+' km/h':'')+' / unranked.'+
+    (r.heatRelay?'\nHeat Relay: '+(r.heatRelay.complete?'COMPLETE':r.heatRelay.ready?'NOT CLEAN':'NOT COMPLETE')+' / '+Math.floor(r.heatRelay.collected*100)+'% collected / '+Math.floor(r.heatRelay.burned*100)+'% runout jet / target 12% + 8%':'')+
     (run.reference?(r.misses?(r.finishGate||r.earlyGateMisses?'\nRecovery finish: not compared with the clean reference.':'\nRecovery finish: not compared at the gantry.'):r.gridTicks===null?'':'\nFirst clean run: '+relayDelta(r.gridTicks-run.reference.gateTicks.at(-1))+' / '+(r.points-run.reference.points>0?'+':'')+(r.points-run.reference.points)+' banked points vs reference.'):
       cleanRelayReference(run)?'\nFirst clean run saved for this terrain and line guide until you close or reload.':
       !r.misses&&!r.walls&&relayCoach(run)?'\nClean finish on the other line; this guide\'s practice reference was not saved.':'')};

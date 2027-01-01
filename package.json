@@ -6,7 +6,7 @@
   "description": "A grand prix game in the browser, in WebGL polygons with no library behind them. Shares its plumbing with websoccer, webtennis, webracing and webtype.",
   "scripts": {
     "start": "node server/board.js",
-    "test": "node tools/simtest.js && node tools/pagecheck.js && node tools/boardtest.js && node tools/touchtest.js && node tools/ghosttest.js && node tools/soundtest.js && node tools/clearance.js && node tools/sync-shared.js && node tools/held-controls-test.mjs && node tools/preview-launcher-test.mjs",
+    "test": "node tools/simtest.js && node tools/pagecheck.js && node tools/boardtest.js && node tools/touchtest.js && node tools/ghosttest.js && node tools/soundtest.js && node tools/clearance.js && node tools/sync-shared.js && node tools/held-controls-test.mjs && node tools/preview-launcher-test.mjs && node tools/basin-foundry-heat-relay-test.mjs",
     "test:gpu-fallback": "node tools/release-gpu-browser.mjs",
     "test:sim": "node tools/simtest.js",
     "test:page": "node tools/pagecheck.js",

@@ -1,4 +1,4 @@
-import {relayUsesTide,relayObstacleHit} from './basin-relay.js';
+import {relayUsesTide,relayObstacleHit,recordFoundryRunoutBurn} from './basin-relay.js';
 import {intakeShelf} from './basin-intake-shelf.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
@@ -107,6 +107,7 @@ export function iceStep(state,car,mask,dt){
   const oldSlip=Math.atan2(vx0*fz0-vz0*fx0,Math.max(.1,vx0*fx0+vz0*fz0));
   if(!jetHeld)k.jetSpent=false;
   const lit=jetHeld&&!k.jetSpent&&(k.boost>0||k.charge>=.08)&&k.charge>0;
+  const chargeBeforeJet=k.charge;
   if(lit){
     if(!k.boost)state.events.push({t:'nitro',mine:true});
     k.charge=Math.max(0,k.charge-jetDrainPerSecond*dt/(rc?.jetFuel??1));
@@ -217,6 +218,8 @@ export function iceStep(state,car,mask,dt){
   car.jet=lit ? 1 : 0;
   if(!lit)k.charge=Math.min(1,k.charge+dt*(.07+(car.slipAngle>.24&&car.speed>9&&bodyAlong>0?.19:0)));
   const relay=state.basinRelay, collector=FOUNDRY_COLLECTOR;
+  if(basin&&relay?.variant==='foundry')
+    recordFoundryRunoutBurn(relay,oldS,car.s,alongNew,lit?chargeBeforeJet-k.charge:0,Boolean(block));
   if(basin&&relay?.variant==='foundry'&&car.s>collector.from&&oldS<collector.to){
     const front=Math.max(collector.from,oldS,relay.collectorFront??collector.from);
     const nextFront=Math.min(collector.to,car.s);

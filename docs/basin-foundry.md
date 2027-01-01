@@ -1,6 +1,6 @@
 # Foundry Circuit
 
-**Challenges → Basin Relay → Foundry Circuit** starts from the same standing grid on The Pass. The first approach leads into a physical casting bed between the Approach and Reversal beacons. Its offset footprint leaves a broad cyan line on the left and a shorter lead-in to the amber line on the right. You can use either handling mode on either side. The cue dashes are advisory; they don't score points or open invisible checkpoints. Real collision and the rendered bed share the same footprint.
+**Challenges â†’ Basin Relay â†’ Foundry Circuit** starts from the same standing grid on The Pass. The first approach leads into a physical casting bed between the Approach and Reversal beacons. Its offset footprint leaves a broad cyan line on the left and a shorter lead-in to the amber line on the right. You can use either handling mode on either side. The cue dashes are advisory; they don't score points or open invisible checkpoints. Real collision and the rendered bed share the same footprint.
 
 - **Cyan:** Set up early on the left in Ice, hold the outside sweeper line, take the sheltered side of the spillway and brake for the gantry.
 - **Amber:** Pass the right of the bed, switch to Grip near the reversal if you want, then use the right-hand current and brake before the service gantry.
@@ -12,12 +12,12 @@ The older Open Basin, Rift Cut, Tidal Reach and Rift to Tide stay as separate se
 
 `node tools/basin-foundry-test.mjs` verifies both corridors are open, center and side impacts refer to the same footprint, the old Rift-to-Tide route does not acquire the bed, and an actual 75 m/s center-line attempt hits the Foundry bed while the older route drives through that point. The existing spillway and Classic layout tests were also run.
 
-The 390×740 scripted browser runs use the standard pad and normal mode selection from the standing grid in Chrome software WebGL on DevRig. No pose injection or forced finish. These are not human or hardware-controller times.
+The 390Ã—740 scripted browser runs use the standard pad and normal mode selection from the standing grid in Chrome software WebGL on DevRig. No pose injection or forced finish. These are not human or hardware-controller times.
 
 | Drive | Grid to finish | Banked | Result |
 |---|---:|---:|---|
 | Cyan, Ice | 23.62 s | 3,521 | Service gantry, clean |
-| Amber, switch Ice → Grip | 23.23 s | 2,043 | Service gantry, clean |
+| Amber, switch Ice â†’ Grip | 23.23 s | 2,043 | Service gantry, clean |
 | Amber, late/no gantry brake | 24.17 s | 2,066 | Escape apron, Too fast at gantry |
 ## Recovering a casting-bed strike
 
@@ -28,7 +28,7 @@ A 390x740 Chrome software-WebGL run used standard pad input from the grid, delib
 ## Take the collector or bypass it
 
 The cyan chevrons at the left of the casting bed lead onto a flush charge
-collector at 6568–6672 m. Release Jet and roll straight across the plates
+collector at 6568â€“6672 m. Release Jet and roll straight across the plates
 to put charge back into the same tank you use at the grid and the runout.
 The dry amber side leaves the collector out of the line and still feeds into
 the right-side current later. Neither path is required to finish. Charging gives
@@ -49,7 +49,7 @@ timing comparison or a human lap. No runout jet was required in either proof.
 
 On Foundry Circuit only, the amber runout passes three illuminated extraction
 stacks. Their pulse lights show a lateral push toward the outside of the
-current over the 7486–7605 m approach. Countersteer in the current, or stay
+current over the 7486â€“7605 m approach. Countersteer in the current, or stay
 left in the sheltered cyan runout. The force tapers at the ends and sides;
 nothing changes at an artificial split gate. The cyan lane remains exactly
 outside the gust: a matched 45-tick simulation replay in the lee was
@@ -113,3 +113,39 @@ Ice-to-Grip switch, Service Gantry finish at 7930.24 m and 217.96 km/h.
 The live merge cue and exclusion of its ghost tape were asserted. The
 browser returned to the original GP route and the planted ranked record
 was unchanged. No human/physical-controller or hardware performance claim.
+
+## Optional Heat Relay contract (2027-01-01)
+
+An additional playable objective on the normal Foundry Circuit, with no
+new menu or compulsory checkpoint. Use launch jet to make room in the tank,
+release Jet on the cyan collector, then use at least 8% of tank capacity
+while actually crossing the existing white jet runout bars (7505–7620 m).
+Collect at least 12% from the actual collector and finish a clean Service
+Gantry (no wall contacts or checkpoint misses) to complete the Heat Relay.
+The live HUD reports both amounts; the finish report identifies completion,
+incomplete or not clean. It is unranked and independent of the existing
+clean reference, drift points, ordinary finish, and optional amber bypass.
+No extra boost, score, gate changes or fuel are awarded. Jet use is measured
+from actual fuel consumed, prorated to the in-strip part of the first forward
+travel, not from the held button or elapsed time. Reversing, stationary burn,
+re-crossing or a blocked segment cannot earn more credit.
+
+Native Node production simulation from the standing grid, no intermediate
+pose writes, ordinary digital drive/steering and jet controls:
+- Cyan collector + brief jet burst into white runout bars: 25.04% collected,
+  15% actual in-strip jet burned, 22.733 s, 4,107 banked points, clean and
+  contract completed.
+- Cyan collector without runout jet: same 25.04% collected, zero in-strip
+  burn, 22.733 s, 4,106 points, clean ordinary finish, contract incomplete.
+- Amber bypass + jet burst: zero collector, 15% actual in-strip burn,
+  22.433 s, 1,984 points, clean ordinary finish, contract incomplete.
+
+The driver used launch jet until 195 m from the grid, then the brief
+runout burst on its first 32 m, followed by normal braking. The
+focused test also proves fractional boundary accounting, stationary/reverse/
+re-cross and blocked/outside negatives, recovery rejection, a clean ordinary
+reference, separate variant and fresh retry. Run
+`node tools/basin-foundry-heat-relay-test.mjs`; it is included in the normal
+npm test chain. Actual browser/rendering and human pace not qualified this
+turn; DevRig foreground hardware was active. No new geometry or existing
+physics/handling/record changes.
