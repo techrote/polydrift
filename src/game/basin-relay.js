@@ -74,6 +74,14 @@ export function relayIslandHit(s0,x0,s1,x1,margin,island=RELAY_ISLAND){
   }
   return axis===null?null:{s:s0+(s1-s0)*enter+(axis===0?side*.025:0),x:x0+(x1-x0)*enter+(axis===1?side*.025:0),axis,side};
 }
+// The Foundry approach and reversal have marked timing apertures rather than
+// the unrestricted crossing planes used by the other training variants.
+// The forward merge strip allows an over-wide approach to continue honestly.
+export const FOUNDRY_GATE_RECOVERY=Object.freeze([
+  {at:6440,to:6500,half:22,name:'APPROACH MERGE',hint:'MERGE BETWEEN RED POSTS'},
+  {at:6850,to:6920,half:22,name:'REVERSAL MERGE',hint:'MERGE BETWEEN RED POSTS'}
+].map(Object.freeze));
+export const foundryGateRecovery=run=>run.variant==='foundry'&&run.earlyGateMiss!=null?FOUNDRY_GATE_RECOVERY[run.earlyGateMiss]:null;
 // The raised casting bed divides the early high-speed approach. With the
 // bed offset to the right, the cyan line has extra room to carry a slide.
 export const FOUNDRY_BED=Object.freeze({from:6560,shoulder:6571,to:6676,centre:2,half:5});
@@ -183,7 +191,7 @@ export function relayBrief(variant,coach){
   const shelfBrief=variant==='rift-tide'?'Before Reversal, climb the cyan intake shelf for grip or stay on the low amber deck for pace. ':'';
   const catchBrief=variant==='rift-tide'?' Past the island, stay outside the cyan windbreak until its far end, or brake on the right mint drain ribs. After the Gantry split, thread right then left between the pump banks and finish at Tide Pump Lock. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
-  const foundry=variant==='foundry'?'Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
+  const foundry=variant==='foundry'?'Cross the amber Approach and Reversal posts; a wide miss has a forward red merge strip. Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
   if(coach==='cyan')return shelfBrief+foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
   if(coach==='amber')return shelfBrief+foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+catchBrief+vent;
@@ -223,6 +231,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   if(cursor===3&&advance&&car.ice?.boost>0)run.jetTicks++;
   if(relayUsesTide(run.variant)&&advance&&tidalAt(s,car.x)>.32)run.tidalTicks++;
   if(!advance)return null;
+  const earlyMerge=foundryGateRecovery(run);
   const apron=gate===RELAY.apron;
   let drainRoute=null;
   if(apron){
@@ -231,6 +240,10 @@ export function stepBasinRelay(run,tick,car,banked,wall){
       run.apronTick=tick;
       return null;
     }
+  }else if(earlyMerge){
+    // A lateral-only motion, reversal or leap across the entire strip may
+    // not clear the missed gate. Interpolate the actual in-strip crossing.
+    if(!floodReturnCleared(before,oldX,oldV,s,car.x,run.previousSpeed,{...earlyMerge,maxKmh:Infinity}))return null;
   }else if(gate===FLOOD_RETURN){
     if(floodReturnCleared(before,oldX,oldV,s,car.x,run.previousSpeed))drainRoute=FLOOD_RETURN;
     else if(floodReturnCleared(before,oldX,oldV,s,car.x,run.previousSpeed,FLOOD_SHUNT))drainRoute=FLOOD_SHUNT;
@@ -239,6 +252,14 @@ export function stepBasinRelay(run,tick,car,banked,wall){
     if(!floodReturnCleared(before,oldX,oldV,s,car.x,run.previousSpeed,gate))return null;
   }else if(before>=gate.at||s<gate.at)return null;
   const ratio=(gate.at-before)/(s-before),x=oldX+(car.x-oldX)*ratio;
+  if(run.variant==='foundry'&&cursor<2&&!earlyMerge&&Math.abs(x)>gate.half){
+    run.earlyGateMiss=cursor;
+    (run.earlyGateMisses??=[]).push(gate.name);
+    run.misses++;
+    run.ghostTape=null;
+    return null;
+  }
+  if(earlyMerge)run.earlyGateMiss=null;
   if(gate.lanes){
     const lane=gate.lanes.find(({lo,hi})=>x>=lo&&x<=hi);
     if(!lane){run.misses++;run.recovering=true;return null;}
@@ -264,7 +285,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   if(!cursor){
     run.bankAtEntry=banked;
     run.launch={ticks:run.greenTick===null?null:tick-run.greenTick,
-      kmh:(oldV+(run.previousSpeed-oldV)*ratio)*3.6,charge:car.ice?.charge??null};
+      kmh:(earlyMerge?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,charge:car.ice?.charge??null};
   }
   run.splits.push(tick);
   if(run.reference&&!run.misses&&run.greenTick!==null&&Number.isFinite(run.reference.gateTicks[cursor])){
@@ -273,7 +294,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.splits.length===relayGates(run).length){
     if(sample&&run.ghostTape.at(-1)?.[0]!==sample[0])run.ghostTape.push(sample);
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
-      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='rift-tide'?{finishGate:RIFT_PUMP_LOCK.name,finishKmh:(gate===RIFT_PUMP_RECOVERY?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,...(run.finishMiss?{finishRecovery:RIFT_PUMP_RECOVERY.name}:{})}:{}),...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{})};
+      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='rift-tide'?{finishGate:RIFT_PUMP_LOCK.name,finishKmh:(gate===RIFT_PUMP_RECOVERY?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,...(run.finishMiss?{finishRecovery:RIFT_PUMP_RECOVERY.name}:{})}:{}),...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{}),...(run.earlyGateMisses?{earlyGateMisses:[...run.earlyGateMisses]}:{})};
   }
   return run.result;
 }
@@ -303,6 +324,8 @@ export function floodReturnCleared(s0,x0,v0,s1,x1,v1,strip=FLOOD_RETURN){
   return true;
 }
 export function relayGate(run){
+  const earlyMerge=foundryGateRecovery(run);
+  if(earlyMerge)return earlyMerge;
   if(run.variant==='rift-tide'&&run.finishMiss)return RIFT_PUMP_RECOVERY;
   if(run.recovering)return RELAY.rejoin;
   if(run.splits.length===4&&run.runoutMiss)
@@ -338,7 +361,8 @@ export function relayHUD(run,distance,car,tick){
   const lockCue=distance>=at?'RE-CROSS FORWARD BETWEEN WHITE POSTS':
     distance<RIFT_PUMP_BANKS[0].to?'PUMP LOCK / KEEP RIGHT OF THE INTAKES':
     distance<RIFT_PUMP_BANKS[1].to?'CROSS LEFT / KEEP CLEAR OF THE PUMP HOUSE':'PUMP LOCK CLEAR / FINISH BETWEEN WHITE POSTS';
-  const cue=gate===RIFT_PUMP_RECOVERY?(distance>=RIFT_PUMP_RECOVERY.to?'PUMP RUNOFF MISSED / RETRY':car&&car.speed*3.6>RIFT_PUMP_RECOVERY.maxKmh?'PUMP RUNOFF / BRAKE TO 220 KM/H':'PUMP RUNOFF / MERGE BETWEEN AMBER MARKS'):gate===RIFT_PUMP_LOCK?lockCue:gate===FLOOD_RETURN?returnCue:insideApron?'MERGE BETWEEN RED MARKS':distance>=at?'RE-CROSS FORWARD':
+  const earlyMerge=foundryGateRecovery(run);
+  const cue=earlyMerge?(distance>=earlyMerge.to?'MERGE MISSED / RETRY OR RE-CROSS FORWARD':earlyMerge.hint):gate===RIFT_PUMP_RECOVERY?(distance>=RIFT_PUMP_RECOVERY.to?'PUMP RUNOFF MISSED / RETRY':car&&car.speed*3.6>RIFT_PUMP_RECOVERY.maxKmh?'PUMP RUNOFF / BRAKE TO 220 KM/H':'PUMP RUNOFF / MERGE BETWEEN AMBER MARKS'):gate===RIFT_PUMP_LOCK?lockCue:gate===FLOOD_RETURN?returnCue:insideApron?'MERGE BETWEEN RED MARKS':distance>=at?'RE-CROSS FORWARD':
     i===1&&run.variant==='rift-tide'&&distance<INTAKE_SHELF.to?'INTAKE SHELF / CYAN HIGH GRIP OR AMBER LOW PACE':
     i===1&&run.variant==='floodgate'&&distance<FLOOD_BAFFLES[1].to?(run.floodContact&&distance<FLOOD_BAFFLES[run.floodContact-1].to?'FLOODGATE HIT / STEER AROUND THE HOUSING':'FLOODGATES / OUTSIDE ARC OR CROSS BETWEEN'):
     i===1&&run.variant==='foundry'&&distance<FOUNDRY_BED.to?
@@ -364,7 +388,7 @@ export function relayHUD(run,distance,car,tick){
     i===4&&distance<early?'BRAKE BOARDS AHEAD' :i===4&&car?(relayApproachCue(run,car)??hint):hint;
   const split=run.splitDelta, recent=split&&Number.isFinite(tick)&&tick-split.at<150;
   const compare=recent&&!run.misses?' / '+split.gate+' '+relayDelta(split.ticks):'';
-  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+gates.length+' / '+name+' '+Math.max(0,Math.round(((gate===FLOOD_RETURN||gate===RIFT_PUMP_RECOVERY)&&distance>=at?gate.to:insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
+  return relayVariantTitle(run.variant)+' '+(i+1)+'/'+gates.length+' / '+name+' '+Math.max(0,Math.round(((gate===FLOOD_RETURN||gate===RIFT_PUMP_RECOVERY||earlyMerge)&&distance>=at?gate.to:insideApron?RELAY.apron.to:at)-distance))+'m / '+cue+compare;
 }
 // Sample the committed simulation, not screen frames. The tape is only held
 // in this page, only for the first clean run on each terrain, and never races.
@@ -413,8 +437,8 @@ export function relayResult(run){
     ' s / Runout '+(r.splits[2]/60).toFixed(2)+' s / '+(r.jetTicks?'Jet used':'No jet')+
     (relayUsesTide(run.variant)?' / '+(r.tidalTicks>=12?'Current used':'Sheltered line'):'')+
     '\n'+r.runout+' / '+(r.splits[3]/60).toFixed(2)+' s after jet split / '+Math.round(r.entryKmh)+' km/h at gantry'+
-    (r.runoutMiss?' / '+r.runoutMiss:'')+(r.finishGate?'\n'+(r.finishRecovery?'RECOVERED VIA '+r.finishRecovery:r.finishGate)+' / '+(r.splits[4]/60).toFixed(2)+' s beyond '+(r.runoutMiss?'the apron':'the gantry')+' / '+Math.round(r.finishKmh)+' km/h':'')+' / unranked.'+
-    (run.reference?(r.misses?(r.finishGate?'\nRecovery finish: not compared with the clean reference.':'\nRecovery finish: not compared at the gantry.'):r.gridTicks===null?'':'\nFirst clean run: '+relayDelta(r.gridTicks-run.reference.gateTicks.at(-1))+' / '+(r.points-run.reference.points>0?'+':'')+(r.points-run.reference.points)+' banked points vs reference.'):
+    (r.runoutMiss?' / '+r.runoutMiss:'')+(r.earlyGateMisses?' / RECOVERED '+r.earlyGateMisses.join(' + '):'')+(r.finishGate?'\n'+(r.finishRecovery?'RECOVERED VIA '+r.finishRecovery:r.finishGate)+' / '+(r.splits[4]/60).toFixed(2)+' s beyond '+(r.runoutMiss?'the apron':'the gantry')+' / '+Math.round(r.finishKmh)+' km/h':'')+' / unranked.'+
+    (run.reference?(r.misses?(r.finishGate||r.earlyGateMisses?'\nRecovery finish: not compared with the clean reference.':'\nRecovery finish: not compared at the gantry.'):r.gridTicks===null?'':'\nFirst clean run: '+relayDelta(r.gridTicks-run.reference.gateTicks.at(-1))+' / '+(r.points-run.reference.points>0?'+':'')+(r.points-run.reference.points)+' banked points vs reference.'):
       cleanRelayReference(run)?'\nFirst clean run saved for this terrain and line guide until you close or reload.':
       !r.misses&&!r.walls&&relayCoach(run)?'\nClean finish on the other line; this guide\'s practice reference was not saved.':'')};
 }

@@ -1,5 +1,5 @@
 import {INTAKE_SHELF,intakeLead} from '../game/basin-intake-shelf.js';
-import {RELAY,relayGates,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {RELAY,relayGates,foundryGateRecovery,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -202,6 +202,13 @@ export function drawBasinRelay(g,state,car){
    face(g,r,ink,[s-.55,x,.60],[s-.55,Math.min(hi,x+1.8),.60],
      [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
  };
+ const earlyMerge=foundryGateRecovery(run);
+ if(earlyMerge&&car.s>earlyMerge.at-120&&car.s<earlyMerge.to+25){
+  for(let a=earlyMerge.at;a<=earlyMerge.to;a+=10)
+   for(const x of [-earlyMerge.half,earlyMerge.half])post(a,x,RED);
+  stripe(earlyMerge.at,-earlyMerge.half,earlyMerge.half,RED);
+  stripe(earlyMerge.to,-earlyMerge.half,earlyMerge.half,RED);
+ }
  if(run.variant==='rift-tide'&&run.finishMiss){
   const strip=RIFT_PUMP_RECOVERY;
   if(car.s>strip.at-115&&car.s<strip.to+16){
@@ -269,7 +276,7 @@ export function drawBasinRelay(g,state,car){
   }
   const ink=done?MINT:i===3?white:AMBER;
   post(s,-half-1,ink);post(s,half+1,ink);
-  stripe(s,i===3?-half:-7,i===3?half:7,ink);
+  stripe(s,i===3||run.variant==='foundry'&&i<2?-half:-7,i===3||run.variant==='foundry'&&i<2?half:7,ink);
  }
  if(r.basinShelf&&car.s>INTAKE_SHELF.from-285&&car.s<INTAKE_SHELF.to+30){
   // Blue pilot lights climb the bank; amber remains down on the flats.

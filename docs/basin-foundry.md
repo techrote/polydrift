@@ -61,3 +61,55 @@ Both rendered intervention runs started from the standing grid and cleared
 the Service Gantry with no misses or wall contacts. Cyan Ice finished in
 24.08 s with 3,514 points; amber Grip/current finished in 23.93 s with
 1,362 points. Browser controls were scripted, not human.
+
+
+## Approach discipline and a forgiving return (2027-01-01)
+
+Foundry now actually judges the visible amber timing apertures at Approach
+(6410 m) and Reversal (6810 m). Previously these two gates accepted a crossing
+at any lateral position, so an over-wide line could silently earn a clean
+reference. The timed crossing is interpolated at the gate, between the posts
+at +/-18 m; the player can continue to choose the collector/left and dry/right
+routes without extra compulsory maneuvers.
+
+A miss lights a red forward merge strip on the same physical basin:
+6440-6500 m before the casting bed, or 6850-6920 m before the sweeper.
+Enter within +/-22 m while actually moving forward. There is no teleport,
+boost, automatic steering, invisible wall, or score bonus. A stationary
+sideways slide, reverse movement, or skipping past the strip does not qualify.
+You retain the original grid clock and can continue with either route; the
+result identifies each recovered checkpoint and excludes the attempt from
+the first-clean reference. Overshoot the entire strip and you must re-cross
+it forward or retry. The launch split on an Approach miss measures the
+time to the accepted merge; it is not compared with the clean launch.
+Only Foundry changes; the five other Relay variants retain their prior
+rules. Classic/normal handling, saved scores and published preview are untouched.
+
+Production JS fixed-step simulation at 60 Hz, from the normal 6160 m standing
+grid with four ordinary driving bits (no intermediate pose/velocity writes):
+| Strategy | Grid to gantry | Points | Misses | Contacts |
+| --- | ---: | ---: | ---: | ---: |
+| Cyan Ice, clean | 23.50 s | 4063 | 0 | 0 |
+| Amber Ice to Grip, clean | 23.22 s | 2066 | 0 | 0 |
+| Deliberately wide Amber approach, merge at reduced pace, switch to Grip | 29.17 s | 1951 | 1 | 0 |
+
+The first two native drives establish clean references; the third has no
+eligible reference. The test also exercises both missed early gates in a
+separate crossing unit test and checks reverse, stationary and skipped
+merge rejection plus five unchanged variant controls.
+
+Reproduce with `node tools/basin-foundry-approach-test.mjs`. In DevRig
+isolated headless Chrome software WebGL, ordinary scripted standard-pad
+inputs also finished the two clean strategies from the standing grid
+(23.50 s / 4063 points, 23.22 s / 2042 points, no contact or miss). The
+first wide-driver attempt ended clean, meaning it failed to exercise the
+negative; the driver was adjusted to stay wide until crossing and slow
+to 36 m/s to merge. This is a driver adjustment, not an easing of gate rules.
+Run `RELAY_FOUNDRY=1 RELAY_EARLY_GATE_PROOF=1 node tools/basin-tidal-browser.mjs`
+for all three; additionally set `RELAY_EARLY_ONLY=1` for just the negative.
+The corrected browser negative passed independently from the true grid:
+29.17 s, 1951 points, one Approach miss, zero wall contacts, normal
+Ice-to-Grip switch, Service Gantry finish at 7930.24 m and 217.96 km/h.
+The live merge cue and exclusion of its ghost tape were asserted. The
+browser returned to the original GP route and the planted ranked record
+was unchanged. No human/physical-controller or hardware performance claim.
