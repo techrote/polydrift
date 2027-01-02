@@ -1,5 +1,6 @@
 import {INTAKE_SHELF,intakeLead} from '../game/basin-intake-shelf.js';
-import {RELAY,relayGates,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
+import {FOUNDRY_BANK} from '../game/basin-bank.js';
+import {RELAY,relayGates,foundryGateRecovery,RIFT_PUMP_BANKS,RIFT_PUMP_LOCK,RIFT_PUMP_RECOVERY,riftPumpLead,relayLineOffset,relayUsesTide,relayCoach,relayBrakeAt,RELAY_ISLAND,FOUNDRY_BED,foundryLead,FLOOD_BAFFLES,FLOOD_BRAKE_CAISSON,FLOOD_RETURN,FLOOD_SHUNT,FLOOD_SHUNT_DIVIDER,RIFT_LEE_BAFFLES,riftLeeLead,floodLead,floodRunout,relayHasSpillway} from '../game/basin-relay.js';
 import {CATCH} from '../game/coast-catch.js';
 import {JET_EXIT} from '../game/jet-exit.js';
 import {worldOf} from '../game/state.js';
@@ -202,6 +203,13 @@ export function drawBasinRelay(g,state,car){
    face(g,r,ink,[s-.55,x,.60],[s-.55,Math.min(hi,x+1.8),.60],
      [s+.55,Math.min(hi,x+1.8),.60],[s+.55,x,.60]);
  };
+ const earlyMerge=foundryGateRecovery(run);
+ if(earlyMerge&&car.s>earlyMerge.at-120&&car.s<earlyMerge.to+25){
+  for(let a=earlyMerge.at;a<=earlyMerge.to;a+=10)
+   for(const x of [-earlyMerge.half,earlyMerge.half])post(a,x,RED);
+  stripe(earlyMerge.at,-earlyMerge.half,earlyMerge.half,RED);
+  stripe(earlyMerge.to,-earlyMerge.half,earlyMerge.half,RED);
+ }
  if(run.variant==='rift-tide'&&run.finishMiss){
   const strip=RIFT_PUMP_RECOVERY;
   if(car.s>strip.at-115&&car.s<strip.to+16){
@@ -269,7 +277,7 @@ export function drawBasinRelay(g,state,car){
   }
   const ink=done?MINT:i===3?white:AMBER;
   post(s,-half-1,ink);post(s,half+1,ink);
-  stripe(s,i===3?-half:-7,i===3?half:7,ink);
+  stripe(s,i===3||run.variant==='foundry'&&i<2?-half:-7,i===3||run.variant==='foundry'&&i<2?half:7,ink);
  }
  if(r.basinShelf&&car.s>INTAKE_SHELF.from-285&&car.s<INTAKE_SHELF.to+30){
   // Blue pilot lights climb the bank; amber remains down on the flats.
@@ -406,6 +414,20 @@ export function drawBasinRelay(g,state,car){
     face(g,r,ink,[s,x-.62,.58],[s+7,y-.62,.58],[s+7,y+.62,.58],[s,x+.62,.58]);
    }
    g.emissive=0;
+  }
+ }
+ if(run.variant==='foundry'&&r.basinFoundryBank&&car.s>FOUNDRY_BANK.from-210&&car.s<FOUNDRY_BANK.to+55){
+  const {from,to,inner,outer}=FOUNDRY_BANK;
+  // Flush markings follow the real static terrain; outer line is optional.
+  const ink=md(85,198,234);
+  for(let s=from+6;s<to-7;s+=15){
+    if(s<car.s-12||s>car.s+190)continue;
+    g.emissive=.8;
+    for(const x of [inner-.55,outer+.55])
+      face(g,r,ink,[s,x,.55],[s+6,x,.55],[s+6,x-.32,.55],[s,x-.32,.55]);
+    const x=(inner+outer)/2;
+    face(g,r,ink,[s,x-1.1,.55],[s+3,x+.3,.55],[s+4,x+.3,.55],[s+1,x-1.1,.55]);
+    g.emissive=0;
   }
  }
  if(run.variant==='foundry'&&car.s>FOUNDRY_VENT.from-210&&car.s<FOUNDRY_VENT.to+55){
@@ -627,6 +649,26 @@ export function drawBasinRelay(g,state,car){
     for(const x of [-half,half])stripe(s,x-1.5,x+1.5,RED);
    }
   }
+ }
+ // The real apron splitter draws its exact collision footprint even if
+ // a recovered run has not yet accepted the apron entrance.
+ if(run.variant==='floodgate'&&car.s>FLOOD_SHUNT_DIVIDER.from-225&&car.s<FLOOD_SHUNT_DIVIDER.to+25){
+  const {from,shoulder,to,centre,half}=FLOOD_SHUNT_DIVIDER,core=md(55,78,88), cap=md(128,154,153);
+  g.emissive=0;
+  const h=1.25;
+  face(g,r,AMBER,[from,centre,0],[shoulder,centre-half,0],[shoulder,centre-half,h],[from,centre,h]);
+  face(g,r,AMBER,[shoulder,centre+half,0],[from,centre,0],[from,centre,h],[shoulder,centre+half,h]);
+  face(g,r,cap,[from,centre,h],[shoulder,centre+half,h],[shoulder,centre-half,h],[from,centre,h]);
+  for(let s=shoulder;s<to;s+=13){
+   const length=Math.min(13,to-s),at=s+length/2;
+   box(g,r,at,centre-half,half*2,1.25,length,0,core);
+   box(g,r,at,centre-half+.13,half*2-.26,1.48,length,1.25,cap);
+   g.emissive=1.4;
+   box(g,r,s+Math.min(length/2,3),centre-half+.13,.24,1.51,Math.min(length,3),1.48,blue);
+   box(g,r,s+Math.min(length/2,3),centre+half-.37,.24,1.51,Math.min(length,3),1.48,MINT);
+   g.emissive=0;
+  }
+  box(g,r,to-.6,centre-half,half*2,1.25,1.2,0,AMBER);
  }
  if(run.variant==='floodgate'&&run.runoutMiss&&car.s>FLOOD_RETURN.at-250&&car.s<FLOOD_RETURN.to+25){
   const {at,to,half,maxKmh}=FLOOD_RETURN;

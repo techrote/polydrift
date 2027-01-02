@@ -1,4 +1,4 @@
-import {intakeShelf} from './basin-intake-shelf.js';
+import {basinBank} from './basin-bank.js';
 
 /**
  * What a race is made of, and how to read it.
@@ -271,7 +271,7 @@ export function worldOf(route, s, x, lift = 0) {
   const dish = a.dish + (b.dish - a.dish) * t;
   const nx = a.nx + (b.nx - a.nx) * t;
   const nz = a.nz + (b.nz - a.nz) * t;
-  const shelf = route.basinShelf ? intakeShelf(s,x) : null;
+  const shelf = basinBank(route,s,x);
   return {
     x: a.x + (b.x - a.x) * t + nx * x,
     // Camber at a twelfth, banking at its face value: on a dished corner the

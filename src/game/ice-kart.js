@@ -1,5 +1,5 @@
-import {relayUsesTide,relayObstacleHit} from './basin-relay.js';
-import {intakeShelf} from './basin-intake-shelf.js';
+import {relayUsesTide,relayObstacleHit,recordFoundryRunoutBurn} from './basin-relay.js';
+import {basinBank} from './basin-bank.js';
 import { BTN, CAR_HALF, SEG, RUMBLE } from '../constants.js';
 import { nodeAt, worldOf } from './state.js';
 import { DRIFT, automaticHandbrake } from './drift.js';
@@ -95,7 +95,7 @@ export function iceStep(state,car,mask,dt){
   }
   // The bank trades pace on the way up for better purchase on the high deck.
   // Resolve the same authored grade as the draw path into planar acceleration.
-  const shelf=state.route.basinShelf?intakeShelf(car.s,car.x):null;
+  const shelf=basinBank(state.route,car.s,car.x);
   if(shelf?.deck>0){
     const tangent=16*shelf.along*dt, normal=16*shelf.across*dt;
     k.vx-=Math.sin(road.a)*tangent+Math.cos(road.a)*normal;
@@ -107,6 +107,7 @@ export function iceStep(state,car,mask,dt){
   const oldSlip=Math.atan2(vx0*fz0-vz0*fx0,Math.max(.1,vx0*fx0+vz0*fz0));
   if(!jetHeld)k.jetSpent=false;
   const lit=jetHeld&&!k.jetSpent&&(k.boost>0||k.charge>=.08)&&k.charge>0;
+  const chargeBeforeJet=k.charge;
   if(lit){
     if(!k.boost)state.events.push({t:'nitro',mine:true});
     k.charge=Math.max(0,k.charge-jetDrainPerSecond*dt/(rc?.jetFuel??1));
@@ -168,6 +169,7 @@ export function iceStep(state,car,mask,dt){
         if(block.foundry)state.basinRelay.foundryContact=true;
         if(block.floodgate)state.basinRelay.floodContact=block.floodgate;
         if(block.brakeCaisson)state.basinRelay.brakeCaissonContact=true;
+        if(block.shuntDivider)state.basinRelay.shuntDividerContact=true;
         state.events.push({t:'wall',mine:true});state.shake=Math.min(.8,impact*.055);
       }
     }
@@ -217,6 +219,8 @@ export function iceStep(state,car,mask,dt){
   car.jet=lit ? 1 : 0;
   if(!lit)k.charge=Math.min(1,k.charge+dt*(.07+(car.slipAngle>.24&&car.speed>9&&bodyAlong>0?.19:0)));
   const relay=state.basinRelay, collector=FOUNDRY_COLLECTOR;
+  if(basin&&relay?.variant==='foundry')
+    recordFoundryRunoutBurn(relay,oldS,car.s,alongNew,lit?chargeBeforeJet-k.charge:0,Boolean(block));
   if(basin&&relay?.variant==='foundry'&&car.s>collector.from&&oldS<collector.to){
     const front=Math.max(collector.from,oldS,relay.collectorFront??collector.from);
     const nextFront=Math.min(collector.to,car.s);

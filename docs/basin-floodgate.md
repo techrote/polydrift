@@ -77,3 +77,15 @@ A third run missed the gantry at 372.52 km/h, entered the apron, braked and
 kept left to earn LEFT SERVICE SHUNT at 28.80 s, also without a wall. The
 prior centre return and no-brake failure passed the focused simulation
 fixture. Run the rendered scenario with RELAY_FLOODGATE=1 and RELAY_SHUNT=1.
+
+### 2027-01-02: choose the recovery lane before the splitter
+
+A physical low, tapered lane divider now occupies only the shared Floodgate recovery apron (8195 to 8234 m chainage, -11.5 m centre; 1.5 m body width). It ends before the existing left and centre timing strips. Choose the blue left service shunt or mint centre drainage return early; a glancing strike uses the ordinary collision response and gives a steer/brake cue, not an automatic recovery. No new points, force, score eligibility, or route tuning.
+
+Focused stock/candidate production Node 24.24.0 fixed-step witness (normal race-grid start, same ordinary steering/throttle/brake):
+- Centre: 1677 ticks, 1486 points, zero walls, exact per-tick digest equal to stock.
+- Left: 1728 ticks, 1568 points, zero walls, exact per-tick digest equal to stock.
+- Wrong approach (-13 m target after the missed gantry): stock crosses freely (1702 ticks, zero walls). Candidate makes one glancing physical contact at 8191.738 m, slowing 60.431 to 46.793 m/s, then the driver follows the visible right/brake cue and recovers to the centre strip (1712 ticks, one wall). Miss remains an invalid clean reference.
+- All non-Floodgate variants remain clear at the divider coordinates; tapered contact normal points outward. An independent Classic 180-tick trace is bit-exact. Actual production drawing emits the same exact tapered nose and rectangular body footprint as the new collision polygon.
+
+Run `node tools/basin-flood-shunt-divider-test.mjs`. Graphics qualification is limited to actual emitted world vertices; Chromium wrapper exists but executable is absent on the isolated Cloud host, so no browser/pixel or human play claim.

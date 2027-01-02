@@ -524,6 +524,7 @@ function startRun(drill=false, retryAt=null, basinMark=null, basinRoute=freeBasi
     if(relay){
       if(rift)game.state.route=riftCutCourse(game.state.route);
       if(relayVariant==='rift-tide')game.state.route={...game.state.route,basinShelf:true};
+      if(relayVariant==='foundry')game.state.route={...game.state.route,basinFoundryBank:true};
       game.state.basinRelay=startBasinRelay(relayVariant,coach,basinRelayCleanReferences.get(basinRelayReferenceKey(relayVariant,coach)),document.getElementById("basinRelayGhost").checked);
     }
     if(slalom)game.state.slalom=startSlalom(drill==='mirror-slalom',drill==='crosscurrent-slalom');
