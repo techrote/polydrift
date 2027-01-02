@@ -29,6 +29,9 @@ const PUMP_LOCK_LINE=Object.freeze({lead:freezeLead([
 export const riftPumpLead=s=>relayLineOffset(PUMP_LOCK_LINE,s);
 export const FLOOD_RETURN=Object.freeze({at:8240,to:8370,half:10,maxKmh:240,name:"DRAINAGE RETURN",hint:"BRAKE AND CENTRE"});
 export const FLOOD_SHUNT=Object.freeze({at:8240,to:8370,centre:-18,half:5,maxKmh:205,name:"LEFT SERVICE SHUNT"});
+// Low physical separation between the already-existing return choices.
+// Ends before either timing/acceptance strip, with room to merge afterward.
+export const FLOOD_SHUNT_DIVIDER=Object.freeze({from:8195,shoulder:8197.5,to:8234,centre:-11.5,half:.75});
 // Authored pacing lines are optional visual advice, never gate requirements.
 export function relayLineOffset(lane,s){
   const p=lane.lead;
@@ -176,6 +179,34 @@ const RIFT_LEE_LINE=Object.freeze({lead:freezeLead([
 ])});
 export const riftLeeLead=s=>relayLineOffset(RIFT_LEE_LINE,s);
 export const relayHasSpillway=variant=>variant==='rift-tide'||variant==='foundry'||variant==='floodgate';
+// Swept five-sided nose, shared with the triangular drawn front. A
+// glancing late line meets a tapered side rather than a flat dead end.
+const shuntPlanes=(()=>{
+ const {from,shoulder,to,centre,half}=FLOOD_SHUNT_DIVIDER;
+ const slope=half/(shoulder-from),diag=Math.hypot(slope,1);
+ return [[-slope/diag,-1/diag,(-slope*from-centre)/diag],
+   [-slope/diag,1/diag,(-slope*from+centre)/diag],
+   [0,-1,half-centre],[0,1,half+centre],[1,0,to]];
+})();
+export function shuntDividerHit(s0,x0,s1,x1,margin){
+ const {from,shoulder,to,half}=FLOOD_SHUNT_DIVIDER;
+ const tipClearance=margin*Math.hypot(shoulder-from,half)/half;
+ if(Math.max(s0,s1)<from-tipClearance||Math.min(s0,s1)>to+margin)return null;
+ let enter=0,exit=1,face=null;
+ const ds=s1-s0,dx=x1-x0;
+ for(const f of shuntPlanes){
+  const [ns,nx,b]=f,p=ns*s0+nx*x0-b-margin,d=ns*ds+nx*dx;
+  if(Math.abs(d)<1e-10){if(p>=0)return null;continue;}
+  const t=-p/d;
+  if(d<0&&t>=enter){enter=t;face=f;}
+  if(d>0)exit=Math.min(exit,t);
+  if(enter>=exit)return null;
+ }
+ if(!face)return null;
+ const [ns,nx]=face;
+ return {s:s0+ds*enter+ns*.025,x:x0+dx*enter+nx*.025,ns,nx,
+  axis:Math.abs(ns)>Math.abs(nx)?0:1,side:Math.sign(Math.abs(ns)>Math.abs(nx)?ns:nx),shuntDivider:true};
+}
 export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
   if(variant==='foundry'){
     const hit=foundryBedHit(s0,x0,s1,x1,margin);
@@ -189,6 +220,8 @@ export function relayObstacleHit(variant,s0,x0,s1,x1,margin){
     }
   }
   if(variant==='floodgate'){
+    const shunt=shuntDividerHit(s0,x0,s1,x1,margin);
+    if(shunt)return shunt;
     if(Math.max(s0,s1)>=FLOOD_BRAKE_CAISSON.from-margin&&Math.min(s0,s1)<=FLOOD_BRAKE_CAISSON.to+margin){
       const hit=relayIslandHit(s0,x0,s1,x1,margin,FLOOD_BRAKE_CAISSON);
       if(hit)return {...hit,brakeCaisson:true};
@@ -214,7 +247,7 @@ export function relayBrief(variant,coach){
   const shelfBrief=variant==='rift-tide'?'Before Reversal, climb the cyan intake shelf for grip or stay on the low amber deck for pace. ':'';
   const catchBrief=variant==='rift-tide'?' Past the island, stay outside the cyan windbreak until its far end, or brake on the right mint drain ribs. After the Gantry split, thread right then left between the pump banks and finish at Tide Pump Lock. ':'';
   const vent=variant==='foundry'?' The amber exit crosses pulsing exhaust: countersteer, or use the cyan lee.':'';
-  const foundry=variant==='foundry'?'Cross the amber Approach and Reversal posts; a wide miss has a forward red merge strip. Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. Optional HEAT RELAY: collect 12%, spend 8% on the white runout bars, finish the gantry clean. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. ':'';
+  const foundry=variant==='foundry'?'Cross the amber Approach and Reversal posts; a wide miss has a forward red merge strip. Take the cyan collector to recover jet charge while rolling straight with Jet released, or the dry amber bypass around the casting bed. Optional HEAT RELAY: collect 12%, spend 8% on the white runout bars, finish the gantry clean. ':variant==='floodgate'?'Outside arc: stay left through Reversal. Cross-cut: cross from right to left through the housings, then peel right before the pinch. After a missed gantry, choose the blue left shunt or green centre return before the low splitter. ':'';
   if(coach==='cyan')return shelfBrief+foundry+narrow+(current?'Stay in Ice and keep left of the current. ':'Stay in Ice and take the wide cyan arc. ')+'Coast out and brake at the early cyan boards.'+island+catchBrief+vent;
   if(coach==='amber')return shelfBrief+foundry+narrow+'Switch to Grip after the reversal and take the amber cut. '+
     (current?'Use the right current, straighten, then brake earlier on the wet surface. ':'Straighten on the runout and brake at the amber boards.')+island+catchBrief+vent;
@@ -317,7 +350,7 @@ export function stepBasinRelay(run,tick,car,banked,wall){
   if(run.splits.length===relayGates(run).length){
     if(sample&&run.ghostTape.at(-1)?.[0]!==sample[0])run.ghostTape.push(sample);
     run.result={ticks:tick-run.splits[0],gridTicks:run.greenTick===null?null:tick-run.greenTick,launch:run.launch,splits:run.splits.slice(1).map((t,i)=>t-run.splits[i]),
-      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='rift-tide'?{finishGate:RIFT_PUMP_LOCK.name,finishKmh:(gate===RIFT_PUMP_RECOVERY?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,...(run.finishMiss?{finishRecovery:RIFT_PUMP_RECOVERY.name}:{})}:{}),...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{}),...(run.earlyGateMisses?{earlyGateMisses:[...run.earlyGateMisses]}:{})};
+      walls:run.walls,points:Math.floor(Math.max(0,banked-run.bankAtEntry)),jetTicks:run.jetTicks,tidalTicks:run.tidalTicks,line:run.line,misses:run.misses,runout:run.runout,runoutMiss:run.runoutMiss,entryKmh:run.entryKmh,...(run.variant==='rift-tide'?{finishGate:RIFT_PUMP_LOCK.name,finishKmh:(gate===RIFT_PUMP_RECOVERY?run.previousSpeed:oldV+(run.previousSpeed-oldV)*ratio)*3.6,...(run.finishMiss?{finishRecovery:RIFT_PUMP_RECOVERY.name}:{})}:{}),...(run.variant==='floodgate'?{floodSides:[...(run.floodSides??[])],floodContact:run.floodContact??0,...(run.shuntDividerContact?{shuntDividerContact:true}:{}),...(run.apronTick==null?{}:{apronTick:run.apronTick-run.greenTick})}:{}),...(run.foundrySide?{foundrySide:run.foundrySide,foundryContact:!!run.foundryContact}:{}),...(run.earlyGateMisses?{earlyGateMisses:[...run.earlyGateMisses]}:{})};
     if(run.variant==='foundry')run.result.heatRelay=foundryHeatStatus(run);
   }
   return run.result;
@@ -378,6 +411,8 @@ export function relayHUD(run,distance,car,tick){
   const floodExit=run.line==='RIGHT LINE'?'AMBER / USE CURRENT, THEN MERGE LEFT':'CYAN / STAY SHELTERED, THEN BRAKE';
   const inLeftShunt=car&&car.x<-12;
   const returnCue=distance>FLOOD_SHUNT.to?'RETURN MISSED / RETRY OR RE-CROSS':
+    distance<FLOOD_SHUNT_DIVIDER.from&&!run.shuntDividerContact?'CHOOSE BLUE LEFT 205 / CENTRE 240 BEFORE SPLITTER':
+    distance<FLOOD_SHUNT_DIVIDER.to?(run.shuntDividerContact?'SPLITTER HIT / '+(car&&car.x<FLOOD_SHUNT_DIVIDER.centre?'STEER LEFT':'STEER RIGHT')+' / BRAKE':inLeftShunt?'HOLD LEFT SHUNT / BRAKE TO 205':'HOLD CENTRE / BRAKE TO 240'):
     inLeftShunt?'LEFT SERVICE SHUNT / '+(car.speed*3.6>FLOOD_SHUNT.maxKmh?'BRAKE TO 205 KM/H':'PACE OK'):
     !car?'CENTRE 240 / LEFT SHUNT 205 KM/H':
     (car.x < -FLOOD_RETURN.half?'MOVE RIGHT':car.x > FLOOD_RETURN.half?'MOVE LEFT':'CENTERED')+
